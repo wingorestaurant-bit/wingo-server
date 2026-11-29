@@ -3284,6 +3284,9 @@ GIFT = require('./giftcards')({
   app, connectDB, LOCATIONS, isAdmin, checkKitchenAuth, sendEmail, alertOwner, escHtml, payReady, CLOVER_ECOMM, clientIp, fetch, ownerEmail: ALERT_TO,
 });
 
+// ── LORD OF FLAMES CHALLENGE (sign-up with a signed waiver) ──
+require('./challenge')({ app, connectDB, sendEmail, escHtml, clientIp, ownerEmail: ALERT_TO });
+
 // ── TV LIVE SLIDES (game day, cold weather, Clover stats, Instagram, pickup wait, phone alerts) ──
 TVLIVE = require('./tvlive')({
   app, connectDB, LOCATIONS, SEASON_CLOSED, locTz, signageAuth, storeLocalNow, storeOpenNow, getLiveSettings, fetch, fs, path,

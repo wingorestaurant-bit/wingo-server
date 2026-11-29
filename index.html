@@ -2703,69 +2703,97 @@ setInterval(checkLateNight,60000);
 .gauntlet-checkbox input{margin-top:3px;}
 .gauntlet-checkbox-text{font-family:var(--font-head);font-size:.78rem;color:#CCC;letter-spacing:.5px;line-height:1.5;}
 </style>
-<button class="gauntlet-trigger" onclick="openGauntlet()">💀 The Gauntlet</button>
+<button class="gauntlet-trigger" onclick="openGauntlet()">🔥 Lord of Flames</button>
 <div class="gauntlet-ov" id="gauntlet-ov" onclick="if(event.target===this)closeGauntlet()">
   <div class="gauntlet-modal">
     <div class="gauntlet-hd">
-      <span class="gauntlet-skull">💀</span>
-      <div class="gauntlet-title">THE GAUNTLET</div>
-      <div class="gauntlet-sub">10 Wings · 5 Heat Levels · 1 Survivor</div>
+      <span class="gauntlet-skull">🔥</span>
+      <div class="gauntlet-title">LORD OF FLAMES</div>
+      <div class="gauntlet-sub">9 Wings · Dead Angel Sauce · 9 Minutes</div>
       <button class="x" onclick="closeGauntlet()">✕</button>
     </div>
     <div class="gauntlet-body" id="gauntlet-body"></div>
   </div>
 </div>
 <script>
+// 🔥 LORD OF FLAMES CHALLENGE (Winnipeg). The sign-up stores a signed waiver: see challenge.js
 function openGauntlet(){renderGauntletIntro();document.getElementById('gauntlet-ov').classList.add('open');document.body.style.overflow='hidden';}
 function closeGauntlet(){document.getElementById('gauntlet-ov').classList.remove('open');document.body.style.overflow='';}
 function renderGauntletIntro(){
   document.getElementById('gauntlet-body').innerHTML=
-    '<div class="gauntlet-warn"><div class="gauntlet-warn-tag">⚠️ Sauce Boss Warning</div><div class="gauntlet-warn-text">"This isn\'t food. This is a test. Most people tap out by wing #6. Don\'t say I didn\'t warn you."</div></div>'+
+    '<div class="gauntlet-warn"><div class="gauntlet-warn-tag">⚠️ Sauce Boss Warning</div><div class="gauntlet-warn-text">"Winnipeg, we need to talk. If you think you\'re tough, try the Lord of Flames. No water. No milk. No napkins to cry on."</div></div>'+
     '<div class="gauntlet-levels">'+
-      '<div class="gauntlet-level"><div class="gauntlet-level-num">1-2</div><div class="gauntlet-level-info"><div class="gauntlet-level-name">🌶️ Buffalo</div><div class="gauntlet-level-desc">Warm-up · You\'ll be fine</div></div></div>'+
-      '<div class="gauntlet-level"><div class="gauntlet-level-num">3-4</div><div class="gauntlet-level-info"><div class="gauntlet-level-name">🔥 Hot</div><div class="gauntlet-level-desc">Sweat starts here</div></div></div>'+
-      '<div class="gauntlet-level"><div class="gauntlet-level-num">5-6</div><div class="gauntlet-level-info"><div class="gauntlet-level-name">🌶️🔥 Mango Habanero</div><div class="gauntlet-level-desc">Most quit here</div></div></div>'+
-      '<div class="gauntlet-level"><div class="gauntlet-level-num">7-8</div><div class="gauntlet-level-info"><div class="gauntlet-level-name">💀 Carolina Reaper</div><div class="gauntlet-level-desc">Tears are normal</div></div></div>'+
-      '<div class="gauntlet-level"><div class="gauntlet-level-num">9-10</div><div class="gauntlet-level-info"><div class="gauntlet-level-name">☠️ DEATH SAUCE</div><div class="gauntlet-level-desc">Sauce Boss\'s secret recipe — only at this challenge</div></div></div>'+
+      '<div class="gauntlet-level"><div class="gauntlet-level-num">9</div><div class="gauntlet-level-info"><div class="gauntlet-level-name">🍗 Wings</div><div class="gauntlet-level-desc">Nine bone-in wings, all of them</div></div></div>'+
+      '<div class="gauntlet-level"><div class="gauntlet-level-num">☠️</div><div class="gauntlet-level-info"><div class="gauntlet-level-name">Dead Angel Sauce</div><div class="gauntlet-level-desc">House-made with Carolina Reaper</div></div></div>'+
+      '<div class="gauntlet-level"><div class="gauntlet-level-num">9:00</div><div class="gauntlet-level-info"><div class="gauntlet-level-name">⏱️ Nine Minutes</div><div class="gauntlet-level-desc">Every wing gone before the clock hits zero</div></div></div>'+
     '</div>'+
     '<div class="gauntlet-rules"><div class="gauntlet-rules-title">📜 The Rules</div>'+
-      '<div class="gauntlet-rule">⏱️ <span>10 minutes to finish all 10 wings</span></div>'+
-      '<div class="gauntlet-rule">🫑 <span>NO milk · NO water during the challenge</span></div>'+
-      '<div class="gauntlet-rule">📹 <span>Filming required — for proof and the Wall of Fame</span></div>'+
-      '<div class="gauntlet-rule">🍽️ <span>DINE-IN ONLY at any Wing-O location</span></div>'+
+      '<div class="gauntlet-rule">🚫 <span>NO water · NO milk · NO napkins until it\'s over</span></div>'+
+      '<div class="gauntlet-rule">✍️ <span>Signed waiver required · 18+ with photo ID</span></div>'+
+      '<div class="gauntlet-rule">📍 <span>Wing-O Winnipeg · 1530 Dakota St · Every Wednesday</span></div>'+
+      '<div class="gauntlet-rule">📅 <span>Want another day? Sign up below and we\'ll confirm</span></div>'+
     '</div>'+
     '<div class="gauntlet-prizes">'+
-      '<div class="gauntlet-prize win"><div class="gauntlet-prize-emoji">🏆</div><div class="gauntlet-prize-tag">If You Win</div><div class="gauntlet-prize-text">Wall of Fame · Photo on social · FREE wings for 1 year · Sauce Boss certificate</div></div>'+
-      '<div class="gauntlet-prize fail"><div class="gauntlet-prize-emoji">💀</div><div class="gauntlet-prize-tag">If You Tap Out</div><div class="gauntlet-prize-text">$25 challenge fee · Photo on the "Couldn\'t Hang" wall · Bragging rights you tried</div></div>'+
+      '<div class="gauntlet-prize win" style="grid-column:1/-1;"><div class="gauntlet-prize-emoji">🏆</div><div class="gauntlet-prize-tag">Finish It &amp; Win</div><div class="gauntlet-prize-text">Your name on the Lord of Flames wall · The Lord of Flames hoodie</div></div>'+
     '</div>'+
-    '<button class="gauntlet-cta" onclick="renderGauntletForm()">I ACCEPT THE CHALLENGE 💀</button>'+
+    '<button class="gauntlet-cta" onclick="renderGauntletForm()">I ACCEPT THE CHALLENGE 🔥</button>'+
     '<button class="gauntlet-secondary" onclick="closeGauntlet()">Maybe Another Day</button>';
 }
+var LOF_WAIVER=null;
+function lofEsc(s){var d=document.createElement('div');d.textContent=s==null?'':String(s);return d.innerHTML;}
 function renderGauntletForm(){
+  var t=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Winnipeg'})), wed=new Date(t); wed.setDate(t.getDate()+((3-t.getDay()+7)%7));
+  var iso=function(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);};
   document.getElementById('gauntlet-body').innerHTML=
-    '<div style="text-align:center;margin-bottom:1.25rem;"><div style="font-family:var(--font-display);font-size:1.4rem;color:#F5A800;letter-spacing:2px;">RESERVE YOUR ATTEMPT</div><div style="font-family:var(--font-head);font-size:.72rem;color:#888;letter-spacing:1.5px;margin-top:4px;text-transform:uppercase;">Sauce Boss will personally confirm</div></div>'+
-    '<div class="gauntlet-form-row"><label>Your Name</label><input type="text" id="gnt-name" placeholder="The legend (or victim) to be"></div>'+
-    '<div class="gauntlet-form-row"><label>Phone</label><input type="tel" id="gnt-phone" placeholder="(306) 555-0123"></div>'+
-    '<div class="gauntlet-form-row"><label>Email</label><input type="email" id="gnt-email" placeholder="for the certificate (or rejection)"></div>'+
-    '<div class="gauntlet-form-row"><label>Which Location?</label><select id="gnt-loc"><option value="albert-st">Albert Street — Regina</option><option value="east-regina">East Regina</option><option value="regina-beach">Regina Beach</option></select></div>'+
-    '<div class="gauntlet-form-row"><label>Preferred Date</label><input type="text" id="gnt-date" placeholder="When you want to suffer"></div>'+
-    '<label class="gauntlet-checkbox"><input type="checkbox" id="gnt-agree"><span class="gauntlet-checkbox-text">I understand: $25 fee if I tap out · I will sign a waiver · I am of legal age · I am not pregnant · I have no heart conditions · I will be filmed</span></label>'+
-    '<button class="gauntlet-cta" onclick="submitGauntlet()">SEND TO SAUCE BOSS 💀</button>'+
+    '<div style="text-align:center;margin-bottom:1.1rem;"><div style="font-family:var(--font-display);font-size:1.4rem;color:#F5A800;letter-spacing:2px;">SIGN UP &amp; SIGN THE WAIVER</div><div style="font-family:var(--font-head);font-size:.72rem;color:#888;letter-spacing:1.5px;margin-top:4px;text-transform:uppercase;">Wing-O Winnipeg · 1530 Dakota St</div></div>'+
+    '<div class="gauntlet-form-row"><label>Full legal name</label><input type="text" id="gnt-name" autocomplete="name" placeholder="As on your photo ID"></div>'+
+    '<div class="gauntlet-form-row"><label>Phone</label><input type="tel" id="gnt-phone" autocomplete="tel" placeholder="(204) 555-0123"></div>'+
+    '<div class="gauntlet-form-row"><label>Email</label><input type="email" id="gnt-email" autocomplete="email" placeholder="your copy of the waiver goes here"></div>'+
+    '<div class="gauntlet-form-row"><label>Date of birth (18+)</label><input type="date" id="gnt-dob" max="'+iso(t)+'"></div>'+
+    '<div class="gauntlet-form-row"><label>Challenge date (Wednesdays · other days we\'ll confirm)</label><input type="date" id="gnt-date" min="'+iso(t)+'" value="'+iso(wed)+'"></div>'+
+    '<div class="gauntlet-form-row"><label>The waiver: please read</label><div id="gnt-waiver" style="max-height:230px;overflow:auto;background:#F4EBD7;color:#1A1208;border-radius:5px;padding:.8rem .9rem;font-family:Georgia,serif;font-size:.82rem;line-height:1.5;">Loading…</div></div>'+
+    '<label class="gauntlet-checkbox"><input type="checkbox" id="gnt-health"><span class="gauntlet-checkbox-text">I am 18 or older, not pregnant or breastfeeding, and I have no heart, breathing or digestive condition and no pepper allergy.</span></label>'+
+    '<label class="gauntlet-checkbox"><input type="checkbox" id="gnt-agree"><span class="gauntlet-checkbox-text">I have read the waiver. I understand I am giving up legal rights, including the right to sue, and I agree to it.</span></label>'+
+    '<div class="gauntlet-form-row"><label>Type your full name to sign</label><input type="text" id="gnt-signed" placeholder="Same as above"></div>'+
+    '<div class="gauntlet-form-row"><label>Sign here with your finger or mouse</label><canvas id="gnt-sig" width="600" height="200" style="width:100%;height:auto;aspect-ratio:3/1;background:#fff;border-radius:5px;touch-action:none;display:block;"></canvas>'+
+      '<button type="button" onclick="lofClearSig()" style="margin-top:.4rem;background:none;border:0;color:#888;font-family:var(--font-head);font-size:.72rem;letter-spacing:1px;text-transform:uppercase;cursor:pointer;">✕ Clear signature</button></div>'+
+    '<div id="gnt-err" style="color:#ff6b5a;font-family:var(--font-head);font-size:.8rem;margin-bottom:.6rem;"></div>'+
+    '<button class="gauntlet-cta" id="gnt-go" onclick="submitGauntlet()">SIGN &amp; SEND TO SAUCE BOSS 🔥</button>'+
     '<button class="gauntlet-secondary" onclick="renderGauntletIntro()">← Back</button>';
+  lofSigSetup();
+  var box=document.getElementById('gnt-waiver');
+  (LOF_WAIVER?Promise.resolve(LOF_WAIVER):fetch(API_BASE+'/api/challenge/waiver').then(function(r){return r.json();})).then(function(w){
+    LOF_WAIVER=w; if(!document.getElementById('gnt-waiver'))return;
+    box.innerHTML='<div style="font-weight:bold;margin-bottom:.5rem;">'+lofEsc(w.title)+'</div>'+w.sections.map(function(s,i){return '<p style="margin:0 0 .55rem;"><b>'+(i+1)+'. '+lofEsc(s[0])+'.</b> '+lofEsc(s[1])+'</p>';}).join('')+'<div style="color:#7B6A55;font-size:.72rem;">Version '+lofEsc(w.version)+'</div>';
+  }).catch(function(){box.textContent='The waiver could not load. Check your connection and try again.';});
 }
+var lofInk=false;
+function lofSigSetup(){
+  var c=document.getElementById('gnt-sig'), x=c.getContext('2d'), down=false; lofInk=false;
+  x.lineWidth=3.2; x.lineCap='round'; x.lineJoin='round'; x.strokeStyle='#1A1208';
+  function pt(e){var r=c.getBoundingClientRect(); return {x:(e.clientX-r.left)*c.width/r.width, y:(e.clientY-r.top)*c.height/r.height};}
+  c.addEventListener('pointerdown',function(e){down=true; c.setPointerCapture(e.pointerId); var p=pt(e); x.beginPath(); x.moveTo(p.x,p.y); e.preventDefault();});
+  c.addEventListener('pointermove',function(e){if(!down)return; var p=pt(e); x.lineTo(p.x,p.y); x.stroke(); lofInk=true; e.preventDefault();});
+  ['pointerup','pointercancel','pointerleave'].forEach(function(n){c.addEventListener(n,function(){down=false;});});
+}
+function lofClearSig(){var c=document.getElementById('gnt-sig'); c.getContext('2d').clearRect(0,0,c.width,c.height); lofInk=false;}
 async function submitGauntlet(){
-  var name=document.getElementById('gnt-name').value.trim();
-  var phone=document.getElementById('gnt-phone').value.trim();
-  var email=document.getElementById('gnt-email').value.trim();
-  var loc=document.getElementById('gnt-loc').value;
-  var date=document.getElementById('gnt-date').value.trim();
-  var agree=document.getElementById('gnt-agree').checked;
-  if(!name||!phone||!email||!date){toast('Fill all fields, warrior');return;}
-  if(!agree){toast('You must accept the terms to enter');return;}
+  var g=function(id){return document.getElementById(id);}, err=g('gnt-err'); err.textContent='';
+  var body={name:g('gnt-name').value.trim(),phone:g('gnt-phone').value.trim(),email:g('gnt-email').value.trim(),dob:g('gnt-dob').value,date:g('gnt-date').value,
+    signedName:g('gnt-signed').value.trim(),health:g('gnt-health').checked,agree:g('gnt-agree').checked,version:LOF_WAIVER&&LOF_WAIVER.version};
+  if(!body.name||!body.phone||!body.email||!body.dob||!body.date){err.textContent='Fill in every field, warrior.';return;}
+  if(!LOF_WAIVER){err.textContent='The waiver is still loading. Give it a second.';return;}
+  if(!body.health||!body.agree){err.textContent='Tick both boxes to accept the waiver.';return;}
+  if(!body.signedName){err.textContent='Type your full name to sign.';return;}
+  if(!lofInk){err.textContent='Sign in the white box.';return;}
+  body.signature=g('gnt-sig').toDataURL('image/png');
+  var b=g('gnt-go'); b.disabled=true; b.textContent='SENDING…';
   try{
-    await fetch(API_BASE+'/api/franchise',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({firstName:'🔥 GAUNTLET: '+name,lastName:'',email:email,phone:phone,city:loc+' · '+date,budget:'GAUNTLET CHALLENGE',message:'Gauntlet Challenge submission · Date: '+date+' · Location: '+loc+' · Phone: '+phone})});
-  }catch(e){}
-  document.getElementById('gauntlet-body').innerHTML='<div style="text-align:center;padding:2rem 1rem;"><div style="font-size:4rem;margin-bottom:1rem;">💀</div><div style="font-family:var(--font-display);font-size:2rem;color:#F5A800;letter-spacing:3px;line-height:1;margin-bottom:1rem;">CHALLENGE ACCEPTED</div><p style="font-family:var(--font-serif);font-style:italic;color:#CCC;font-size:1rem;line-height:1.5;margin-bottom:1.5rem;">"I see you, '+name+'. Sauce Boss will be in touch within 24 hours to confirm your appointment with destiny."</p><button class="gauntlet-cta" onclick="closeGauntlet()">UNDERSTOOD 🔥</button></div>';
+    var r=await fetch(API_BASE+'/api/challenge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    var d=await r.json().catch(function(){return {};});
+    if(!r.ok||!d.success) throw new Error(d.error||'Something went wrong. Please try again.');
+  }catch(e){err.textContent=e.message; b.disabled=false; b.textContent='SIGN & SEND TO SAUCE BOSS 🔥'; return;}
+  g('gauntlet-body').innerHTML='<div style="text-align:center;padding:2rem 1rem;"><div style="font-size:4rem;margin-bottom:1rem;">🔥</div><div style="font-family:var(--font-display);font-size:2rem;color:#F5A800;letter-spacing:3px;line-height:1;margin-bottom:1rem;">CHALLENGE ACCEPTED</div><p style="font-family:var(--font-serif);font-style:italic;color:#CCC;font-size:1rem;line-height:1.5;margin-bottom:1rem;">"I see you, '+lofEsc(body.name.split(' ')[0])+'. Your waiver is signed. The Sauce Boss will confirm your time. Bring photo ID."</p><p style="font-family:var(--font-head);color:#888;font-size:.75rem;letter-spacing:1px;margin-bottom:1.5rem;">A copy of your signed waiver is in your email.</p><button class="gauntlet-cta" onclick="closeGauntlet()">UNDERSTOOD 🔥</button></div>';
 }
 </script>
 <!-- ============================================ -->
