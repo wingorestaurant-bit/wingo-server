@@ -2700,6 +2700,7 @@ setInterval(checkLateNight,60000);
 .gauntlet-form-row label{font-family:var(--font-head);font-size:.7rem;color:#F5A800;letter-spacing:1.5px;text-transform:uppercase;font-weight:700;display:block;margin-bottom:.35rem;}
 .gauntlet-form-row input,.gauntlet-form-row select{width:100%;background:rgba(255,255,255,.05);border:1.5px solid rgba(255,255,255,.2);border-radius:5px;padding:.65rem .9rem;font-family:var(--font-body);font-size:.92rem;color:white;outline:none;}
 .gauntlet-form-row input:focus,.gauntlet-form-row select:focus{border-color:#F5A800;}
+.gauntlet-form-row select option{color:#1A1208;background:#fff;}
 .gauntlet-checkbox{display:flex;align-items:flex-start;gap:10px;background:rgba(232,25,10,.08);border:1.5px solid var(--red);border-radius:5px;padding:.85rem;margin-bottom:1rem;cursor:pointer;}
 .gauntlet-checkbox input{margin-top:3px;}
 .gauntlet-checkbox-text{font-family:var(--font-head);font-size:.78rem;color:#CCC;letter-spacing:.5px;line-height:1.5;}
@@ -2722,7 +2723,7 @@ function openGauntlet(){renderGauntletIntro();document.getElementById('gauntlet-
 function closeGauntlet(){document.getElementById('gauntlet-ov').classList.remove('open');document.body.style.overflow='';}
 function renderGauntletIntro(){
   document.getElementById('gauntlet-body').innerHTML=
-    '<div class="gauntlet-warn"><div class="gauntlet-warn-tag">⚠️ Sauce Boss Warning</div><div class="gauntlet-warn-text">"Winnipeg, we need to talk. If you think you\'re tough, try the Lord of Flames. No water. No milk. No napkins to cry on."</div></div>'+
+    '<div class="gauntlet-warn"><div class="gauntlet-warn-tag">⚠️ Sauce Boss Warning</div><div class="gauntlet-warn-text">"Listen up. If you think you\'re tough, try the Lord of Flames. No water. No milk. No napkins to cry on."</div></div>'+
     '<div class="gauntlet-levels">'+
       '<div class="gauntlet-level"><div class="gauntlet-level-num">9</div><div class="gauntlet-level-info"><div class="gauntlet-level-name">🍗 Wings</div><div class="gauntlet-level-desc">Nine bone-in wings, all of them</div></div></div>'+
       '<div class="gauntlet-level"><div class="gauntlet-level-num">☠️</div><div class="gauntlet-level-info"><div class="gauntlet-level-name">Dead Angel Sauce</div><div class="gauntlet-level-desc">House-made with Carolina Reaper</div></div></div>'+
@@ -2731,8 +2732,8 @@ function renderGauntletIntro(){
     '<div class="gauntlet-rules"><div class="gauntlet-rules-title">📜 The Rules</div>'+
       '<div class="gauntlet-rule">🚫 <span>NO water · NO milk · NO napkins until it\'s over</span></div>'+
       '<div class="gauntlet-rule">✍️ <span>Signed waiver required · 18+ with photo ID</span></div>'+
-      '<div class="gauntlet-rule">📍 <span>Wing-O Winnipeg · 1530 Dakota St · Every Wednesday</span></div>'+
-      '<div class="gauntlet-rule">📅 <span>Want another day? Sign up below and we\'ll confirm</span></div>'+
+      '<div class="gauntlet-rule">📍 <span>Any Wing-O location: Albert St, East Regina or Winnipeg</span></div>'+
+      '<div class="gauntlet-rule">📅 <span>Pick your store and day below and we\'ll confirm your time</span></div>'+
     '</div>'+
     '<div class="gauntlet-prizes">'+
       '<div class="gauntlet-prize win" style="grid-column:1/-1;"><div class="gauntlet-prize-emoji">🏆</div><div class="gauntlet-prize-tag">Finish It &amp; Win</div><div class="gauntlet-prize-text">Your name on the Lord of Flames wall · The Lord of Flames hoodie</div></div>'+
@@ -2743,15 +2744,17 @@ function renderGauntletIntro(){
 var LOF_WAIVER=null;
 function lofEsc(s){var d=document.createElement('div');d.textContent=s==null?'':String(s);return d.innerHTML;}
 function renderGauntletForm(){
-  var t=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Winnipeg'})), wed=new Date(t); wed.setDate(t.getDate()+((3-t.getDay()+7)%7));
+  var t=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Regina'})), pick=(typeof activeLocation!=='undefined'&&activeLocation)||'';
+  var lofStores=[['albert-st','Albert Street · #3 155 Albert St N, Regina'],['east-regina','East Regina · 534 University Park Dr'],['regina-beach','Regina Beach · 110 Centre St'],['winnipeg','Winnipeg · 1530 Dakota St, Unit 4001']].filter(function(x){return typeof isSeasonClosed!=='function'||!isSeasonClosed(x[0]);});
   var iso=function(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);};
   document.getElementById('gauntlet-body').innerHTML=
-    '<div style="text-align:center;margin-bottom:1.1rem;"><div style="font-family:var(--font-display);font-size:1.4rem;color:#F5A800;letter-spacing:2px;">SIGN UP &amp; SIGN THE WAIVER</div><div style="font-family:var(--font-head);font-size:.72rem;color:#888;letter-spacing:1.5px;margin-top:4px;text-transform:uppercase;">Wing-O Winnipeg · 1530 Dakota St</div></div>'+
+    '<div style="text-align:center;margin-bottom:1.1rem;"><div style="font-family:var(--font-display);font-size:1.4rem;color:#F5A800;letter-spacing:2px;">SIGN UP &amp; SIGN THE WAIVER</div><div style="font-family:var(--font-head);font-size:.72rem;color:#888;letter-spacing:1.5px;margin-top:4px;text-transform:uppercase;">At any Wing-O location</div></div>'+
     '<div class="gauntlet-form-row"><label>Full legal name</label><input type="text" id="gnt-name" autocomplete="name" placeholder="As on your photo ID"></div>'+
-    '<div class="gauntlet-form-row"><label>Phone</label><input type="tel" id="gnt-phone" autocomplete="tel" placeholder="(204) 555-0123"></div>'+
+    '<div class="gauntlet-form-row"><label>Phone</label><input type="tel" id="gnt-phone" autocomplete="tel" placeholder="(306) 555-0123"></div>'+
     '<div class="gauntlet-form-row"><label>Email</label><input type="email" id="gnt-email" autocomplete="email" placeholder="your copy of the waiver goes here"></div>'+
     '<div class="gauntlet-form-row"><label>Date of birth (18+)</label><input type="date" id="gnt-dob" max="'+iso(t)+'"></div>'+
-    '<div class="gauntlet-form-row"><label>Challenge date (Wednesdays · other days we\'ll confirm)</label><input type="date" id="gnt-date" min="'+iso(t)+'" value="'+iso(wed)+'"></div>'+
+    '<div class="gauntlet-form-row"><label>Which Wing-O?</label><select id="gnt-store"><option value="">Pick a location</option>'+lofStores.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===pick?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>'+
+    '<div class="gauntlet-form-row"><label>Challenge date (we\'ll confirm your time)</label><input type="date" id="gnt-date" min="'+iso(t)+'" value="'+iso(t)+'"></div>'+
     '<div class="gauntlet-form-row"><label>The waiver: please read</label><div id="gnt-waiver" style="max-height:230px;overflow:auto;background:#F4EBD7;color:#1A1208;border-radius:5px;padding:.8rem .9rem;font-family:Georgia,serif;font-size:.82rem;line-height:1.5;">Loading…</div></div>'+
     '<label class="gauntlet-checkbox"><input type="checkbox" id="gnt-health"><span class="gauntlet-checkbox-text">I am 18 or older, not pregnant or breastfeeding, and I have no heart, breathing or digestive condition and no pepper allergy.</span></label>'+
     '<label class="gauntlet-checkbox"><input type="checkbox" id="gnt-agree"><span class="gauntlet-checkbox-text">I have read the waiver. I understand I am giving up legal rights, including the right to sue, and I agree to it.</span></label>'+
@@ -2780,9 +2783,10 @@ function lofSigSetup(){
 function lofClearSig(){var c=document.getElementById('gnt-sig'); c.getContext('2d').clearRect(0,0,c.width,c.height); lofInk=false;}
 async function submitGauntlet(){
   var g=function(id){return document.getElementById(id);}, err=g('gnt-err'); err.textContent='';
-  var body={name:g('gnt-name').value.trim(),phone:g('gnt-phone').value.trim(),email:g('gnt-email').value.trim(),dob:g('gnt-dob').value,date:g('gnt-date').value,
+  var body={name:g('gnt-name').value.trim(),phone:g('gnt-phone').value.trim(),email:g('gnt-email').value.trim(),dob:g('gnt-dob').value,date:g('gnt-date').value,store:g('gnt-store').value,
     signedName:g('gnt-signed').value.trim(),health:g('gnt-health').checked,agree:g('gnt-agree').checked,version:LOF_WAIVER&&LOF_WAIVER.version};
   if(!body.name||!body.phone||!body.email||!body.dob||!body.date){err.textContent='Fill in every field, warrior.';return;}
+  if(!body.store){err.textContent='Pick the Wing-O location you want to take it on at.';return;}
   if(!LOF_WAIVER){err.textContent='The waiver is still loading. Give it a second.';return;}
   if(!body.health||!body.agree){err.textContent='Tick both boxes to accept the waiver.';return;}
   if(!body.signedName){err.textContent='Type your full name to sign.';return;}
