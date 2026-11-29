@@ -3104,7 +3104,7 @@ app.post('/api/winnipeg/campaign/send', async (req, res) => {
 //  • Winnipeg sign-ups who ticked the consent box and haven't unsubscribed
 // Anyone in email_optouts (any Wing-O unsubscribe) or unsubscribed from the Winnipeg list is left out.
 // Sending reuses the Winnipeg rules: each person once per email, own unsubscribe link, batches of 100.
-const CUSTOMER_CAMPAIGNS = [require('./customer-thursday-email')];   // newest first
+const CUSTOMER_CAMPAIGNS = [require('./customer-sunday-email'), require('./customer-thursday-email')];   // newest first
 const custCampaign = id => CUSTOMER_CAMPAIGNS.find(c => c.ID === id) || CUSTOMER_CAMPAIGNS[0];
 const custPendingQuery = c => ({ unsubscribed: { $ne: true }, unsubscribe_token: { $exists: true }, [`campaigns.${c.ID}.status`]: { $nin: ['sent', 'claimed'] } });
 const CUST_CONSENT_DAYS = 730;
