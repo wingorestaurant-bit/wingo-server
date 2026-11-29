@@ -354,7 +354,7 @@ async function createCloverOrder(loc, orderNum, orderType, customer, items, subt
     try {
       const taxIds = await cloverTaxRateIds(loc);
       if (taxIds) {
-        const id = await createCloverAtomicOrder(loc, orderNum, orderType, customer, items, subtotal, notes, discounts, taxIds);
+        const id = await createCloverAtomicOrder(loc, orderNum, orderType, customer, items, subtotal, notes, discounts, taxIds, opts);
         if (id) { if (opts.print !== false) await printCloverOrder(loc, id, orderNum); return id; }
       }
     } catch (e) { console.warn('Clover tax-rate order failed, using tax items:', e.message); }
@@ -362,16 +362,29 @@ async function createCloverOrder(loc, orderNum, orderType, customer, items, subt
   return createCloverOrderItems(loc, orderNum, orderType, customer, items, subtotal, notes, timestamp, discounts, opts);
 }
 
-async function createCloverAtomicOrder(loc, orderNum, orderType, customer, items, subtotal, notes, discounts, taxIds) {
+// Whether an online order still has to be paid at the store, on the Clover title and the first ticket line.
+// "Online pickup — Name" alone read as "paid online" to staff, so unpaid orders say so up front.
+// opts.collect: dollars to collect at pickup/delivery (0 = gift card covered it); undefined = paying online
+// now (markCloverOrderPaid renames it PAID ONLINE once the card goes through).
+function cloverPayLabel(orderType, opts = {}) {
+  if (opts.collect === undefined) return { prefix: '', line: '' };
+  const where = orderType === 'delivery' ? 'DELIVERY' : 'PICKUP';
+  if (!(opts.collect > 0)) return { prefix: 'PAID BY GIFT CARD - ', line: '*** PAID BY GIFT CARD - NOTHING TO COLLECT ***' };
+  const amt = `$${Number(opts.collect).toFixed(2)}`;
+  return { prefix: `NOT PAID - COLLECT ${amt} - `, line: `*** NOT PAID - COLLECT ${amt} AT ${where} ***` };
+}
+async function createCloverAtomicOrder(loc, orderNum, orderType, customer, items, subtotal, notes, discounts, taxIds, opts = {}) {
+  const pay = cloverPayLabel(orderType, opts);
   const base = `https://api.clover.com/v3/merchants/${loc.merchantId}`;
   const H = { 'Authorization': `Bearer ${loc.apiToken}`, 'Content-Type': 'application/json' };
   const cleanNote = String(notes || '').replace(noEmoji, '').replace(/\[\s*/g, '').replace(/\s*\]/g, '\n').replace(/[ \t]+/g, ' ').split('\n').map(l => l.trim()).filter(Boolean);
   const note = [
+    ...(pay.line ? [pay.line] : []),
     `${orderNum}${orderType === 'delivery' ? ' · DELIVERY' : ''}`,
     ...(orderType === 'delivery' ? [`Deliver to: ${customer.address || ''}`, `Phone: ${customer.phone || ''}`] : []),
     ...cleanNote,
   ].join('\n');
-  const title = `Online ${orderType} — ${customer.firstName} ${customer.lastName || ''}`;
+  const title = `${pay.prefix}Online ${orderType} — ${customer.firstName} ${customer.lastName || ''}`.slice(0, 127);
   const taxRates = taxIds.map(id => ({ id }));
 
   // One line per unit, like in-store tickets; every food item carries the store's GST/PST rates
@@ -420,7 +433,9 @@ async function createCloverOrderItems(loc, orderNum, orderType, customer, items,
   // Keep the printed ticket short, like in-store tickets: order number, pickup time
   // and the customer's notes only. Receipt printers can't print emoji (they come out as "?").
   const cleanNote = String(notes || '').replace(noEmoji, '').replace(/\[\s*/g, '').replace(/\s*\]/g, '\n').replace(/[ \t]+/g, ' ').split('\n').map(l => l.trim()).filter(Boolean);
+  const pay = cloverPayLabel(orderType, opts);
   const orderNote = [
+    ...(pay.line ? [pay.line] : []),
     `${orderNum}${orderType === 'delivery' ? ' · DELIVERY' : ''}`,
     ...(orderType === 'delivery' ? [`Deliver to: ${customer.address || ''}`, `Phone: ${customer.phone || ''}`] : []),
     ...cleanNote,
@@ -432,7 +447,7 @@ async function createCloverOrderItems(loc, orderNum, orderType, customer, items,
       method: 'POST',
       headers: { 'Authorization': `Bearer ${loc.apiToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        title: `Online ${orderType} — ${customer.firstName} ${customer.lastName || ''}`,
+        title: `${pay.prefix}Online ${orderType} — ${customer.firstName} ${customer.lastName || ''}`.slice(0, 127),
         note: orderNote,
         state: 'open'
       })
@@ -574,8 +589,8 @@ async function markCloverOrderPaid(loc, cloverId, label) {
   try {
     const H = { 'Authorization': `Bearer ${loc.apiToken}` };
     const d = await (await fetch(`https://api.clover.com/v3/merchants/${loc.merchantId}/orders/${cloverId}`, { headers: H })).json().catch(() => ({}));
-    const title = `PAID ONLINE - ${String(d.title || 'Online order').replace(/^PAID ONLINE - /, '')}`.slice(0, 127);
-    const note = `*** PAID ONLINE ***\n${label}\n${d.note || ''}`.trim().slice(0, 2000);
+    const title = `PAID ONLINE - ${String(d.title || 'Online order').replace(/^(PAID ONLINE|NOT PAID - COLLECT \$[\d.]+) - /, '')}`.slice(0, 127);
+    const note = `*** PAID ONLINE ***\n${label}\n${String(d.note || '').replace(/^\*\*\* NOT PAID[^\n]*\n?/, '')}`.trim().slice(0, 2000);
     const r = await fetch(`https://api.clover.com/v3/merchants/${loc.merchantId}/orders/${cloverId}`, {
       method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ title, note }) });
     if (!r.ok) console.warn(`Could not mark ${cloverId} as paid on the ticket: ${r.status}`);
@@ -1153,7 +1168,8 @@ app.post('/api/orders', async (req, res) => {
 
   let cloverId = null, cloverSuccess = false;
   try {
-    cloverId = await createCloverOrder(loc, orderNum, orderType, customer, items, subtotal, giftNote + (notes || ''), timestamp, discounts, { print: !payOnline });
+    cloverId = await createCloverOrder(loc, orderNum, orderType, customer, items, subtotal, giftNote + (notes || ''), timestamp, discounts,
+      { print: !payOnline, ...(payOnline ? {} : { collect: gift ? gift.due : finalTotal }) });
     cloverSuccess = !!cloverId;
   } catch (e) { console.error('Clover error:', e.message); }
 
