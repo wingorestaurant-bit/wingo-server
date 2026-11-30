@@ -177,6 +177,37 @@ module.exports = function setupCloverSales(ctx) {
     return out;
   }
 
+  // Any range of business days for the given stores (reports). Saved days come from Mongo; days not
+  // saved yet are read from Clover now (up to `maxFetch` store-days per call, oldest last).
+  async function range(from, to, stores, maxFetch = 90) {
+    const database = await connectDB();
+    const out = { enabled: stores.filter(hasClover), status, byDay: {}, missing: [] };
+    if (!database || !out.enabled.length) return out;
+    const hist = await database.collection('clover_daily').find({ loc: { $in: stores }, day: { $gte: from, $lte: to } }).toArray();
+    for (const r of hist) (out.byDay[r.loc] || (out.byDay[r.loc] = {}))[r.day] = r;
+    let fetched = 0;
+    for (const l of out.enabled) {
+      const tz = tzOf(l), todayK = bizKey(Date.now(), tz);
+      if (today[l] && todayK >= from && todayK <= to) (out.byDay[l] || (out.byDay[l] = {}))[todayK] = today[l];
+      for (let k = to; k >= from; k = addDays(k, -1)) {
+        if (k > todayK || (out.byDay[l] && out.byDay[l][k])) continue;
+        if (fetched >= maxFetch) { out.missing.push({ loc: l, day: k }); continue; }
+        try {
+          const s = await summarize(l, k, await websiteIdsFor(database, l, k));
+          await database.collection('clover_daily').updateOne({ _id: `${l}|${k}` }, { $set: s }, { upsert: true });
+          (out.byDay[l] || (out.byDay[l] = {}))[k] = s; fetched++;
+        } catch (e) { out.missing.push({ loc: l, day: k, error: e.message }); }
+      }
+    }
+    const manual = await database.collection('delivery_manual').find({ loc: { $in: stores }, day: { $gte: from, $lte: to } }).toArray();
+    for (const m of manual) {
+      const d = (out.byDay[m.loc] || (out.byDay[m.loc] = {}))[m.day] || (out.byDay[m.loc][m.day] = { loc: m.loc, day: m.day, net: 0, orders: 0, tender: {}, channel: {}, channelOrders: {}, hours: Array(24).fill(0) });
+      d.channel = { ...(d.channel || {}) }; d.channelOrders = { ...(d.channelOrders || {}) };
+      if (!d.channel[m.app]) { d.channel[m.app] = Number(m.sales) || 0; d.channelOrders[m.app] = Number(m.orders) || 0; d.net = (Number(d.net) || 0) + (Number(m.sales) || 0); }
+    }
+    return out;
+  }
+
   app.post('/api/clover-sales/manual', async (req, res) => {
     const b = req.body || {};
     if (!isAdmin(b.password)) return res.status(401).json({ success: false, error: 'Wrong password' });
@@ -199,5 +230,5 @@ module.exports = function setupCloverSales(ctx) {
   setTimeout(() => refresh().catch(e => console.warn('Clover sales:', e.message)), 25e3);
   setInterval(() => refresh().catch(e => console.warn('Clover sales:', e.message)), 5 * 60e3);
 
-  return { summary, refresh, _test: { tenderOf, dayStart, bizKey, summarize } };
+  return { summary, refresh, range, _test: { tenderOf, dayStart, bizKey, summarize } };
 };

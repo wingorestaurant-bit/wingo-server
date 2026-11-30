@@ -126,6 +126,138 @@ module.exports = function setupInsights(ctx) {
     return out;
   }
 
+
+  // ── website totals (shared by the live view and reports) ──
+  const webBlank = () => ({ sales: 0, orders: 0, total: 0, tax: 0, wings: 0, paidOnline: 0, payAtPickup: 0, unpaidCount: 0, discounts: 0, giftCard: 0, delivery: 0, pickup: 0, preorders: 0 });
+  const webAdd = (acc, r) => {
+    const o = r.o; acc.sales += sales(o); acc.orders++; acc.total += Number(o.total) || 0; acc.tax += Number(o.tax) || 0;
+    acc.wings += (o.items || []).reduce((n, i) => n + wingsIn(i), 0);
+    if (unpaid(o)) { acc.payAtPickup += Number(o.total) || 0; acc.unpaidCount++; } else acc.paidOnline += Number(o.total) || 0;
+    acc.discounts += discountOf(o); acc.giftCard += (o.giftCard && Number(o.giftCard.amount)) || 0;
+    if (o.orderType === 'delivery') acc.delivery++; else acc.pickup++;
+    if (o.preOrder) acc.preorders++;
+    return acc;
+  };
+  const webFin = a => Object.assign(a, { sales: round2(a.sales), total: round2(a.total), tax: round2(a.tax), paidOnline: round2(a.paidOnline), payAtPickup: round2(a.payAtPickup),
+    discounts: round2(a.discounts), giftCard: round2(a.giftCard), aov: a.orders ? round2(a.sales / a.orders) : 0 });
+  function aggItems(rows, n = 10) {
+    const m = {};
+    for (const r of rows) for (const it of (r.o.items || [])) {
+      const k = baseName(it.name); if (!k) continue;
+      const e = m[k] || (m[k] = { name: k, qty: 0, sales: 0 });
+      e.qty += Number(it.qty) || 1; e.sales += (Number(it.price) || 0) * (Number(it.qty) || 1);
+    }
+    return Object.values(m).sort((a, b) => b.sales - a.sales).slice(0, n).map(e => ({ ...e, sales: round2(e.sales) }));
+  }
+  function aggFlavours(rows, n = 10) {
+    const m = {};
+    for (const r of rows) for (const it of (r.o.items || [])) {
+      const text = [it.flavor, String(it.name || '').split(' — ').slice(1).join(' ')].filter(Boolean).join(',');
+      const found = flavoursIn ? flavoursIn(text) : String(it.flavor || '').split(/,\s*/).filter(Boolean);
+      for (const f of new Set(found)) m[f] = (m[f] || 0) + (Number(it.qty) || 1);
+    }
+    return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, n).map(([name, count]) => ({ name, count }));
+  }
+  function aggDeals(rows) {
+    const m = {};
+    for (const r of rows) {
+      const seen = new Set();
+      for (const it of (r.o.items || [])) {
+        const d = dealOf(it.name); if (!d) continue;
+        const e = m[d] || (m[d] = { name: d, orders: 0, items: 0, sales: 0 });
+        e.items += Number(it.qty) || 1; e.sales += (Number(it.price) || 0) * (Number(it.qty) || 1);
+        if (!seen.has(d)) { e.orders++; seen.add(d); }
+      }
+    }
+    return Object.values(m).sort((a, b) => b.sales - a.sales).map(e => ({ ...e, sales: round2(e.sales) }));
+  }
+  // ── all-sales (Clover) totals ──
+  const ALL_TEN = ['cash', 'debit', 'credit', 'giftcard', 'uber', 'skip', 'doordash', 'other'], ALL_CH = ['instore', 'website', 'uber', 'skip', 'doordash'];
+  const allBlank = () => ({ net: 0, gross: 0, tax: 0, tips: 0, refunds: 0, orders: 0, tender: Object.fromEntries(ALL_TEN.map(k => [k, 0])), channel: Object.fromEntries(ALL_CH.map(k => [k, 0])), channelOrders: Object.fromEntries(ALL_CH.map(k => [k, 0])) });
+  const allAdd = (acc, d) => {
+    if (!d) return acc;
+    for (const k of ['net', 'gross', 'tax', 'tips', 'refunds', 'orders']) acc[k] += Number(d[k]) || 0;
+    for (const k of ALL_TEN) acc.tender[k] += (d.tender && d.tender[k]) || 0;
+    for (const k of ALL_CH) { acc.channel[k] += (d.channel && d.channel[k]) || 0; acc.channelOrders[k] += (d.channelOrders && d.channelOrders[k]) || 0; }
+    return acc;
+  };
+  const allFin = a => {
+    for (const k of ['net', 'gross', 'tax', 'tips', 'refunds']) a[k] = round2(a[k]);
+    for (const k in a.tender) a.tender[k] = round2(a.tender[k]);
+    for (const k in a.channel) a.channel[k] = round2(a.channel[k]);
+    a.avg = a.orders ? round2(a.net / a.orders) : 0; a.apps = round2(a.channel.uber + a.channel.skip + a.channel.doordash);
+    return a;
+  };
+
+  // ══ REPORTS: any store, any dates ══════════════════════════
+  // POST /api/insights/report { password, store: 'all' | <store id>, from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }
+  // Business days from..to (inclusive), compared with the same number of days just before.
+  const isKey = k => /^\d{4}-\d\d-\d\d$/.test(String(k || '')) && !isNaN(Date.parse(k + 'T12:00:00Z'));
+  const daysBetween = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / DAY);
+  let rangeFill = null;
+  async function report({ store, from, to }) {
+    const database = await connectDB();
+    if (!database) throw new Error('Database unavailable');
+    const all = STORES(), stores = store && store !== 'all' ? [store] : all;
+    const n = daysBetween(from, to) + 1, prevTo = addDays(from, -1), prevFrom = addDays(from, -n);
+    // website orders: a day of slack on each side, then keep exact business days per store
+    const raw = await database.collection('orders').find({ createdAt: { $gte: new Date(Date.parse(prevFrom + 'T00:00:00Z')), $lt: new Date(Date.parse(addDays(to, 2) + 'T00:00:00Z')) } }, { projection: PROJ }).toArray();
+    const rows = raw.map(o => {
+      const loc = o.locationId && LOCATIONS[o.locationId] ? o.locationId : 'albert-st', t = new Date(o.createdAt).getTime(), tz = tzOf(loc);
+      return { o, loc, t, key: bizKey(t, tz), mins: bizMins(t, tz) };
+    }).filter(r => stores.includes(r.loc));
+    const cur = rows.filter(r => r.key >= from && r.key <= to), prev = rows.filter(r => r.key >= prevFrom && r.key <= prevTo);
+    const tot = list => webFin(list.reduce((a, r) => webAdd(a, r), webBlank()));
+    const web = { cur: tot(cur), prev: tot(prev), byStore: {}, daily: [], hours: Array(24).fill(0), hourSales: Array(24).fill(0) };
+    for (const l of stores) web.byStore[l] = tot(cur.filter(r => r.loc === l));
+    for (let i = 0; i < n; i++) {
+      const k = addDays(from, i), list = cur.filter(r => r.key === k), row = { key: k, dow: dowOf(k), sales: 0, orders: list.length, byStore: {} };
+      for (const l of stores) row.byStore[l] = round2(list.filter(r => r.loc === l).reduce((s2, r) => s2 + sales(r.o), 0));
+      row.sales = round2(list.reduce((s2, r) => s2 + sales(r.o), 0));
+      web.daily.push(row);
+    }
+    for (const r of cur) { const h = r.mins / 60 | 0; web.hours[h]++; web.hourSales[h] += sales(r.o); }
+    web.hourSales = web.hourSales.map(round2);
+    web.items = aggItems(cur, 15); web.deals = aggDeals(cur); web.flavours = aggFlavours(cur, 12);
+    const byCust = {};
+    for (const r of cur) { const k = custKey(r.o); if (!k) continue; const c = byCust[k] || (byCust[k] = { name: custName(r.o), orders: 0, spend: 0, store: shortName(r.loc) }); c.orders++; c.spend += sales(r.o); }
+    const custs = Object.values(byCust);
+    web.customers = { count: custs.length, repeat: custs.filter(c => c.orders >= 2).length, top: custs.sort((a, b) => b.spend - a.spend).slice(0, 10).map(c => ({ ...c, spend: round2(c.spend) })) };
+    const hl = []; for (let i = 0; i < 24; i++) { const h = (5 + i) % 24; hl.push(h === 0 ? '12a' : h < 12 ? h + 'a' : h === 12 ? '12p' : (h - 12) + 'p'); }
+    web.hourLabels = hl;
+
+    // all sales (Clover)
+    let allS = { enabled: false };
+    if (cloverSales && cloverSales.range) {
+      const R2 = await cloverSales.range(prevFrom, to, stores);
+      if (R2.enabled && R2.enabled.length) {
+        const pick = (a, b) => { const acc = allBlank(); for (const l of stores) for (let k = a; k <= b; k = addDays(k, 1)) allAdd(acc, (R2.byDay[l] || {})[k]); return allFin(acc); };
+        allS = { enabled: true, status: R2.status, cur: pick(from, to), prev: pick(prevFrom, prevTo), byStore: {}, daily: [], missing: R2.missing.filter(m => m.day >= from), prevMissing: R2.missing.filter(m => m.day < from).length };
+        for (const l of stores) { const acc = allBlank(); for (let k = from; k <= to; k = addDays(k, 1)) allAdd(acc, (R2.byDay[l] || {})[k]); allS.byStore[l] = Object.assign(allFin(acc), { clover: R2.enabled.includes(l) }); }
+        for (let i = 0; i < n; i++) {
+          const k = addDays(from, i), row = { key: k, dow: dowOf(k), net: 0, apps: 0, website: 0, byStore: {} };
+          for (const l of stores) { const d = (R2.byDay[l] || {})[k]; const v2 = d ? Number(d.net) || 0 : 0; row.byStore[l] = round2(v2); row.net += v2; if (d && d.channel) { row.apps += (d.channel.uber || 0) + (d.channel.skip || 0) + (d.channel.doordash || 0); row.website += d.channel.website || 0; } }
+          row.net = round2(row.net); row.apps = round2(row.apps); row.website = round2(row.website);
+          allS.daily.push(row);
+        }
+        // keep filling any days Clover hasn't given us yet, in the background, so the next look is complete
+        if (R2.missing.length && !rangeFill) { rangeFill = cloverSales.range(prevFrom, to, stores, 1000).catch(() => {}).finally(() => { rangeFill = null; }); }
+      } else allS = { enabled: false, status: R2.status || {} };
+    }
+    return { success: true, store: store || 'all', storeName: store && store !== 'all' ? shortName(store) : 'All stores', stores: stores.map(l => ({ id: l, name: shortName(l) })),
+      from, to, days: n, prevFrom, prevTo, web, allSales: allS,
+      vs: { web: pct(web.cur.sales, web.prev.sales), webOrders: pct(web.cur.orders, web.prev.orders), all: allS.enabled && !allS.prevMissing && !allS.missing.length ? pct(allS.cur.net, allS.prev.net) : null } };
+  }
+  app.post('/api/insights/report', async (req, res) => {
+    const b = req.body || {};
+    if (!isAdmin(b.password)) return res.status(401).json({ success: false, error: 'Wrong password' });
+    if (!isKey(b.from) || !isKey(b.to) || b.from > b.to) return res.status(400).json({ success: false, error: 'Pick a start and end date.' });
+    if (daysBetween(b.from, b.to) > 366) return res.status(400).json({ success: false, error: 'Pick up to one year at a time.' });
+    if (b.store && b.store !== 'all' && !STORES().includes(b.store)) return res.status(400).json({ success: false, error: 'Unknown store.' });
+    try { res.json(await report({ store: b.store, from: b.from, to: b.to })); }
+    catch (e) { console.error('Report failed:', e.message); res.status(500).json({ success: false, error: 'Could not build that report right now.' }); }
+  });
+
   // ── the big calculation ──
   let cache = null;
   async function compute() {
@@ -148,18 +280,7 @@ module.exports = function setupInsights(ctx) {
     const dayOff = r => Math.round((Date.parse(todayKey[r.loc] + 'T12:00:00Z') - Date.parse(r.key + 'T12:00:00Z')) / DAY);   // 0 = today, 7 = same day last week
     orders.forEach(r => { r.ago = dayOff(r); });
 
-    const blank = () => ({ sales: 0, orders: 0, total: 0, tax: 0, wings: 0, paidOnline: 0, payAtPickup: 0, unpaidCount: 0, discounts: 0, giftCard: 0, delivery: 0, pickup: 0, preorders: 0 });
-    const add = (acc, r) => {
-      const o = r.o; acc.sales += sales(o); acc.orders++; acc.total += Number(o.total) || 0; acc.tax += Number(o.tax) || 0;
-      acc.wings += (o.items || []).reduce((n, i) => n + wingsIn(i), 0);
-      if (unpaid(o)) { acc.payAtPickup += Number(o.total) || 0; acc.unpaidCount++; } else acc.paidOnline += Number(o.total) || 0;
-      acc.discounts += discountOf(o); acc.giftCard += (o.giftCard && Number(o.giftCard.amount)) || 0;
-      if (o.orderType === 'delivery') acc.delivery++; else acc.pickup++;
-      if (o.preOrder) acc.preorders++;
-      return acc;
-    };
-    const fin = a => Object.assign(a, { sales: round2(a.sales), total: round2(a.total), tax: round2(a.tax), paidOnline: round2(a.paidOnline), payAtPickup: round2(a.payAtPickup),
-      discounts: round2(a.discounts), giftCard: round2(a.giftCard), aov: a.orders ? round2(a.sales / a.orders) : 0 });
+    const blank = webBlank, add = webAdd, fin = webFin;
 
     // today, same point last week, full day last week — overall and per store
     const today = { all: blank() }, lwSoFar = { all: blank() }, lwFull = { all: blank() }, yday = { all: blank() };
@@ -234,37 +355,7 @@ module.exports = function setupInsights(ctx) {
     const dowAvg = Array(7).fill(0).map((_, d) => { const days = daily.filter(x => x.dow === d && x.key !== refKey); return days.length ? round2(days.reduce((s, x) => s + x.sales, 0) / days.length) : 0; });
 
     // items, flavours, deals (last 7 days and today)
-    const itemsAgg = (filter) => {
-      const m = {};
-      for (const r of orders.filter(filter)) for (const it of (r.o.items || [])) {
-        const k = baseName(it.name); if (!k) continue;
-        const e = m[k] || (m[k] = { name: k, qty: 0, sales: 0 });
-        e.qty += Number(it.qty) || 1; e.sales += (Number(it.price) || 0) * (Number(it.qty) || 1);
-      }
-      return Object.values(m).sort((a, b) => b.sales - a.sales).slice(0, 10).map(e => ({ ...e, sales: round2(e.sales) }));
-    };
-    const flavourAgg = (filter) => {
-      const m = {};
-      for (const r of orders.filter(filter)) for (const it of (r.o.items || [])) {
-        const text = [it.flavor, String(it.name || '').split(' — ').slice(1).join(' ')].filter(Boolean).join(',');
-        const found = flavoursIn ? flavoursIn(text) : String(it.flavor || '').split(/,\s*/).filter(Boolean);
-        for (const f of new Set(found)) m[f] = (m[f] || 0) + (Number(it.qty) || 1);
-      }
-      return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([name, count]) => ({ name, count }));
-    };
-    const dealAgg = (filter) => {
-      const m = {};
-      for (const r of orders.filter(filter)) {
-        const seen = new Set();
-        for (const it of (r.o.items || [])) {
-          const d = dealOf(it.name); if (!d) continue;
-          const e = m[d] || (m[d] = { name: d, orders: 0, items: 0, sales: 0 });
-          e.items += Number(it.qty) || 1; e.sales += (Number(it.price) || 0) * (Number(it.qty) || 1);
-          if (!seen.has(d)) { e.orders++; seen.add(d); }
-        }
-      }
-      return Object.values(m).sort((a, b) => b.sales - a.sales).map(e => ({ ...e, sales: round2(e.sales) }));
-    };
+    const itemsAgg = f => aggItems(orders.filter(f)), flavourAgg = f => aggFlavours(orders.filter(f)), dealAgg = f => aggDeals(orders.filter(f));
 
     // customers (website orders, last 60 days)
     const byCust = {};
