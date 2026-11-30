@@ -1,0 +1,203 @@
+// ── CLOVER SALES: every sale, not just the website ─────────────────────────
+// Reads each store's Clover payments (the same Clover connection the TV wing counter uses) and adds
+// them up per business day (5 AM to 5 AM, store time zone):
+//   • by tender: cash, debit, credit, gift card, Uber Eats, SkipTheDishes, DoorDash, other
+//   • by channel: in store, website (orders the website put into Clover), Uber Eats, Skip, DoorDash
+// A delivery app is recognised by its Clover tender name or the order's title/note (most tablet
+// integrations write "DoorDash", "Uber Eats" or "Skip" there). Apps that don't come through Clover can be
+// typed in per day on the dashboard (delivery_manual); a typed number is used only when Clover has none.
+//
+// Money rules (Clover amounts are in cents):
+//   gross = what was charged (tax included, tips not included)   net = gross − tax − refunds (pre-tax)
+//   tips are kept separately. Tender totals are gross (what went in the drawer / to the processor);
+//   channel totals and the headline "sales" are net, matching the website numbers (before tax).
+//
+// Finished days are saved in Mongo (clover_daily) so history loads instantly and Clover is asked once;
+// today is re-read every 5 minutes. The last 62 days are backfilled a few days at a time (once), so month-vs-last-month works.
+
+module.exports = function setupCloverSales(ctx) {
+  const { app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, locTz, fetch } = ctx;
+  const DAY = 86400000, BIZ = 5;   // business day starts 5 AM
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const cents = n => Math.round(Number(n) || 0);
+  const d2 = c => Math.round(c) / 100;
+  const STORES = () => Object.keys(LOCATIONS).filter(l => !SEASON_CLOSED.includes(l));
+  const hasClover = l => !!(LOCATIONS[l] && LOCATIONS[l].merchantId && LOCATIONS[l].apiToken);
+  const tzOf = l => locTz(LOCATIONS[l] || {});
+  const TENDERS = ['cash', 'debit', 'credit', 'giftcard', 'uber', 'skip', 'doordash', 'other'];
+  const CHANNELS = ['instore', 'website', 'uber', 'skip', 'doordash'];
+  const APPS = [[/uber/i, 'uber'], [/skip/i, 'skip'], [/door\s*dash/i, 'doordash']];
+  const appIn = s => { for (const [re, k] of APPS) if (re.test(String(s || ''))) return k; return null; };
+
+  // ── time ──
+  const fmts = {};
+  function parts(t, tz) {
+    const f = fmts[tz] || (fmts[tz] = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
+    const p = f.formatToParts(new Date(t)).reduce((o, x) => (o[x.type] = x.value, o), {});
+    return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour, mi: +p.minute, date: `${p.year}-${p.month}-${p.day}` };
+  }
+  const offsetMs = (t, tz) => { const p = parts(t, tz); return Date.UTC(p.y, p.m - 1, p.d, p.h, p.mi) - Math.floor(t / 60000) * 60000; };
+  function dayStart(key, tz) {                    // UTC ms of 5:00 AM local on business day `key`
+    let t = Date.parse(`${key}T0${BIZ}:00:00Z`);
+    t -= offsetMs(t, tz); t = Date.parse(`${key}T0${BIZ}:00:00Z`) - offsetMs(t, tz);
+    return t;
+  }
+  const bizKey = (t, tz) => parts(t - BIZ * 3600e3, tz).date;
+  const addDays = (key, n) => new Date(Date.parse(key + 'T12:00:00Z') + n * DAY).toISOString().slice(0, 10);
+
+  // ── Clover ──
+  async function get(loc, path) {
+    const L = LOCATIONS[loc];
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const r = await fetch(`https://api.clover.com/v3/merchants/${L.merchantId}${path}`, { headers: { Authorization: `Bearer ${L.apiToken}` } });
+      if (r.status === 429) { await sleep(1500 * (attempt + 1)); continue; }
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { const e = new Error(r.status === 401 || r.status === 403 ? `Clover refused (${r.status}): the API token needs "Payments: read"` : (d.message || `Clover answered ${r.status}`)); e.status = r.status; throw e; }
+      return d;
+    }
+    throw new Error('Clover is rate limiting; will retry');
+  }
+  async function paymentsBetween(loc, from, to) {
+    const out = [];
+    for (let page = 0; page < 30; page++) {
+      const q = `filter=${encodeURIComponent('createdTime>=' + from)}&filter=${encodeURIComponent('createdTime<' + to)}&expand=${encodeURIComponent('tender,order,refunds')}&limit=1000&offset=${page * 1000}`;
+      const d = await get(loc, `/payments?${q}`);
+      const el = Array.isArray(d.elements) ? d.elements : [];
+      out.push(...el);
+      if (el.length < 1000) break;
+      await sleep(250);
+    }
+    return out;
+  }
+
+  function tenderOf(p) {
+    const t = p.tender || {}, key = String(t.labelKey || '').toLowerCase(), label = String(t.label || '');
+    const app = appIn(label); if (app) return { kind: app, label };
+    if (key.includes('cash') || /cash/i.test(label)) return { kind: 'cash', label };
+    if (key.includes('debit') || /debit|interac/i.test(label)) return { kind: 'debit', label };
+    if (key.includes('credit') || /credit|visa|master|amex|card/i.test(label) && !/gift/i.test(label)) return { kind: 'credit', label };
+    if (/gift/i.test(label)) return { kind: 'giftcard', label };
+    return { kind: 'other', label: label || 'Other' };
+  }
+
+  // Sum one store's payments for one business day
+  async function summarize(loc, key, websiteIds) {
+    const tz = tzOf(loc), from = dayStart(key, tz), to = Math.min(dayStart(addDays(key, 1), tz), Date.now());
+    const pays = await paymentsBetween(loc, from, to);
+    const s = { loc, day: key, gross: 0, tax: 0, tips: 0, refunds: 0, net: 0, payments: 0, orders: 0,
+      tender: Object.fromEntries(TENDERS.map(k => [k, 0])), channel: Object.fromEntries(CHANNELS.map(k => [k, 0])),
+      channelOrders: Object.fromEntries(CHANNELS.map(k => [k, 0])), otherLabels: {}, hours: Array(24).fill(0) };
+    const orderSeen = new Map();   // order id -> channel
+    for (const p of pays) {
+      if (String(p.result || 'SUCCESS').toUpperCase() !== 'SUCCESS') continue;
+      const amt = cents(p.amount), tax = cents(p.taxAmount), tip = cents(p.tipAmount);
+      const ref = ((p.refunds && p.refunds.elements) || []).reduce((n, r) => n + cents(r.amount), 0);
+      const refTax = ((p.refunds && p.refunds.elements) || []).reduce((n, r) => n + cents(r.taxAmount), 0);
+      const net = amt - tax - (ref - refTax);
+      const t = tenderOf(p), o = p.order || {}, oid = o.id || p.id;
+      const text = [o.title, o.note, o.orderType && o.orderType.label].filter(Boolean).join(' ');
+      let ch = orderSeen.get(oid);
+      if (!ch) {
+        ch = websiteIds.has(oid) || /\bWO-\d{3,5}\b/.test(text) ? 'website' : (['uber', 'skip', 'doordash'].includes(t.kind) ? t.kind : (appIn(text) || 'instore'));
+        orderSeen.set(oid, ch); s.orders++; s.channelOrders[ch]++;
+      }
+      s.payments++; s.gross += amt; s.tax += tax; s.tips += tip; s.refunds += ref; s.net += net;
+      s.tender[t.kind] += amt - ref;
+      if (t.kind === 'other') s.otherLabels[t.label] = (s.otherLabels[t.label] || 0) + amt - ref;
+      s.channel[ch] += net;
+      const hr = Math.floor((((parts(Number(p.createdTime), tz).h - BIZ) + 24) % 24));
+      s.hours[hr] += net;
+    }
+    // cents -> dollars
+    for (const k of ['gross', 'tax', 'tips', 'refunds', 'net']) s[k] = d2(s[k]);
+    for (const k of TENDERS) s.tender[k] = d2(s.tender[k]);
+    for (const k of CHANNELS) s.channel[k] = d2(s.channel[k]);
+    for (const k in s.otherLabels) s.otherLabels[k] = d2(s.otherLabels[k]);
+    s.hours = s.hours.map(d2);
+    s.final = Date.now() > dayStart(addDays(key, 1), tz) + 3600e3;   // an hour after close, the day is done
+    s.at = new Date();
+    return s;
+  }
+
+  async function websiteIdsFor(database, loc, key) {
+    const tz = tzOf(loc), from = new Date(dayStart(key, tz) - 6 * 3600e3), to = new Date(dayStart(addDays(key, 1), tz) + 6 * 3600e3);
+    const rows = await database.collection('orders').find({ locationId: loc, createdAt: { $gte: from, $lt: to }, cloverId: { $exists: true } }, { projection: { cloverId: 1 } }).toArray();
+    return new Set(rows.map(r => r.cloverId).filter(Boolean));
+  }
+
+  // ── state ──
+  const today = {};        // loc -> summary of today (in memory, refreshed)
+  const status = {};       // loc -> { ok, error, at }
+  let refreshing = false;
+  async function refresh() {
+    if (refreshing) return; refreshing = true;
+    try {
+      const database = await connectDB(); if (!database) return;
+      const col = database.collection('clover_daily');
+      for (const loc of STORES()) {
+        if (!hasClover(loc)) { status[loc] = { ok: false, error: 'Clover API token not set for this store', at: new Date() }; continue; }
+        try {
+          const tz = tzOf(loc), key = bizKey(Date.now(), tz);
+          today[loc] = await summarize(loc, key, await websiteIdsFor(database, loc, key));
+          // yesterday until it is final, then backfill up to 5 missing days per run
+          const have = new Set((await col.find({ loc, final: true, day: { $gte: addDays(key, -62) } }, { projection: { day: 1 } }).toArray()).map(r => r.day));
+          let filled = 0;
+          for (let i = 1; i <= 62 && filled < 6; i++) {
+            const k = addDays(key, -i); if (have.has(k)) continue;
+            const s = await summarize(loc, k, await websiteIdsFor(database, loc, k));
+            await col.updateOne({ _id: `${loc}|${k}` }, { $set: s }, { upsert: true });
+            filled++; await sleep(300);
+          }
+          status[loc] = { ok: true, error: null, at: new Date() };
+        } catch (e) { status[loc] = { ok: false, error: e.message, at: new Date() }; console.warn(`Clover sales ${loc}:`, e.message); }
+        await sleep(400);
+      }
+    } finally { refreshing = false; }
+  }
+
+  // ── read side (used by insights) ──
+  async function summary() {
+    const database = await connectDB();
+    const stores = STORES(), out = { stores: {}, status, enabled: stores.filter(hasClover) };
+    if (!database || !out.enabled.length) return out;
+    const keys = {}; for (const l of stores) keys[l] = bizKey(Date.now(), tzOf(l));
+    const ref = keys[stores[0]];
+    const hist = await database.collection('clover_daily').find({ day: { $gte: addDays(ref, -62) } }).toArray();
+    const manual = await database.collection('delivery_manual').find({ day: { $gte: addDays(ref, -62) } }).toArray();
+    const byDay = {};   // loc -> day -> summary
+    for (const r of hist) (byDay[r.loc] || (byDay[r.loc] = {}))[r.day] = r;
+    for (const l of stores) if (today[l]) (byDay[l] || (byDay[l] = {}))[keys[l]] = today[l];
+    // typed-in delivery app numbers fill channels Clover didn't see
+    const blankDay = (l, k) => ({ loc: l, day: k, gross: 0, tax: 0, tips: 0, refunds: 0, net: 0, payments: 0, orders: 0, tender: Object.fromEntries(TENDERS.map(x => [x, 0])), channel: Object.fromEntries(CHANNELS.map(x => [x, 0])), channelOrders: Object.fromEntries(CHANNELS.map(x => [x, 0])), hours: Array(24).fill(0), manual: true });
+    for (const m of manual) {
+      const day = ((byDay[m.loc] || (byDay[m.loc] = {}))[m.day]) || (byDay[m.loc][m.day] = blankDay(m.loc, m.day));
+      if (!day.channel[m.app]) { day.channel[m.app] = Number(m.sales) || 0; day.channelOrders[m.app] = Number(m.orders) || 0; day.net = Math.round((day.net + (Number(m.sales) || 0)) * 100) / 100; day.typed = Object.assign(day.typed || {}, { [m.app]: Number(m.sales) || 0 }); }
+    }
+    out.byDay = byDay; out.keys = keys;
+    return out;
+  }
+
+  app.post('/api/clover-sales/manual', async (req, res) => {
+    const b = req.body || {};
+    if (!isAdmin(b.password)) return res.status(401).json({ success: false, error: 'Wrong password' });
+    if (!LOCATIONS[b.loc] || !['uber', 'skip', 'doordash'].includes(b.app) || !/^\d{4}-\d\d-\d\d$/.test(String(b.day || ''))) return res.status(400).json({ success: false, error: 'Pick a store, app and day.' });
+    const sales = Math.round((Number(b.sales) || 0) * 100) / 100, orders = Math.max(0, Math.round(Number(b.orders) || 0));
+    if (sales < 0 || sales > 50000) return res.status(400).json({ success: false, error: 'That amount looks wrong.' });
+    try {
+      const database = await connectDB();
+      if (sales === 0 && orders === 0) await database.collection('delivery_manual').deleteOne({ _id: `${b.loc}|${b.day}|${b.app}` });
+      else await database.collection('delivery_manual').updateOne({ _id: `${b.loc}|${b.day}|${b.app}` }, { $set: { loc: b.loc, day: b.day, app: b.app, sales, orders, at: new Date() } }, { upsert: true });
+      res.json({ success: true });
+    } catch (e) { res.status(500).json({ success: false, error: 'Could not save.' }); }
+  });
+  app.post('/api/clover-sales/refresh', async (req, res) => {
+    if (!isAdmin((req.body || {}).password)) return res.status(401).json({ success: false, error: 'Wrong password' });
+    await refresh().catch(() => {});
+    res.json({ success: true, status });
+  });
+
+  setTimeout(() => refresh().catch(e => console.warn('Clover sales:', e.message)), 25e3);
+  setInterval(() => refresh().catch(e => console.warn('Clover sales:', e.message)), 5 * 60e3);
+
+  return { summary, refresh, _test: { tenderOf, dayStart, bizKey, summarize } };
+};

@@ -16,7 +16,7 @@
 // Nothing here changes an order; it only reads and reports.
 
 module.exports = function setupInsights(ctx) {
-  const { app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, storeOpenNow, locTz, sendEmail, ownerEmail, phone, flavoursIn, escHtml } = ctx;
+  const { app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, storeOpenNow, locTz, sendEmail, ownerEmail, phone, flavoursIn, escHtml, cloverSales } = ctx;
   const DAY = 86400000, BIZ_START = 300;   // business day starts 5:00 AM (minutes after midnight)
   const round2 = n => Math.round((Number(n) || 0) * 100) / 100;
   const STORES = () => Object.keys(LOCATIONS).filter(l => !SEASON_CLOSED.includes(l));
@@ -63,6 +63,68 @@ module.exports = function setupInsights(ctx) {
 
   const PROJ = { orderNum: 1, locationId: 1, orderType: 1, customer: 1, items: 1, subtotal: 1, tax: 1, total: 1, discounts: 1, paidOnline: 1, payment: 1,
     giftCard: 1, preOrder: 1, openTime: 1, kitchenStatus: 1, kitchenStatus_complete_at: 1, createdAt: 1, firstOrderDiscount: 1, notes: 1 };
+
+  // ── all sales (Clover): today vs same time last week, periods, channels, tenders ──
+  async function allSalesFrom(cs, stores, todayKey, nowMins, refKey) {
+    if (!cs) return { enabled: false };
+    const S = await cs.summary();
+    if (!S.enabled || !S.enabled.length || !S.byDay) return { enabled: false, status: S.status || {} };
+    const TEN = ['cash', 'debit', 'credit', 'giftcard', 'uber', 'skip', 'doordash', 'other'], CH = ['instore', 'website', 'uber', 'skip', 'doordash'];
+    const blank = () => ({ net: 0, gross: 0, tax: 0, tips: 0, refunds: 0, orders: 0, tender: Object.fromEntries(TEN.map(k => [k, 0])), channel: Object.fromEntries(CH.map(k => [k, 0])), channelOrders: Object.fromEntries(CH.map(k => [k, 0])) });
+    const addDay = (acc, d) => {
+      if (!d) return acc;
+      for (const k of ['net', 'gross', 'tax', 'tips', 'refunds', 'orders']) acc[k] += Number(d[k]) || 0;
+      for (const k of TEN) acc.tender[k] += (d.tender && d.tender[k]) || 0;
+      for (const k of CH) { acc.channel[k] += (d.channel && d.channel[k]) || 0; acc.channelOrders[k] += (d.channelOrders && d.channelOrders[k]) || 0; }
+      return acc;
+    };
+    const fin = a => {
+      for (const k of ['net', 'gross', 'tax', 'tips', 'refunds']) a[k] = round2(a[k]);
+      for (const k in a.tender) a.tender[k] = round2(a.tender[k]);
+      for (const k in a.channel) a.channel[k] = round2(a.channel[k]);
+      a.avg = a.orders ? round2(a.net / a.orders) : 0; a.apps = round2(a.channel.uber + a.channel.skip + a.channel.doordash);
+      return a;
+    };
+    // what last week's same day had done by this minute (hourly buckets, current hour pro-rated)
+    const soFar = (d, mins) => { if (!d || !d.hours) return 0; const h = Math.floor(mins / 60), f = (mins % 60) / 60; return d.hours.slice(0, h).reduce((s, x) => s + x, 0) + (d.hours[h] || 0) * f; };
+    const out = { enabled: true, status: S.status, stores: {}, today: blank(), yesterday: blank(), lastWeekSoFar: blank(), lastWeekFull: blank(), d7: blank(), p7: blank(), d30: blank(), mtd: blank(), lastMtd: blank(), daily: [] };
+    const dom = Number(refKey.slice(8, 10)), prevMonth = addDays(refKey.slice(0, 7) + '-01', -1).slice(0, 7);
+    for (const l of stores) {
+      const days = S.byDay[l] || {}, k = todayKey[l];
+      const st = { clover: S.enabled.includes(l), today: blank(), yesterday: blank(), lastWeekSoFar: blank(), lastWeekFull: blank() };
+      addDay(st.today, days[k]); addDay(st.yesterday, days[addDays(k, -1)]); addDay(st.lastWeekFull, days[addDays(k, -7)]);
+      st.lastWeekSoFar.net = soFar(days[addDays(k, -7)], nowMins[l]);
+      addDay(out.today, days[k]); addDay(out.yesterday, days[addDays(k, -1)]); addDay(out.lastWeekFull, days[addDays(k, -7)]);
+      out.lastWeekSoFar.net += st.lastWeekSoFar.net;
+      for (let i = 0; i < 60; i++) {
+        const dk = addDays(k, -i), d = days[dk]; if (!d) continue;
+        if (i < 7) addDay(out.d7, d); else if (i < 14) addDay(out.p7, d);
+        if (i < 30) addDay(out.d30, d);
+        if (dk.slice(0, 7) === refKey.slice(0, 7)) addDay(out.mtd, d);
+        if (dk.slice(0, 7) === prevMonth && Number(dk.slice(8, 10)) < dom) addDay(out.lastMtd, d);
+      }
+      ['today', 'yesterday', 'lastWeekSoFar', 'lastWeekFull'].forEach(T => fin(st[T]));
+      st.vsLastWeek = pct(st.today.net, st.lastWeekSoFar.net);
+      st.projected = round2(st.lastWeekSoFar.net > 0 ? st.today.net * st.lastWeekFull.net / st.lastWeekSoFar.net : st.today.net + st.lastWeekFull.net);
+      st.typed = (days[k] && days[k].typed) || null;
+      out.stores[l] = st;
+    }
+    ['today', 'yesterday', 'lastWeekSoFar', 'lastWeekFull', 'd7', 'p7', 'd30', 'mtd', 'lastMtd'].forEach(T => fin(out[T]));
+    out.vsLastWeek = pct(out.today.net, out.lastWeekSoFar.net);
+    out.projected = round2(stores.reduce((s, l) => s + (out.stores[l] ? out.stores[l].projected : 0), 0));
+    out.d7Vs = pct(out.d7.net, out.p7.net); out.mtdVs = pct(out.mtd.net, out.lastMtd.net);
+    for (let i = 27; i >= 0; i--) {
+      const dk = addDays(refKey, -i), row = { key: dk, dow: dowOf(dk), byStore: {}, net: 0, apps: 0, website: 0 };
+      for (const l of stores) {
+        const d = (S.byDay[l] || {})[dk], n = d ? Number(d.net) || 0 : 0;
+        row.byStore[l] = round2(n); row.net += n;
+        if (d && d.channel) { row.apps += (d.channel.uber || 0) + (d.channel.skip || 0) + (d.channel.doordash || 0); row.website += d.channel.website || 0; }
+      }
+      row.net = round2(row.net); row.apps = round2(row.apps); row.website = round2(row.website);
+      out.daily.push(row);
+    }
+    return out;
+  }
 
   // ── the big calculation ──
   let cache = null;
@@ -273,6 +335,15 @@ module.exports = function setupInsights(ctx) {
     if (today.all.unpaidCount && today.all.payAtPickup > 0)
       alerts.push({ level: 'info', key: 'unpaid', text: `$${today.all.payAtPickup.toFixed(2)} of today's website orders is pay-at-pickup (${today.all.unpaidCount} orders). Check they're rung through Clover.` });
 
+    const allSales = await allSalesFrom(cloverSales, stores, todayKey, nowMins, refKey).catch(e => ({ enabled: false, error: e.message }));
+    if (allSales.enabled) for (const l of stores) {
+      const a = allSales.stores[l]; if (!a || !a.clover) continue;
+      if (a.lastWeekSoFar.net >= 300 && a.today.net < a.lastWeekSoFar.net * 0.7)
+        alerts.push({ level: 'warn', key: 'allpace-' + l, text: `${shortName(l)} total sales (all channels) are ${Math.round((1 - a.today.net / a.lastWeekSoFar.net) * 100)}% behind last week at this time ($${a.today.net.toFixed(0)} vs $${a.lastWeekSoFar.net.toFixed(0)}).` });
+    }
+    for (const [l, st] of Object.entries((allSales && allSales.status) || {}))
+      if (st && st.error && stores.includes(l)) alerts.push({ level: 'info', key: 'clover-' + l, text: `${shortName(l)}: Clover sales not available (${st.error}).` });
+
     const storeRows = stores.map(l => ({
       id: l, name: shortName(l), open: storeOpenNow(l), today: today[l], lastWeekSoFar: lwSoFar[l], lastWeekFull: lwFull[l], yesterday: yday[l],
       vsLastWeek: pct(today[l].sales, lwSoFar[l].sales), projected: project(today[l], lwSoFar[l], lwFull[l]), kitchen: kitchen[l],
@@ -291,7 +362,7 @@ module.exports = function setupInsights(ctx) {
       flavours: { week: flavourAgg(r => r.ago >= 0 && r.ago < 7), month: flavourAgg(r => r.ago >= 0 && r.ago < 30) },
       deals: { today: dealAgg(r => r.ago === 0), week: dealAgg(r => r.ago >= 0 && r.ago < 7) },
       ops: { late, upcoming },
-      extras, alerts,
+      extras, alerts, allSales,
     };
     cache = { at: Date.now(), v };
     return v;
@@ -329,41 +400,113 @@ module.exports = function setupInsights(ctx) {
   const money = n => '$' + (Number(n) || 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const arrow = p => (p === null ? '' : p >= 0 ? ` (▲${p}% vs last week)` : ` (▼${Math.abs(p)}% vs last week)`);
 
+  const DAYNAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const TD = 'padding:6px 10px;border-bottom:1px solid #e5dcc8;';
+  const tdR = TD + 'text-align:right;';
+  const shell = (head, body) => `<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;border:3px solid #1A1208;background:#F5F0E8;">
+    <div style="background:#1A1208;color:#FFC23C;padding:16px 20px;font-size:20px;font-weight:bold;">${head}</div>
+    <div style="padding:18px 20px;color:#1A1208;font-size:15px;line-height:1.55;">${body}
+    <p style="margin:18px 0 0;"><a href="https://wingorestaurants.com/dashboard" style="background:#E8190A;color:#fff;padding:10px 16px;text-decoration:none;border-radius:6px;font-weight:bold;">Open the Command Center</a></p>
+    <p style="color:#888;font-size:12px;margin-top:16px;">Business day 5 AM to 5 AM. "All sales" comes from Clover (before tax, after refunds; tips not included). Website numbers are orders placed on wingorestaurants.com.</p></div></div>`;
+  const table = (head, rows) => `<table style="width:100%;border-collapse:collapse;font-size:14px;margin:6px 0 4px;"><tr style="background:#1A1208;color:#fff;">${head.map((h, i) => `<th style="padding:6px 10px;text-align:${i ? 'right' : 'left'};">${h}</th>`).join('')}</tr>${rows.join('')}</table>`;
+  const tr = cells => `<tr>${cells.map((c, i) => `<td style="${i ? tdR : TD}">${c}</td>`).join('')}</tr>`;
+  const tenderRows = (agg, label) => {
+    const T = agg.tender, C = agg.channel;
+    return `<p style="margin:4px 0;font-size:13px;color:#444;">Paid by: cash ${money(T.cash)} · debit ${money(T.debit)} · credit ${money(T.credit)}${T.giftcard ? ` · gift card ${money(T.giftcard)}` : ''}${T.other ? ` · other ${money(T.other)}` : ''}<br>Came from: in store ${money(C.instore)} · website ${money(C.website)} · Uber Eats ${money(C.uber)} · Skip ${money(C.skip)} · DoorDash ${money(C.doordash)}${agg.tips ? `<br>Tips ${money(agg.tips)}` : ''}${agg.refunds ? ` · refunds ${money(agg.refunds)}` : ''}</p>`;
+  };
+
   // Nightly close report: 5:10–5:59 AM Regina, about the business day that just ended
   async function nightly() {
     const n = local(Date.now(), 'America/Regina');
     if (n.mins < 310 || n.mins >= 360) return;
     const day = addDays(n.date, -1);
     if (!(await onceKey('close-' + day))) return;
+    if (cloverSales) await cloverSales.refresh().catch(() => {});
     cache = null;
     const v = await compute();
     // compute() treats "today" as the new business day (just started at 5 AM); use yesterday
-    const Y = v.yesterday, stores = v.stores;
+    const Y = v.yesterday, stores = v.stores, A = v.allSales && v.allSales.enabled ? v.allSales : null;
     const lw = v.daily.find(d => d.key === addDays(day, -7));
     const lwSales = lw ? lw.sales : 0, vs = lwSales ? Math.round((Y.sales - lwSales) / lwSales * 100) : null;
-    const lines = stores.map(s => `${s.name}: ${money(s.yesterday.sales)} · ${s.yesterday.orders} orders`).join('\n');
+    const allLw = A ? (A.daily.find(d => d.key === addDays(day, -7)) || {}).net || 0 : 0;
+    const allY = A ? A.yesterday : null, allYVs = A && allLw ? Math.round((allY.net - allLw) / allLw * 100) : null;
     const top = (v.items.week[0] || {}).name;
     const monthSoFar = round2((v.monthSales[day.slice(0, 7)] || 0) - (day.slice(0, 7) === v.businessDay.slice(0, 7) ? v.today.sales : 0));
     const sameMonth = day.slice(0, 7) === v.businessDay.slice(0, 7);
-    const monthLine = sameMonth ? `Month so far ${money(monthSoFar)} · heading for ${money(v.periods.mtdProjected)}` : `${day.slice(0, 7)} closed at ${money(monthSoFar)}`;
-    const title = `Wing-O close: ${money(Y.sales)} online · ${Y.orders} orders`;
-    const msg = `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dowOf(day)]} website sales ${money(Y.sales)}${arrow(vs)}\n${lines}\nAvg order ${money(Y.aov)} · ${Y.wings.toLocaleString()} wings\n${monthLine}${top ? `\nTop seller this week: ${top}` : ''}`;
+    const monthLine = sameMonth ? `Website month so far ${money(monthSoFar)} · heading for ${money(v.periods.mtdProjected)}` : `Website ${day.slice(0, 7)} closed at ${money(monthSoFar)}`;
+    const allMonth = A && sameMonth ? round2(A.mtd.net - A.today.net) : null;
+    const title = A ? `Wing-O close: ${money(allY.net)} all sales · ${allY.orders} orders` : `Wing-O close: ${money(Y.sales)} online · ${Y.orders} orders`;
+    const lines = stores.map(s => {
+      const a = A && A.stores[s.id];
+      return a && a.clover ? `${s.name}: ${money(a.yesterday.net)} (website ${money(s.yesterday.sales)})` : `${s.name}: ${money(s.yesterday.sales)} website · ${s.yesterday.orders} orders`;
+    }).join('\n');
+    const msg = (A ? `${DAYNAMES[dowOf(day)]} all sales ${money(allY.net)}${arrow(allYVs)}\nCash ${money(allY.tender.cash)} · Debit ${money(allY.tender.debit)} · Credit ${money(allY.tender.credit)}\nApps ${money(allY.apps)} · Website ${money(allY.channel.website)}\n` : `${DAYNAMES[dowOf(day)]} website sales ${money(Y.sales)}${arrow(vs)}\n`)
+      + `${lines}\n${Y.wings.toLocaleString()} wings online · avg website order ${money(Y.aov)}\n${allMonth !== null ? `All sales month so far ${money(allMonth)}\n` : ''}${monthLine}${top ? `\nTop seller online this week: ${top}` : ''}`;
     if (phone) await phone(title, msg, 'chart_with_upwards_trend');
     if (sendEmail && ownerEmail) {
-      const rows = stores.map(s => `<tr><td style="padding:6px 10px;border-bottom:1px solid #e5dcc8;">${escHtml(s.name)}</td><td style="padding:6px 10px;border-bottom:1px solid #e5dcc8;text-align:right;"><b>${money(s.yesterday.sales)}</b></td><td style="padding:6px 10px;border-bottom:1px solid #e5dcc8;text-align:right;">${s.yesterday.orders}</td><td style="padding:6px 10px;border-bottom:1px solid #e5dcc8;text-align:right;">${money(s.yesterday.aov)}</td></tr>`).join('');
-      await sendEmail({ to: ownerEmail, subject: `📊 ${title}`.replace(/[\r\n]/g, ' '),
-        html: `<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;border:3px solid #1A1208;background:#F5F0E8;">
-          <div style="background:#1A1208;color:#FFC23C;padding:16px 20px;font-size:20px;font-weight:bold;">📊 Wing-O close report · ${escHtml(day)}</div>
-          <div style="padding:18px 20px;color:#1A1208;font-size:15px;line-height:1.55;">
-          <p style="margin:0 0 6px;font-size:28px;font-weight:bold;">${money(Y.sales)} <span style="font-size:14px;color:#666;font-weight:normal;">website sales before tax${escHtml(arrow(vs))}</span></p>
-          <p style="margin:0 0 14px;">${Y.orders} orders · avg ${money(Y.aov)} · ${Y.wings.toLocaleString()} wings · ${money(Y.payAtPickup)} paid at pickup</p>
-          <table style="width:100%;border-collapse:collapse;font-size:14px;"><tr style="background:#1A1208;color:#fff;"><th style="padding:6px 10px;text-align:left;">Store</th><th style="padding:6px 10px;text-align:right;">Sales</th><th style="padding:6px 10px;text-align:right;">Orders</th><th style="padding:6px 10px;text-align:right;">Avg</th></tr>${rows}</table>
-          <p style="margin:14px 0 0;">${escHtml(monthLine)}.</p>
-          ${v.customers.atRisk.count ? `<p style="margin:8px 0 0;">${v.customers.atRisk.count} regulars haven't ordered in 3+ weeks. The list is on the dashboard.</p>` : ''}
-          <p style="margin:16px 0 0;"><a href="https://wingorestaurants.com/dashboard" style="background:#E8190A;color:#fff;padding:10px 16px;text-decoration:none;border-radius:6px;font-weight:bold;">Open the dashboard</a></p>
-          <p style="color:#888;font-size:12px;margin-top:16px;">Website orders only (Clover walk-ins and delivery apps aren't included). Business day 5 AM to 5 AM.</p></div></div>` }).catch(e => console.warn('Close report email failed:', e.message));
+      let body = '';
+      if (A) {
+        body += `<p style="margin:0 0 4px;font-size:30px;font-weight:bold;">${money(allY.net)} <span style="font-size:14px;color:#666;font-weight:normal;">all sales before tax${escHtml(arrow(allYVs))}</span></p>`;
+        body += `<p style="margin:0 0 10px;">${allY.orders} tickets · avg ${money(allY.avg)}${allMonth !== null ? ` · month so far <b>${money(allMonth)}</b>` : ''}</p>`;
+        body += table(['Store', 'All sales', 'Cash', 'Debit', 'Credit', 'Apps', 'Website'], stores.map(s => {
+          const a = A.stores[s.id]; if (!a || !a.clover) return tr([escHtml(s.name), '<span style="color:#999">no Clover</span>', '', '', '', '', money(s.yesterday.sales)]);
+          const y = a.yesterday; return tr([escHtml(s.name), `<b>${money(y.net)}</b>`, money(y.tender.cash), money(y.tender.debit), money(y.tender.credit), money(y.apps), money(y.channel.website)]);
+        }));
+        body += tenderRows(allY, 'All stores');
+        body += `<p style="margin:14px 0 4px;font-size:13px;color:#444;">Delivery apps: Uber Eats ${money(allY.channel.uber)} · Skip ${money(allY.channel.skip)} · DoorDash ${money(allY.channel.doordash)}. Apps that don't come through Clover can be typed in on the dashboard.</p>`;
+        body += `<hr style="border:0;border-top:1px solid #d9ccb2;margin:16px 0;">`;
+      }
+      body += `<p style="margin:0 0 6px;font-size:${A ? 20 : 28}px;font-weight:bold;">${money(Y.sales)} <span style="font-size:14px;color:#666;font-weight:normal;">website sales before tax${escHtml(arrow(vs))}</span></p>`;
+      body += `<p style="margin:0 0 10px;">${Y.orders} orders · avg ${money(Y.aov)} · ${Y.wings.toLocaleString()} wings · ${money(Y.payAtPickup)} paid at pickup</p>`;
+      body += table(['Store', 'Website', 'Orders', 'Avg'], stores.map(s => tr([escHtml(s.name), `<b>${money(s.yesterday.sales)}</b>`, String(s.yesterday.orders), money(s.yesterday.aov)])));
+      body += `<p style="margin:12px 0 0;">${escHtml(monthLine)}.</p>`;
+      if (top) body += `<p style="margin:6px 0 0;">Top seller online this week: <b>${escHtml(top)}</b></p>`;
+      if (v.customers.atRisk.count) body += `<p style="margin:6px 0 0;">${v.customers.atRisk.count} regulars haven't ordered in 3+ weeks. The call list is on the dashboard (Customers tab).</p>`;
+      await sendEmail({ to: ownerEmail, subject: `📊 ${title}`.replace(/[\r\n]/g, ' '), html: shell(`📊 Wing-O close report · ${DAYNAMES[dowOf(day)]} ${escHtml(day)}`, body) })
+        .catch(e => console.warn('Close report email failed:', e.message));
     }
     console.log('📊 Close report sent for', day);
+    if (dowOf(day) === 0) await weekly(day, v).catch(e => console.warn('Weekly report:', e.message));
+  }
+
+  // Weekly report: Monday morning, about Monday–Sunday just ended, vs the week before
+  async function weekly(sunday, v) {
+    if (!(await onceKey('week-' + sunday))) return;
+    const A = v.allSales && v.allSales.enabled ? v.allSales : null;
+    const monday = addDays(sunday, -6), pMonday = addDays(monday, -7), pSunday = addDays(sunday, -7);
+    const inRange = (k, a, b) => k >= a && k <= b;
+    const webWeek = v.daily.filter(d => inRange(d.key, monday, sunday)), webPrev = v.daily.filter(d => inRange(d.key, pMonday, pSunday));
+    const sum = (rows, f) => round2(rows.reduce((s, r) => s + f(r), 0));
+    const web = sum(webWeek, d => d.sales), webP = sum(webPrev, d => d.sales), webOrders = sum(webWeek, d => d.orders);
+    const best = webWeek.slice().sort((a, b) => b.sales - a.sales)[0];
+    let body = '', title;
+    if (A) {
+      const wk = A.daily.filter(d => inRange(d.key, monday, sunday)), pw = A.daily.filter(d => inRange(d.key, pMonday, pSunday));
+      const all = sum(wk, d => d.net), allP = sum(pw, d => d.net), apps = sum(wk, d => d.apps), site = sum(wk, d => d.website);
+      const bestAll = wk.slice().sort((a, b) => b.net - a.net)[0];
+      const vsAll = allP ? Math.round((all - allP) / allP * 100) : null;
+      title = `Wing-O week: ${money(all)} all sales${vsAll === null ? '' : ` (${vsAll >= 0 ? '▲' : '▼'}${Math.abs(vsAll)}%)`}`;
+      body += `<p style="margin:0 0 4px;font-size:30px;font-weight:bold;">${money(all)} <span style="font-size:14px;color:#666;font-weight:normal;">all sales, ${escHtml(monday)} to ${escHtml(sunday)}${escHtml(arrow(vsAll))}</span></p>`;
+      body += `<p style="margin:0 0 10px;">Delivery apps ${money(apps)} · website ${money(site)} · in store ${money(all - apps - site)}${bestAll ? ` · best day ${DAYNAMES[bestAll.dow]} ${money(bestAll.net)}` : ''}</p>`;
+      body += table(['Store', 'This week', 'Last week', 'Change'], v.stores.map(s => {
+        const a = sum(wk, d => d.byStore[s.id] || 0), b = sum(pw, d => d.byStore[s.id] || 0), c = b ? Math.round((a - b) / b * 100) : null;
+        return tr([escHtml(s.name), `<b>${money(a)}</b>`, money(b), c === null ? '—' : `${c >= 0 ? '▲' : '▼'}${Math.abs(c)}%`]);
+      }));
+      body += `<hr style="border:0;border-top:1px solid #d9ccb2;margin:16px 0;">`;
+    } else title = `Wing-O week: ${money(web)} online`;
+    const vsWeb = webP ? Math.round((web - webP) / webP * 100) : null;
+    body += `<p style="margin:0 0 6px;font-size:20px;font-weight:bold;">${money(web)} <span style="font-size:14px;color:#666;font-weight:normal;">website sales${escHtml(arrow(vsWeb))}</span></p>`;
+    body += `<p style="margin:0 0 10px;">${webOrders} website orders${best ? ` · best day ${DAYNAMES[best.dow]} ${money(best.sales)}` : ''}</p>`;
+    const items = v.items.week.slice(0, 5), deals = v.deals.week.slice(0, 5), flav = v.flavours.week.slice(0, 5);
+    if (items.length) body += `<p style="margin:10px 0 4px;"><b>Best sellers online (7 days)</b></p>` + table(['Item', 'Sales', 'Sold'], items.map(i => tr([escHtml(i.name), money(i.sales), String(i.qty)])));
+    if (deals.length) body += `<p style="margin:10px 0 4px;"><b>Deals (7 days)</b></p>` + table(['Deal', 'Sales', 'Orders'], deals.map(d => tr([escHtml(d.name), money(d.sales), String(d.orders)])));
+    if (flav.length) body += `<p style="margin:10px 0 0;"><b>Top flavours:</b> ${flav.map(f => escHtml(f.name)).join(' · ')}</p>`;
+    body += `<p style="margin:10px 0 0;">Customers: ${v.customers.active30} ordered online in the last 30 days, ${v.customers.repeatRate30}% came back 2+ times${v.customers.atRisk.count ? `, ${v.customers.atRisk.count} regulars slipping (call list on the dashboard)` : ''}.</p>`;
+    const X = v.extras;
+    body += `<p style="margin:6px 0 0;">Gift cards this month ${money(X.giftCardsMonth.amount)} (${X.giftCardsMonth.count}) · Saucy Stamps members ${X.loyaltyTotal}${X.challenge7d ? ` · ${X.challenge7d} Lord of Flames sign-up${X.challenge7d === 1 ? '' : 's'} this week` : ''}</p>`;
+    if (phone) await phone(title, `${monday} to ${sunday}\n${title.replace('Wing-O week: ', '')}\nWebsite ${money(web)}${arrow(vsWeb)}`, 'calendar');
+    if (sendEmail && ownerEmail) await sendEmail({ to: ownerEmail, subject: `📅 ${title}`, html: shell(`📅 Wing-O weekly report · ${escHtml(monday)} to ${escHtml(sunday)}`, body) });
+    console.log('📅 Weekly report sent for', monday, sunday);
   }
 
   // Live alerts to the phone (each alert at most once per business day)

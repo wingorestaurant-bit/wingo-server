@@ -156,6 +156,13 @@ svg text{font-family:var(--fb);}
 .dr span{color:var(--muted);}
 .dit{background:var(--surface2);border-radius:5px;padding:.55rem .7rem;margin-bottom:.4rem;font-size:.85rem;}
 .foot{text-align:center;font-family:var(--fh);font-size:.66rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted2);margin-top:1.2rem;line-height:1.8;}
+.mform{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.6rem;}
+.mform label{display:flex;flex-direction:column;gap:.3rem;font-family:var(--fh);font-size:.64rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);}
+.mform select,.mform input{background:var(--surface2);border:1px solid var(--border2);border-radius:5px;color:var(--text);padding:.5rem .6rem;font-size:.9rem;font-family:var(--fb);text-transform:none;letter-spacing:0;}
+.strip{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;align-items:baseline;background:linear-gradient(90deg,rgba(245,168,0,.12),rgba(232,25,10,.08));border:1px solid rgba(245,168,0,.3);border-radius:8px;padding:.75rem 1rem;margin-bottom:.8rem;cursor:pointer;}
+.strip .big{font-family:var(--fd);font-size:1.9rem;letter-spacing:1px;color:var(--yellow);line-height:1;}
+.strip .l{font-family:var(--fh);font-size:.66rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);}
+.strip .it{font-size:.8rem;color:#ccc;}
 .ghost{background:none;border:1px solid var(--border2);color:var(--text);padding:.4rem .8rem;border-radius:5px;font-family:var(--fh);font-size:.72rem;letter-spacing:1px;text-transform:uppercase;cursor:pointer;}
 </style>
 </head>
@@ -179,6 +186,7 @@ svg text{font-family:var(--fb);}
   </div>
   <div class="tabs" id="tabs">
     <button class="tab on" data-v="overview">Overview</button>
+    <button class="tab" data-v="allsales">All Sales</button>
     <button class="tab" data-v="stores">Stores</button>
     <button class="tab" data-v="menu">Menu &amp; Deals</button>
     <button class="tab" data-v="customers">Customers</button>
@@ -191,6 +199,7 @@ svg text{font-family:var(--fb);}
 
     <!-- OVERVIEW -->
     <section class="view on" id="v-overview">
+      <div id="allstrip"></div>
       <div class="kpis" id="kpis"></div>
       <div class="row r2">
         <div class="panel">
@@ -210,6 +219,45 @@ svg text{font-family:var(--fb);}
       <div class="panel" style="margin-bottom:1rem;">
         <div class="ph"><div><div class="pt">LAST 28 DAYS</div><div class="ps">Daily website sales by store</div></div><div class="legend" id="leg28"></div></div>
         <div class="pb" id="daily28"></div>
+      </div>
+    </section>
+
+    <!-- ALL SALES (Clover) -->
+    <section class="view" id="v-allsales">
+      <div id="as-off"></div>
+      <div id="as-on">
+        <div class="kpis" id="askpis"></div>
+        <div class="row r2e">
+          <div class="panel"><div class="ph"><div class="pt">HOW IT WAS PAID</div><div class="seg" data-k="asTender"><button class="on" data-p="today">Today</button><button data-p="d7">7 days</button><button data-p="mtd">Month</button></div></div><div class="pb" id="astender"></div></div>
+          <div class="panel"><div class="ph"><div class="pt">WHERE IT CAME FROM</div><div class="seg" data-k="asChannel"><button class="on" data-p="today">Today</button><button data-p="d7">7 days</button><button data-p="mtd">Month</button></div></div><div class="pb" id="aschannel"></div></div>
+        </div>
+        <div class="panel" style="margin-bottom:1rem;">
+          <div class="ph"><div class="pt">ALL SALES BY STORE</div><div class="ps">Today so far · before tax · tender columns include tax</div></div>
+          <div class="scroll"><table class="tbl" id="astbl"></table></div>
+        </div>
+        <div class="panel" style="margin-bottom:1rem;">
+          <div class="ph"><div class="pt">THE BIGGER PICTURE</div><div class="ps">All sales before tax</div></div>
+          <div class="pb"><div class="periods" id="asperiods"></div></div>
+        </div>
+        <div class="panel" style="margin-bottom:1rem;">
+          <div class="ph"><div><div class="pt">LAST 28 DAYS · ALL SALES</div><div class="ps">Daily sales by store · white line = delivery apps</div></div><div class="legend" id="asleg"></div></div>
+          <div class="pb" id="asdaily"></div>
+        </div>
+        <div class="row r2e">
+          <div class="panel"><div class="ph"><div><div class="pt">TYPE IN DELIVERY APP SALES</div><div class="ps">For apps that don't come through Clover</div></div></div>
+            <div class="pb">
+              <div class="mform">
+                <label>Store<select id="m-loc"></select></label>
+                <label>Day<input type="date" id="m-day"></label>
+                <label>App<select id="m-app"><option value="uber">Uber Eats</option><option value="skip">SkipTheDishes</option><option value="doordash">DoorDash</option></select></label>
+                <label>Sales before tax ($)<input type="number" id="m-sales" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+                <label>Orders<input type="number" id="m-orders" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+              </div>
+              <button class="btn" style="margin-top:.7rem;font-size:1rem;padding:.7rem;" onclick="saveManual()">SAVE</button>
+              <div class="ps" id="m-msg" style="margin-top:.5rem;">Use the app's "sales" number for the day (before tax). If Clover already shows sales for that app that day, Clover's number is used. Save 0 to remove an entry.</div>
+            </div></div>
+          <div class="panel"><div class="ph"><div class="pt">CLOVER CONNECTION</div><div class="ps">Updates every 5 minutes</div></div><div class="pb" id="asstatus"></div></div>
+        </div>
       </div>
     </section>
 
@@ -261,7 +309,7 @@ svg text{font-family:var(--fb);}
       </div>
     </section>
 
-    <div class="foot">Website orders only · Clover walk-ins and delivery apps aren't counted here · refreshes every 30 s · <span id="upd">—</span></div>
+    <div class="foot">All Sales = everything rung through Clover (plus delivery apps you type in) · other tabs = website orders · refreshes every 30 s · <span id="upd">—</span></div>
   </div>
 </div>
 
@@ -272,7 +320,7 @@ svg text{font-family:var(--fb);}
 <script>
 const STORE_COLOR={'albert-st':'#E8190A','east-regina':'#F5A800','winnipeg':'#3B82F6','regina-beach':'#10B981'};
 const STORE_NAME={'albert-st':'Albert St','east-regina':'East Regina','winnipeg':'Winnipeg','regina-beach':'Regina Beach','rochdale':'Rochdale','moose-jaw':'Moose Jaw'};
-let PW='',D=null,ORDERS=[],timer=null,oStore='all',seg={items:'today',deals:'today',flavours:'week'};
+let PW='',D=null,ORDERS=[],timer=null,oStore='all',seg={items:'today',deals:'today',flavours:'week',asTender:'today',asChannel:'today'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=(n,d=0)=>'$'+(Number(n)||0).toLocaleString('en-CA',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -320,7 +368,7 @@ function renderAll(){
   renderAlerts();renderKpis();renderHourly();renderStoreMini();renderPeriods();renderDaily();
   renderStoreTable();renderKitchen();renderOps();renderDow();
   renderItems();renderDeals();renderFlavours();renderMoney();
-  renderCustomers();renderOrders();
+  renderCustomers();renderOrders();renderAllSales();
 }
 
 function renderAlerts(){
@@ -333,8 +381,8 @@ function kpi(l,v,cls,s){return `<div class="kpi"><div class="l">${l}</div><div c
 function renderKpis(){
   const T=D.today,L=D.lastWeekSoFar,F=D.lastWeekFull,C=D.customers;
   $('kpis').innerHTML=
-    kpi('Sales today',money2(T.sales),'y',`${chg(D.vsLastWeek)}<br>Heading for <b>${money(D.projected)}</b> · last week's full day ${money(F.sales)}`)+
-    kpi('Orders',num(T.orders),'g',`${chg(pctOf(T.orders,L.orders))}<br>${T.pickup} pickup · ${T.delivery} delivery${T.preorders?` · ${T.preorders} pre-order`:''}`)+
+    kpi('Website sales today',money2(T.sales),'y',`${chg(D.vsLastWeek)}<br>Heading for <b>${money(D.projected)}</b> · last week's full day ${money(F.sales)}`)+
+    kpi('Website orders',num(T.orders),'g',`${chg(pctOf(T.orders,L.orders))}<br>${T.pickup} pickup · ${T.delivery} delivery${T.preorders?` · ${T.preorders} pre-order`:''}`)+
     kpi('Average order',money2(T.aov),'b',`${chg(pctOf(T.aov,L.aov))}<br>Yesterday ${money2(D.yesterday.aov)}`)+
     kpi('Wings sold',num(T.wings),'r',`${chg(pctOf(T.wings,L.wings))}<br>Website orders only`)+
     kpi('Customers today',num(C.today),'p',`${C.new} new · ${C.returning} returning`)+
@@ -454,6 +502,78 @@ function renderCustomers(){
   $('lof').innerHTML=`<div class="tiles" style="margin-bottom:.6rem;"><div class="tile" style="grid-column:1/-1;"><div class="v r">${num(X.challenge7d)}</div><div class="l">Signed up in the last 7 days</div></div></div>`+(X.challengeUpcoming.length?X.challengeUpcoming.map(c=>`<div class="dr"><span>${esc(c.name)} · ${esc(c.store)}</span><b>${esc(c.date)}</b></div>`).join(''):'<div class="ps">No upcoming challengers.</div>');
 }
 
+const TENDER_NAME={cash:'Cash',debit:'Debit',credit:'Credit card',giftcard:'Gift card',uber:'Uber Eats',skip:'SkipTheDishes',doordash:'DoorDash',other:'Other'};
+const TENDER_COLOR={cash:'#10B981',debit:'#3B82F6',credit:'#8B5CF6',giftcard:'#F5A800',uber:'#06C167',skip:'#FF8000',doordash:'#FF3008',other:'#777'};
+const CH_NAME={instore:'In store',website:'Website',uber:'Uber Eats',skip:'SkipTheDishes',doordash:'DoorDash'};
+const CH_COLOR={instore:'#E8190A',website:'#F5A800',uber:'#06C167',skip:'#FF8000',doordash:'#FF3008'};
+function mixBars(obj,names,colors,ordersObj){
+  const keys=Object.keys(names).filter(k=>(obj[k]||0)!==0),tot=keys.reduce((s,k)=>s+(obj[k]||0),0);
+  if(!tot)return '<div class="empty">No sales yet for this period.</div>';
+  let h='<div style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin-bottom:.9rem;">'+keys.map(k=>`<span title="${names[k]}" style="width:${obj[k]/tot*100}%;background:${colors[k]}"></span>`).join('')+'</div><div class="rank">';
+  h+=keys.sort((a,b)=>obj[b]-obj[a]).map(k=>`<div class="rk"><span class="sw" style="background:${colors[k]};margin:0 auto;"></span><div class="nm"><div>${names[k]}</div><div class="tr"><span style="width:${obj[k]/tot*100}%;background:${colors[k]}"></span></div></div><div class="vv">${money(obj[k])}<small>${Math.round(obj[k]/tot*100)}%${ordersObj&&ordersObj[k]?` · ${ordersObj[k]} orders`:''}</small></div></div>`).join('');
+  return h+'</div>';
+}
+function renderAsTender(){const A=D.allSales;if(!A||!A.enabled)return;const P=A[seg.asTender];$('astender').innerHTML=mixBars(P.tender,TENDER_NAME,TENDER_COLOR)+'<div class="ps" style="margin-top:.6rem;">Amounts include tax (what went in the drawer or to the card processor), after refunds, without tips.</div>';}
+function renderAsChannel(){const A=D.allSales;if(!A||!A.enabled)return;const P=A[seg.asChannel];$('aschannel').innerHTML=mixBars(P.channel,CH_NAME,CH_COLOR,P.channelOrders)+'<div class="ps" style="margin-top:.6rem;">Before tax. Delivery apps are found by their Clover payment type or order name, or typed in below.</div>';}
+function renderAllSales(){
+  const A=D.allSales;
+  if(!A||!A.enabled){
+    $('allstrip').innerHTML='';$('as-on').style.display='none';
+    const st=(A&&A.status)||{};
+    $('as-off').innerHTML=`<div class="panel"><div class="ph"><div class="pt">CONNECT CLOVER TO SEE ALL SALES</div></div><div class="pb" style="font-size:.9rem;line-height:1.6;">
+      This tab adds up every Clover sale (counter, phone, website, Uber Eats, Skip, DoorDash) by cash, debit and credit. It needs each store's Clover API token on Railway
+      (<b>CLOVER_API_TOKEN_ALBERT</b>, <b>CLOVER_API_TOKEN_EAST</b>, <b>CLOVER_API_TOKEN_WINNIPEG</b>) with <b>Payments: read</b> and <b>Orders: read</b> permission.
+      ${Object.keys(st).length?'<div style="margin-top:.6rem;">'+Object.entries(st).map(([l,x])=>`<div class="dr"><span>${esc(STORE_NAME[l]||l)}</span><b class="${x.ok?'g':'y'}">${x.ok?'Connected':esc(x.error||'Not connected')}</b></div>`).join('')+'</div>':''}</div></div>`;
+    return;
+  }
+  $('as-off').innerHTML='';$('as-on').style.display='';
+  const T=A.today,L=A.lastWeekSoFar;
+  $('allstrip').innerHTML=`<div class="strip" onclick="document.querySelector('.tab[data-v=allsales]').click()"><div><div class="l">All sales today · every channel</div><div class="big">${money2(T.net)}</div></div>
+    <div class="it">${chg(A.vsLastWeek)}<br>Heading for <b>${money(A.projected)}</b></div>
+    <div class="it">Cash ${money(T.tender.cash)} · Debit ${money(T.tender.debit)} · Credit ${money(T.tender.credit)}<br>Apps ${money(T.apps)} · Website ${money(T.channel.website)} · ${num(T.orders)} tickets</div></div>`;
+  $('askpis').innerHTML=
+    kpi('All sales today',money2(T.net),'y',`${chg(A.vsLastWeek)}<br>Heading for <b>${money(A.projected)}</b> · last week's full day ${money(A.lastWeekFull.net)}`)+
+    kpi('Tickets',num(T.orders),'g',`Avg ticket ${money2(T.avg)}<br>Yesterday ${num(A.yesterday.orders)} tickets`)+
+    kpi('Cash',money2(T.tender.cash),'g','Incl. tax · count the drawer against this')+
+    kpi('Debit',money2(T.tender.debit),'b','Incl. tax')+
+    kpi('Credit',money2(T.tender.credit),'p','Incl. tax'+(T.tender.giftcard?`<br>Gift cards ${money2(T.tender.giftcard)}`:''))+
+    kpi('Delivery apps',money2(T.apps),'r',`Uber ${money(T.channel.uber)} · Skip ${money(T.channel.skip)} · DoorDash ${money(T.channel.doordash)}`)+
+    kpi('Website share',T.net?Math.round(T.channel.website/T.net*100)+'%':'—','y',`${money2(T.channel.website)} came in online`)+
+    kpi('Tips',money2(T.tips),'t',T.refunds?`Refunds ${money2(T.refunds)}`:'No refunds today');
+  renderAsTender();renderAsChannel();
+  const rows=D.stores;
+  $('astbl').innerHTML=`<tr><th>Store</th><th>All sales</th><th>vs last wk</th><th>Heading for</th><th>Cash</th><th>Debit</th><th>Credit</th><th>Uber</th><th>Skip</th><th>DoorDash</th><th>Website</th><th>Tips</th><th>Tickets</th><th>Avg</th></tr>`+
+    rows.map(r=>{const a=A.stores[r.id];if(!a||!a.clover)return `<tr><td class="nm"><span class="sw" style="background:${STORE_COLOR[r.id]||'#999'}"></span>${esc(r.name)}</td><td colspan="13" class="flat" style="text-align:left;">Clover not connected</td></tr>`;
+      const t=a.today,ty=a.typed||{},mark=k=>ty[k]?' ✍︎':'';
+      return `<tr><td class="nm"><span class="sw" style="background:${STORE_COLOR[r.id]||'#999'}"></span>${esc(r.name)}</td><td class="y"><b>${money2(t.net)}</b></td><td>${chg(a.vsLastWeek,'')}</td><td>${money(a.projected)}</td>
+        <td>${money(t.tender.cash)}</td><td>${money(t.tender.debit)}</td><td>${money(t.tender.credit)}</td><td>${money(t.channel.uber)}${mark('uber')}</td><td>${money(t.channel.skip)}${mark('skip')}</td><td>${money(t.channel.doordash)}${mark('doordash')}</td>
+        <td>${money(t.channel.website)}</td><td>${money(t.tips)}</td><td>${num(t.orders)}</td><td>${money2(t.avg)}</td></tr>`;}).join('')+
+    `<tr><td class="nm">All stores</td><td class="y"><b>${money2(T.net)}</b></td><td>${chg(A.vsLastWeek,'')}</td><td>${money(A.projected)}</td><td>${money(T.tender.cash)}</td><td>${money(T.tender.debit)}</td><td>${money(T.tender.credit)}</td><td>${money(T.channel.uber)}</td><td>${money(T.channel.skip)}</td><td>${money(T.channel.doordash)}</td><td>${money(T.channel.website)}</td><td>${money(T.tips)}</td><td>${num(T.orders)}</td><td>${money2(T.avg)}</td></tr>`;
+  $('asperiods').innerHTML=
+    per('Yesterday',money(A.yesterday.net),`${num(A.yesterday.orders)} tickets · apps ${money(A.yesterday.apps)}`)+
+    per('Last 7 days',money(A.d7.net),`${chg(A.d7Vs,'vs the 7 before')}<br>apps ${money(A.d7.apps)} · website ${money(A.d7.channel.website)}`)+
+    per('This month',money(A.mtd.net),`${chg(A.mtdVs,'vs last month so far')}<br>${num(A.mtd.orders)} tickets`)+
+    per('Last 30 days',money(A.d30.net),`${num(A.d30.orders)} tickets · avg ${money2(A.d30.avg)}`);
+  // 28-day chart
+  const days=A.daily,stores=D.stores.map(s=>s.id),w=900,h=230,pad=46,bw=(w-pad)/days.length,max=Math.max(1,...days.map(d=>d.net));
+  let s=`<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Daily all sales, last 28 days">`;
+  for(let g=0;g<=4;g++){const y=10+(h-44)*(1-g/4);s+=`<line x1="${pad}" x2="${w}" y1="${y}" y2="${y}" stroke="#222"/><text x="${pad-6}" y="${y+4}" fill="#666" font-size="10" text-anchor="end">${money(max*g/4)}</text>`;}
+  days.forEach((d,i)=>{let y=10+(h-44);const x=pad+i*bw+2,bwid=bw-4;
+    stores.forEach(l=>{const v=d.byStore[l]||0;if(!v)return;const bh=(h-44)*v/max;y-=bh;s+=`<rect x="${x}" y="${y}" width="${bwid}" height="${bh}" fill="${STORE_COLOR[l]||'#999'}" opacity="${i===days.length-1?.55:1}"><title>${d.key} · ${STORE_NAME[l]||l}: ${money(v)}</title></rect>`;});
+    if(d.dow===1||i===days.length-1)s+=`<text x="${x+bwid/2}" y="${h-26}" fill="#777" font-size="10" text-anchor="middle">${d.key.slice(5).replace('-','/')}</text>`;
+    s+=`<text x="${x+bwid/2}" y="${h-12}" fill="${d.dow===0||d.dow===6?'#bbb':'#555'}" font-size="9" text-anchor="middle">${'SMTWTFS'[d.dow]}</text>`;});
+  s+=`<polyline points="${days.map((d,i)=>`${pad+i*bw+bw/2},${10+(h-44)*(1-d.apps/max)}`).join(' ')}" fill="none" stroke="#fff" stroke-width="2" opacity=".85"/></svg>`;
+  $('asdaily').innerHTML=s;
+  $('asleg').innerHTML=stores.map(l=>`<span><i style="background:${STORE_COLOR[l]||'#999'}"></i>${esc(STORE_NAME[l]||l)}</span>`).join('')+'<span><i style="background:#fff"></i>Delivery apps</span>';
+  const st=A.status||{};
+  $('asstatus').innerHTML=Object.entries(st).map(([l,x])=>`<div class="dr"><span>${esc(STORE_NAME[l]||l)}</span><b class="${x.ok?'g':'y'}">${x.ok?'✓ Connected · '+new Date(x.at).toLocaleTimeString('en-CA',{timeZone:'America/Regina',hour:'numeric',minute:'2-digit'}):esc(x.error||'Not connected')}</b></div>`).join('')||'<div class="ps">Checking…</div>';
+  const sel=$('m-loc');if(!sel.options.length){sel.innerHTML=D.stores.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('');$('m-day').value=D.businessDay;}
+}
+async function saveManual(){
+  const body={loc:$('m-loc').value,day:$('m-day').value,app:$('m-app').value,sales:$('m-sales').value||0,orders:$('m-orders').value||0};
+  try{await api('/api/clover-sales/manual',body);$('m-msg').innerHTML='<span class="g">✓ Saved.</span> It shows up after the next refresh.';$('m-sales').value='';$('m-orders').value='';setTimeout(()=>loadAll(),800);}
+  catch(e){$('m-msg').innerHTML='<span class="down">'+esc(e.message)+'</span>';}
+}
 function orderPaid(o){return !!o.paidOnline||(o.payment&&o.payment.status==='paid');}
 function renderOrders(){
   const stores=['all',...D.stores.map(s=>s.id)];
@@ -513,7 +633,7 @@ async function downloadAtRisk(){
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));try{localStorage.setItem('wingo_dash_tab',b.dataset.v);}catch(_){} });
 document.addEventListener('click',e=>{
   const sb=e.target.closest('.seg[data-k] button');
-  if(sb){const k=sb.parentElement.dataset.k;seg[k]=sb.dataset.p;sb.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===sb));({items:renderItems,deals:renderDeals,flavours:renderFlavours})[k]();return;}
+  if(sb){const k=sb.parentElement.dataset.k;seg[k]=sb.dataset.p;sb.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===sb));({items:renderItems,deals:renderDeals,flavours:renderFlavours,asTender:renderAsTender,asChannel:renderAsChannel})[k]();return;}
   const st=e.target.closest('#ostore button');if(st){oStore=st.dataset.s;renderOrders();return;}
   const row=e.target.closest('.orow');if(row)showDetail(row.dataset.i);
 });
