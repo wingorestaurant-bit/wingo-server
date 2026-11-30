@@ -3357,6 +3357,12 @@ TVLIVE = require('./tvlive')({
   app, connectDB, LOCATIONS, SEASON_CLOSED, locTz, signageAuth, storeLocalNow, storeOpenNow, getLiveSettings, fetch, fs, path,
 });
 
+// ── INSIGHTS (dashboard numbers, nightly close report, live phone alerts) ──
+require('./insights')({
+  app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, storeOpenNow, locTz, sendEmail, ownerEmail: ALERT_TO, escHtml,
+  phone: (...a) => TVLIVE.phone(...a), flavoursIn: (...a) => TVLIVE._test.flavoursIn(...a),
+});
+
 // ── SPA FALLBACK ───────────────────────────────────────────────
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api/')) return next();
