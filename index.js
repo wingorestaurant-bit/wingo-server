@@ -354,7 +354,7 @@ async function createCloverOrder(loc, orderNum, orderType, customer, items, subt
     try {
       const taxIds = await cloverTaxRateIds(loc);
       if (taxIds) {
-        const id = await createCloverAtomicOrder(loc, orderNum, orderType, customer, items, subtotal, notes, discounts, taxIds);
+        const id = await createCloverAtomicOrder(loc, orderNum, orderType, customer, items, subtotal, notes, discounts, taxIds, opts);
         if (id) { if (opts.print !== false) await printCloverOrder(loc, id, orderNum); return id; }
       }
     } catch (e) { console.warn('Clover tax-rate order failed, using tax items:', e.message); }
@@ -362,16 +362,29 @@ async function createCloverOrder(loc, orderNum, orderType, customer, items, subt
   return createCloverOrderItems(loc, orderNum, orderType, customer, items, subtotal, notes, timestamp, discounts, opts);
 }
 
-async function createCloverAtomicOrder(loc, orderNum, orderType, customer, items, subtotal, notes, discounts, taxIds) {
+// Whether an online order still has to be paid at the store, on the Clover title and the first ticket line.
+// "Online pickup — Name" alone read as "paid online" to staff, so unpaid orders say so up front.
+// opts.collect: dollars to collect at pickup/delivery (0 = gift card covered it); undefined = paying online
+// now (markCloverOrderPaid renames it PAID ONLINE once the card goes through).
+function cloverPayLabel(orderType, opts = {}) {
+  if (opts.collect === undefined) return { prefix: '', line: '' };
+  const where = orderType === 'delivery' ? 'DELIVERY' : 'PICKUP';
+  if (!(opts.collect > 0)) return { prefix: 'PAID BY GIFT CARD - ', line: '*** PAID BY GIFT CARD - NOTHING TO COLLECT ***' };
+  const amt = `$${Number(opts.collect).toFixed(2)}`;
+  return { prefix: `NOT PAID - COLLECT ${amt} - `, line: `*** NOT PAID - COLLECT ${amt} AT ${where} ***` };
+}
+async function createCloverAtomicOrder(loc, orderNum, orderType, customer, items, subtotal, notes, discounts, taxIds, opts = {}) {
+  const pay = cloverPayLabel(orderType, opts);
   const base = `https://api.clover.com/v3/merchants/${loc.merchantId}`;
   const H = { 'Authorization': `Bearer ${loc.apiToken}`, 'Content-Type': 'application/json' };
   const cleanNote = String(notes || '').replace(noEmoji, '').replace(/\[\s*/g, '').replace(/\s*\]/g, '\n').replace(/[ \t]+/g, ' ').split('\n').map(l => l.trim()).filter(Boolean);
   const note = [
+    ...(pay.line ? [pay.line] : []),
     `${orderNum}${orderType === 'delivery' ? ' · DELIVERY' : ''}`,
     ...(orderType === 'delivery' ? [`Deliver to: ${customer.address || ''}`, `Phone: ${customer.phone || ''}`] : []),
     ...cleanNote,
   ].join('\n');
-  const title = `Online ${orderType} — ${customer.firstName} ${customer.lastName || ''}`;
+  const title = `${pay.prefix}Online ${orderType} — ${customer.firstName} ${customer.lastName || ''}`.slice(0, 127);
   const taxRates = taxIds.map(id => ({ id }));
 
   // One line per unit, like in-store tickets; every food item carries the store's GST/PST rates
@@ -420,7 +433,9 @@ async function createCloverOrderItems(loc, orderNum, orderType, customer, items,
   // Keep the printed ticket short, like in-store tickets: order number, pickup time
   // and the customer's notes only. Receipt printers can't print emoji (they come out as "?").
   const cleanNote = String(notes || '').replace(noEmoji, '').replace(/\[\s*/g, '').replace(/\s*\]/g, '\n').replace(/[ \t]+/g, ' ').split('\n').map(l => l.trim()).filter(Boolean);
+  const pay = cloverPayLabel(orderType, opts);
   const orderNote = [
+    ...(pay.line ? [pay.line] : []),
     `${orderNum}${orderType === 'delivery' ? ' · DELIVERY' : ''}`,
     ...(orderType === 'delivery' ? [`Deliver to: ${customer.address || ''}`, `Phone: ${customer.phone || ''}`] : []),
     ...cleanNote,
@@ -432,7 +447,7 @@ async function createCloverOrderItems(loc, orderNum, orderType, customer, items,
       method: 'POST',
       headers: { 'Authorization': `Bearer ${loc.apiToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        title: `Online ${orderType} — ${customer.firstName} ${customer.lastName || ''}`,
+        title: `${pay.prefix}Online ${orderType} — ${customer.firstName} ${customer.lastName || ''}`.slice(0, 127),
         note: orderNote,
         state: 'open'
       })
@@ -574,8 +589,8 @@ async function markCloverOrderPaid(loc, cloverId, label) {
   try {
     const H = { 'Authorization': `Bearer ${loc.apiToken}` };
     const d = await (await fetch(`https://api.clover.com/v3/merchants/${loc.merchantId}/orders/${cloverId}`, { headers: H })).json().catch(() => ({}));
-    const title = `PAID ONLINE - ${String(d.title || 'Online order').replace(/^PAID ONLINE - /, '')}`.slice(0, 127);
-    const note = `*** PAID ONLINE ***\n${label}\n${d.note || ''}`.trim().slice(0, 2000);
+    const title = `PAID ONLINE - ${String(d.title || 'Online order').replace(/^(PAID ONLINE|NOT PAID - COLLECT \$[\d.]+) - /, '')}`.slice(0, 127);
+    const note = `*** PAID ONLINE ***\n${label}\n${String(d.note || '').replace(/^\*\*\* NOT PAID[^\n]*\n?/, '')}`.trim().slice(0, 2000);
     const r = await fetch(`https://api.clover.com/v3/merchants/${loc.merchantId}/orders/${cloverId}`, {
       method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ title, note }) });
     if (!r.ok) console.warn(`Could not mark ${cloverId} as paid on the ticket: ${r.status}`);
@@ -776,8 +791,11 @@ async function signageHeartbeat(database, req, loc) {
   await database.collection('signage_screens').updateOne({ screenId: sid },
     { $set: { screenId: sid, loc, lastSeen: new Date(), agent: String(req.get('user-agent') || '').slice(0, 160), alerted: false },
       $setOnInsert: { name: '', firstSeen: new Date() } }, { upsert: true });
-  if (before && before.alerted) alertOwner(`📺 ${before.name || 'A TV'} at ${LOCATIONS[loc].name} is back on`,
-    `<p>The TV screen <b>${escHtml(before.name || sid)}</b> at <b>${escHtml(LOCATIONS[loc].name)}</b> is playing again.</p>`);
+  if (before && before.alerted) {
+    alertOwner(`📺 ${before.name || 'A TV'} at ${LOCATIONS[loc].name} is back on`,
+      `<p>The TV screen <b>${escHtml(before.name || sid)}</b> at <b>${escHtml(LOCATIONS[loc].name)}</b> is playing again.</p>`);
+    if (TVLIVE) TVLIVE.phone(`TV back on: ${LOCATIONS[loc].name}`, `${before.name || 'A TV'} at ${LOCATIONS[loc].name} is playing again.`, 'white_check_mark');
+  }
 }
 const SCREEN_QUIET_MIN = Number(process.env.TV_ALERT_MINUTES || 20);
 async function checkSignageScreens() {
@@ -792,6 +810,8 @@ async function checkSignageScreens() {
         `<p>The TV screen <b>${escHtml(s.name || s.screenId)}</b> at <b>${escHtml((LOCATIONS[s.loc] || {}).name || s.loc)}</b> hasn't checked in for <b>${mins} minutes</b>, during open hours.</p>
          <p><b>What to check:</b> is the TV on and on the right input, is the streaming stick powered, and is the store Wi‑Fi working? Unplugging the stick for 10 seconds usually fixes it.</p>
          <p>You'll get another email when it's back. To stop alerts for a screen you removed, use “Forget” on wingorestaurants.com/tv-admin.</p>`);
+      if (TVLIVE) TVLIVE.phone(`TV down: ${(LOCATIONS[s.loc] || {}).name || s.loc}`,
+        `${s.name || 'A TV'} at ${(LOCATIONS[s.loc] || {}).name || s.loc} hasn't checked in for ${mins} minutes. Check the TV is on, the stick has power and the Wi-Fi works. Unplugging the stick for 10 seconds usually fixes it.`, 'warning,tv');
     }
   } catch (e) { console.warn('TV screen check failed:', e.message); }
 }
@@ -828,7 +848,10 @@ app.get('/api/signage/playlist', async (req, res) => {
     const s = await signageSettings(database);
     const ticker = s.ticker[loc] !== undefined && s.ticker[loc] !== '' ? s.ticker[loc] : (s.ticker.all || '');
     const ready = s.ready[loc] === false ? [] : await signageReadyOrders(database, loc);
-    res.json({ build: BUILD_ID, items, ticker, ready, location: LOCATIONS[loc] ? LOCATIONS[loc].name : null });
+    // Automatic slides (game day, cold weather, Clover stats, Instagram) and the pickup wait: see tvlive.js
+    const live = TVLIVE ? await TVLIVE.forScreen(loc).catch(e => { console.warn('TV live slides:', e.message); return { slides: [], wait: null }; }) : { slides: [], wait: null };
+    res.json({ build: BUILD_ID, items: TVLIVE ? TVLIVE.mix(items, live.slides) : items, ticker, ready, wait: live.wait,
+      tz: LOCATIONS[loc] ? locTz(LOCATIONS[loc]) : null, location: LOCATIONS[loc] ? LOCATIONS[loc].name : null });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -1145,7 +1168,8 @@ app.post('/api/orders', async (req, res) => {
 
   let cloverId = null, cloverSuccess = false;
   try {
-    cloverId = await createCloverOrder(loc, orderNum, orderType, customer, items, subtotal, giftNote + (notes || ''), timestamp, discounts, { print: !payOnline });
+    cloverId = await createCloverOrder(loc, orderNum, orderType, customer, items, subtotal, giftNote + (notes || ''), timestamp, discounts,
+      { print: !payOnline, ...(payOnline ? {} : { collect: gift ? gift.due : finalTotal }) });
     cloverSuccess = !!cloverId;
   } catch (e) { console.error('Clover error:', e.message); }
 
@@ -1439,7 +1463,7 @@ app.post('/api/catering', async (req, res) => {
     const billLabel = {
       card:    'Pay in full on pickup/delivery (card or cash)',
       deposit: '50% DEPOSIT NOW — balance on pickup/delivery',
-      po:      'COMPANY CARD / PO ON FILE'
+      po:      'COMPANY CARD ON FILE'
     }[b.billing] || 'Pay in full on pickup/delivery';
 
     let whenStr = b.date || '';
@@ -1824,6 +1848,7 @@ async function getLiveSettings(fresh) {
 }
 let AUTO = null;   // set up near the end of this file (require('./automations'))
 let GIFT = null;   // set up near the end of this file (require('./giftcards'))
+let TVLIVE = null; // set up near the end of this file (require('./tvlive'))
 async function waitMinsFor(locId) {
   const { wait } = await getLiveSettings();
   return Number(wait[locId]) || DEFAULT_WAIT_MINS;
@@ -2155,22 +2180,39 @@ app.get('/api/loyalty/admin/members', async (req, res) => {
 });
 
 // ── PUSH NOTIFICATIONS ────────────────────────────────────────
+// Which push service a subscription belongs to (Apple = iPhone/iPad/Mac Safari, FCM = Android/Chrome)
+const pushDevice = endpoint => /push\.apple\.com/.test(endpoint || '') ? 'iphone' : /fcm\.googleapis|android\.googleapis/.test(endpoint || '') ? 'android' : 'other';
+const pushErrText = e => String((e && (e.body || e.message)) || 'unknown').replace(/\s+/g, ' ').slice(0, 200);
 app.post('/api/push/subscribe', async (req, res) => {
   const { subscription, info } = req.body;
   if (!subscription || !subscription.endpoint) return res.json({ success: false, error: 'Invalid subscription' });
   try {
     const database = await connectDB();
     if (!database) return res.json({ success: false, error: 'Database unavailable' });
-    await database.collection('push_subs').updateOne(
+    const r = await database.collection('push_subs').updateOne(
       { endpoint: subscription.endpoint },
       {
-        $set: { subscription, updatedAt: new Date(), userAgent: info?.userAgent || '', location: info?.location || '' },
+        $set: { subscription, updatedAt: new Date(), userAgent: info?.userAgent || '', location: info?.location || '', device: pushDevice(subscription.endpoint) },
         $setOnInsert: { createdAt: new Date() }
       },
       { upsert: true }
     );
-    console.log(`🔔 Push subscriber saved: ${subscription.endpoint.slice(-30)}`);
-    res.json({ success: true });
+    console.log(`🔔 Push subscriber saved (${pushDevice(subscription.endpoint)}): ${subscription.endpoint.slice(-30)}`);
+    // A welcome alert right away, so the customer (and the owner testing on a phone) sees it works.
+    // If the push service refuses it, the reason is kept on the subscription for /push-admin.
+    let welcome = 'skipped';
+    if (webpush && r.upsertedCount) {
+      try {
+        await webpush.sendNotification(subscription, JSON.stringify({ title: "You're on the list! 🍗", body: 'The Sauce Boss will send you the best deals first. Talk soon.',
+          icon: '/images/logo.jpg', badge: '/images/logo.jpg', url: '/order', timestamp: Date.now() }), { TTL: 3600 });
+        welcome = 'sent';
+      } catch (e) {
+        welcome = 'failed';
+        console.warn(`Welcome push failed (${pushDevice(subscription.endpoint)}): ${e.statusCode || ''} ${pushErrText(e)}`);
+        await database.collection('push_subs').updateOne({ endpoint: subscription.endpoint }, { $set: { lastError: `${e.statusCode || ''} ${pushErrText(e)}`.trim(), lastErrorAt: new Date() } });
+      }
+    }
+    res.json({ success: true, welcome });
   } catch (e) { console.error('Push subscribe error:', e.message); res.json({ success: false, error: e.message }); }
 });
 
@@ -2189,8 +2231,13 @@ app.get('/api/push/count', async (req, res) => {
   }
   try {
     const database = await connectDB();
-    const count = await database.collection('push_subs').countDocuments();
-    res.json({ success: true, count });
+    const subs = await database.collection('push_subs').find({}, { projection: { endpoint: 1, lastError: 1, lastErrorAt: 1, createdAt: 1 } }).toArray();
+    const devices = { iphone: 0, android: 0, other: 0 };
+    subs.forEach(s => { devices[pushDevice(s.endpoint)]++; });
+    // The last few delivery problems, newest first, so a failing iPhone shows why
+    const errors = subs.filter(s => s.lastError).sort((a, b) => new Date(b.lastErrorAt) - new Date(a.lastErrorAt)).slice(0, 5)
+      .map(s => ({ device: pushDevice(s.endpoint), error: s.lastError, at: s.lastErrorAt }));
+    res.json({ success: true, count: subs.length, devices, errors });
   } catch (e) { res.json({ success: false, count: 0 }); }
 });
 
@@ -2210,12 +2257,20 @@ app.post('/api/push/send', async (req, res) => {
       url: url || '/', timestamp: Date.now()
     });
     let sent = 0, failed = 0, expired = [];
+    const byDevice = { iphone: { sent: 0, failed: 0 }, android: { sent: 0, failed: 0 }, other: { sent: 0, failed: 0 } };
+    const problems = [];
     await Promise.all(subs.map(async (sub) => {
-      try { await webpush.sendNotification(sub.subscription, payload); sent++; }
+      const dev = pushDevice(sub.endpoint);
+      try { await webpush.sendNotification(sub.subscription, payload, { TTL: 86400 }); sent++; byDevice[dev].sent++; }
       catch (e) {
-        failed++;
+        failed++; byDevice[dev].failed++;
         if (e.statusCode === 410 || e.statusCode === 404) expired.push(sub.endpoint);
-        console.warn(`Push failed for ${sub.endpoint.slice(-20)}: ${e.message}`);
+        else {
+          const msg = `${e.statusCode || ''} ${pushErrText(e)}`.trim();
+          if (problems.length < 5) problems.push({ device: dev, error: msg });
+          database.collection('push_subs').updateOne({ endpoint: sub.endpoint }, { $set: { lastError: msg, lastErrorAt: new Date() } }).catch(() => {});
+        }
+        console.warn(`Push failed for ${dev} ${sub.endpoint.slice(-20)}: ${e.statusCode || ''} ${pushErrText(e)}`);
       }
     }));
     if (expired.length) {
@@ -2223,7 +2278,7 @@ app.post('/api/push/send', async (req, res) => {
       console.log(`🧹 Removed ${expired.length} expired push subscriptions`);
     }
     console.log(`🔔 Push sent: ${sent} success, ${failed} failed`);
-    res.json({ success: true, sent, failed, total: subs.length });
+    res.json({ success: true, sent, failed, total: subs.length, byDevice, problems, expired: expired.length });
   } catch (e) { console.error('Push send error:', e.message); res.json({ success: false, error: e.message }); }
 });
 
@@ -3243,6 +3298,14 @@ AUTO = require('./automations')({
 // ── GIFT CARDS (buy online, use online or in any store) ──
 GIFT = require('./giftcards')({
   app, connectDB, LOCATIONS, isAdmin, checkKitchenAuth, sendEmail, alertOwner, escHtml, payReady, CLOVER_ECOMM, clientIp, fetch, ownerEmail: ALERT_TO, SEASON_CLOSED,
+});
+
+// ── LORD OF FLAMES CHALLENGE (sign-up with a signed waiver) ──
+require('./challenge')({ app, connectDB, sendEmail, escHtml, clientIp, ownerEmail: ALERT_TO });
+
+// ── TV LIVE SLIDES (game day, cold weather, Clover stats, Instagram, pickup wait, phone alerts) ──
+TVLIVE = require('./tvlive')({
+  app, connectDB, LOCATIONS, SEASON_CLOSED, locTz, signageAuth, storeLocalNow, storeOpenNow, getLiveSettings, fetch, fs, path,
 });
 
 // ── SPA FALLBACK ───────────────────────────────────────────────

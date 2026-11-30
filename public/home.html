@@ -14,6 +14,10 @@
 <meta property="og:site_name" content="Wing-O Restaurants">
 <link rel="manifest" href="/manifest.json">
 <script src="/christmas.js?v=1" defer></script>
+<script>
+/* Opened from the Home Screen (the installed app): go to ordering, where deal alerts and the cart live */
+(function(){try{var sa=window.navigator.standalone===true||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);if(sa&&location.pathname==='/')location.replace('/order');}catch(e){}})();
+</script>
 <meta name="theme-color" content="#0D0D0D">
 <link rel="apple-touch-icon" href="/images/logo.jpg">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -317,7 +321,7 @@
 </script>
 <script>
 /* Old links: /#franchise etc. land on this page's sections; anything else with a hash or app data goes to the ordering page. */
-(function(){var h=location.hash,ok=['','#menu','#lunch','#wall','#boss','#proof','#franchise','#locs','#top','#coupon'];
+(function(){var h=location.hash,ok=['','#menu','#lunch','#wall','#boss','#proof','#franchise','#locs','#top','#coupon','#stamps','#faq'];
 if(h==='#locations'){history.replaceState(null,'','#locs');return;}
 if(ok.indexOf(h)<0)location.replace('/order'+location.search+h);})();
 </script>
@@ -523,6 +527,39 @@ section{scroll-margin-top:64px;}
 .sticky b{display:block;font-size:22px;font-weight:400;line-height:1.1;}
 .sticky span{font-size:15px;line-height:1.35;display:block;margin-top:6px;}
 
+/* ── google rating in the edition line ── */
+.edline2 .g-rate{color:var(--ink);text-decoration:none;font-weight:bold;}
+.edline2 .g-rate b{color:var(--red);font-size:14px;}
+/* ── saucy stamps ── */
+#stamps{background:var(--ink);color:var(--paper);padding:44px 0;border-top:3px double var(--mustard);border-bottom:3px double var(--mustard);}
+#stamps .st-in{display:grid;grid-template-columns:1.1fr 1fr;gap:36px;align-items:center;}
+#stamps .kicker{color:var(--mustard);}
+#stamps h2{font-family:"Bebas Neue";font-weight:400;font-size:clamp(48px,9vw,84px);line-height:.88;letter-spacing:1px;}
+#stamps h2 span{color:var(--mustard);}
+#stamps p{color:#d9ccb2;font-size:16px;line-height:1.6;margin:12px 0 18px;max-width:460px;}
+#stamps .how{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;font:13px "Special Elite",monospace;color:var(--mustard);}
+#stamps .how span{border:1px solid rgba(255,194,60,.45);padding:5px 10px;border-radius:3px;}
+#stamps .join{display:inline-block;background:var(--mustard);color:var(--ink);font-family:"Bebas Neue";font-size:26px;letter-spacing:2px;padding:12px 28px;text-decoration:none;border:2px solid var(--paper);box-shadow:5px 5px 0 var(--red);}
+#stamps .card{background:var(--paper);color:var(--ink);border:3px dashed var(--ink);padding:18px;max-width:360px;margin:0 auto;transform:rotate(2deg);box-shadow:8px 10px 0 rgba(0,0,0,.35);}
+#stamps .card .t{font-family:"Playfair Display";font-weight:900;font-size:24px;text-align:center;border-bottom:3px double var(--ink);padding-bottom:6px;margin-bottom:12px;}
+#stamps .dots{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;}
+#stamps .dots i{aspect-ratio:1;border-radius:50%;border:2px dashed var(--ink2);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px;}
+#stamps .dots i.on{background:var(--red);border:2px solid var(--ink);}
+#stamps .dots i.free{background:var(--mustard);border:2px solid var(--ink);font:12px/1 Oswald;font-weight:700;text-align:center;}
+#stamps .card .f{font:12px "Special Elite",monospace;text-align:center;margin-top:12px;color:var(--ink2);}
+/* ── faq ── */
+#faq{padding-left:16px;padding-right:16px;}
+#faq .letters{max-width:860px;margin:0 auto;border-top:2px solid var(--ink);}
+#faq details{border-bottom:1px solid var(--ink);padding:0;}
+#faq summary{list-style:none;cursor:pointer;padding:16px 40px 16px 4px;font-family:"Playfair Display";font-weight:900;font-size:clamp(19px,3.4vw,23px);position:relative;}
+#faq summary::-webkit-details-marker{display:none;}
+#faq summary:after{content:'+';position:absolute;right:8px;top:12px;font:400 30px "Bebas Neue";color:var(--red);}
+#faq details[open] summary:after{content:'–';}
+#faq .ans{padding:0 4px 18px;font-size:16px;line-height:1.6;color:var(--ink2);}
+#faq .ans b{color:var(--ink);}
+#faq .ans .sb{display:block;margin-top:6px;font:13px "Special Elite",monospace;color:var(--red);}
+#faq .more{text-align:center;margin-top:18px;}
+@media (max-width:760px){#stamps .st-in{grid-template-columns:1fr;gap:28px;}#stamps{padding:36px 0;}}
 /* ── proof ── */
 #proof .grid{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:0;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);}
 #proof .grid > div{padding:22px 18px;}
@@ -700,7 +737,7 @@ footer a{color:var(--mustard);}
     </svg>
   </div>
   <h1 class="tagline">Chicken Wings &amp; Fried Chicken in Regina &amp; Winnipeg<span class="tq"> · “All the wings that's fit to sauce.”</span></h1>
-  <div class="edline2"><span>135+ FLAVOURS</span><span>·</span><span>4 STORES</span><span>·</span><span>2 PROVINCES</span><span>·</span><span>OPEN LATE</span></div>
+  <div class="edline2"><a class="g-rate" href="#proof" aria-label="Rated 4.5 out of 5 on Google, 2,100+ reviews across Google, Uber Eats and DoorDash">★★★★★ <b>4.5</b> ON GOOGLE · 2,100+ REVIEWS ACROSS APPS</a><span>·</span><span>135+ FLAVOURS</span><span>·</span><span>4 STORES</span><span>·</span><span>2 PROVINCES</span><span>·</span><span>OPEN LATE</span></div>
 </header>
 
 <section class="wrap">
@@ -764,6 +801,24 @@ footer a{color:var(--mustard);}
       </div>
     </div>
     <div class="week" id="week"></div>
+  </div>
+</section>
+
+<!-- SAUCY STAMPS (rewards) -->
+<section id="stamps">
+  <div class="wrap st-in">
+    <div class="rv">
+      <div class="kicker">Members only · Free to join</div>
+      <h2>Saucy <span>Stamps</span></h2>
+      <p>Every order earns a stamp. Collect <b style="color:#fff;">10 stamps</b> and your next <b style="color:#fff;">half order of wings is free</b>. No catches. No expiry. Just loyalty.</p>
+      <div class="how"><span>① Join with your phone</span><span>② Order like usual</span><span>③ 10th stamp = free wings</span></div>
+      <a class="join" href="/order#rewards">Join free →</a>
+    </div>
+    <div class="card rv" aria-hidden="true">
+      <div class="t">Saucy Stamps Card</div>
+      <div class="dots"><i class="on">🍗</i><i class="on">🍗</i><i class="on">🍗</i><i class="on">🍗</i><i class="on">🍗</i><i class="on">🍗</i><i></i><i></i><i></i><i class="free">FREE<br>WINGS</i></div>
+      <div class="f">Already a member? Your stamps are waiting at checkout.</div>
+    </div>
   </div>
 </section>
 
@@ -846,13 +901,17 @@ footer a{color:var(--mustard);}
   <div class="sh"><h2><small>Section D · The Record</small>Don't Take Our Word For It</h2></div>
   <div class="grid">
     <div class="rv">
-      <div class="kicker">Google Reviews</div>
-      <div class="rating">4.7<small>/5 Regina</small></div>
-      <div class="stars">★★★★★</div>
-      <p class="byline">400+ Google reviews from Regina locals.</p>
-      <div class="rating" style="font-size:64px;margin-top:10px;">4.8<small>/5 Winnipeg</small></div>
-      <p class="byline">Our first Winnipeg reviews. Thank you, Winnipeg.</p>
-      <a class="ghost" style="font-size:17px;margin-top:6px;" target="_blank" rel="noopener" href="https://www.google.com/search?q=Wing-O+1530+Dakota+St+Winnipeg+reviews">Read the reviews →</a>
+      <div class="kicker">Google Reviews · 529 and counting</div>
+      <div class="rating">4.5<small>/5 Albert St</small></div>
+      <p class="byline">411 reviews · <a href="https://www.google.com/search?q=Wing-O+155+Albert+St+N+Regina+reviews" target="_blank" rel="noopener">read them →</a></p>
+      <div class="rating" style="font-size:64px;margin-top:10px;">4.6<small>/5 East Regina</small></div>
+      <p class="byline">82 reviews · <a href="https://www.google.com/search?q=WingO+East+534+University+Park+Dr+Regina+reviews" target="_blank" rel="noopener">read them →</a></p>
+      <div class="rating" style="font-size:64px;margin-top:10px;">4.9<small>/5 Winnipeg</small></div>
+      <p class="byline">36 reviews and growing. Thank you, Winnipeg. · <a href="https://www.google.com/search?q=Wing-O+1530+Dakota+St+Winnipeg+reviews" target="_blank" rel="noopener">read them →</a></p>
+      <div class="kicker" style="margin-top:16px;">Delivery apps</div>
+      <p class="byline"><b>4.6★ DoorDash</b> · 200+ ratings &nbsp;|&nbsp; <b>Uber Eats</b> · 1,400+ ratings</p>
+      <p class="byline"><b>2,100+ reviews in total</b> across Google, Uber Eats &amp; DoorDash.</p>
+      <p class="byline" style="margin-top:10px;font-style:italic;">“Delicious wings and Excellent service.” <span style="font-style:normal;">— Google review, East Regina</span></p>
     </div>
     <div class="rv">
       <div class="kicker">Community Fridge</div>
@@ -871,6 +930,22 @@ footer a{color:var(--mustard);}
   </div>
   <div class="ig" id="ig"></div>
   <p class="byline" style="text-align:center;margin-top:16px;">Post your wings with <b>#BESAUCY</b> and tag <a href="https://instagram.com/wingorestaurants" target="_blank" rel="noopener">@wingorestaurants</a> to get in the paper.</p>
+</section>
+
+<!-- FAQ -->
+<section class="sec wrap" id="faq">
+  <div class="sh"><h2><small>Section E · Letters to the Sauce Boss</small>Your Questions, Answered</h2></div>
+  <div class="letters">
+    <details class="rv"><summary>Does Wing-O deliver?</summary><div class="ans">Yes. Order delivery right here on wingorestaurants.com for a flat <b>$5.50</b> in Regina and Winnipeg, or find us on SkipTheDishes, Uber Eats and DoorDash. Delivery areas vary by store.<span class="sb">— The Sauce Boss: Some deals are pickup only. They say so on the deal.</span></div></details>
+    <details class="rv"><summary>How late are you open?</summary><div class="ans">Late. <b>Monday to Wednesday 11 AM to 1 AM</b>, and <b>Thursday to Sunday 11 AM to 3 AM</b>. Regina Beach is seasonal.<span class="sb">— The Sauce Boss: 2 AM cravings are a protected right.</span></div></details>
+    <details class="rv"><summary>How many flavours do you have?</summary><div class="ans"><b>135+ sauces and dry rubs</b> on the wall, from classic Buffalo and Honey Garlic to Creamy Dill Pickle and the experimental Illegal Sauces.<span class="sb">— The Sauce Boss: 134 felt lazy.</span></div></details>
+    <details class="rv"><summary>What's your hottest wing?</summary><div class="ans"><b>Dead Angel</b>, made with Carolina Reaper. Devil's Kiss is a close second. Think you can handle 9 Dead Angel wings in 9 minutes? That's the <b>Lord of Flames Challenge</b>.<span class="sb">— The Sauce Boss: Bring milk. Actually, don't. It's against the rules.</span></div></details>
+    <details class="rv"><summary>How long does an order take?</summary><div class="ans">Most pickup orders are ready in about <b>15 to 20 minutes</b>. Delivery usually takes <b>30 to 45 minutes</b> depending on distance.</div></details>
+    <details class="rv"><summary>Do you have deals?</summary><div class="ans">Every day. The <b>$10 lunch deal</b> runs 11 AM to 3:30 PM, and there's a different special each day, like <b>89¢ wings on Sunday</b>. Today's deal is always in the coupon above.<span class="sb">— The Sauce Boss: Clip it. No scissors required.</span></div></details>
+    <details class="rv"><summary>Do you have a rewards program?</summary><div class="ans">Yes: <b>Saucy Stamps</b>. Every order earns a stamp, and 10 stamps gets you a free half order of wings. It's free to join, and stamps never expire.</div></details>
+  </div>
+  <div class="more"><a class="ghost" href="/faq.html">See all questions →</a></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does Wing-O deliver?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Order delivery right here on wingorestaurants.com for a flat $5.50 in Regina and Winnipeg, or find us on SkipTheDishes, Uber Eats and DoorDash. Delivery areas vary by store."}}, {"@type": "Question", "name": "How late are you open?", "acceptedAnswer": {"@type": "Answer", "text": "Late. Monday to Wednesday 11 AM to 1 AM, and Thursday to Sunday 11 AM to 3 AM. Regina Beach is seasonal."}}, {"@type": "Question", "name": "How many flavours do you have?", "acceptedAnswer": {"@type": "Answer", "text": "135+ sauces and dry rubs on the wall, from classic Buffalo and Honey Garlic to Creamy Dill Pickle and the experimental Illegal Sauces."}}, {"@type": "Question", "name": "What's your hottest wing?", "acceptedAnswer": {"@type": "Answer", "text": "Dead Angel, made with Carolina Reaper. Devil's Kiss is a close second. Think you can handle 9 Dead Angel wings in 9 minutes? That's the Lord of Flames Challenge."}}, {"@type": "Question", "name": "How long does an order take?", "acceptedAnswer": {"@type": "Answer", "text": "Most pickup orders are ready in about 15 to 20 minutes. Delivery usually takes 30 to 45 minutes depending on distance."}}, {"@type": "Question", "name": "Do you have deals?", "acceptedAnswer": {"@type": "Answer", "text": "Every day. The $10 lunch deal runs 11 AM to 3:30 PM, and there's a different special each day, like 89¢ wings on Sunday. Today's deal is always in the coupon above."}}, {"@type": "Question", "name": "Do you have a rewards program?", "acceptedAnswer": {"@type": "Answer", "text": "Yes: Saucy Stamps. Every order earns a stamp, and 10 stamps gets you a free half order of wings. It's free to join, and stamps never expire."}}]}</script>
 </section>
 
 <!-- FRANCHISE -->
