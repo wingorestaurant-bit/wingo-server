@@ -1088,7 +1088,11 @@ app.post('/api/orders', async (req, res) => {
   // Items staff marked sold out today at this store can't be ordered
   try {
     const gone = (await getLiveSettings()).soldOut[locationId] || [];
-    const hit = items.filter(i => i && i.id && gone.includes(String(i.id)));
+    // Daily deals add their own cart ids (e.g. MON-BONELESS-1), so they count as sold out when the menu
+    // item they're made of is sold out at this store
+    const DEAL_NEEDS = { 'MON-BONELESS': ['b1', 'b2'], 'WED-RIBS': ['r1', 'r2'] };
+    const dealGone = id => Object.entries(DEAL_NEEDS).some(([tag, need]) => String(id).toUpperCase().startsWith(tag) && need.some(x => gone.includes(x)));
+    const hit = items.filter(i => i && i.id && (gone.includes(String(i.id)) || dealGone(i.id)));
     if (hit.length) return res.status(409).json({ error: `Sorry, ${hit.map(i => i.name).join(', ')} ${hit.length > 1 ? 'are' : 'is'} sold out at this location today. Please remove ${hit.length > 1 ? 'them' : 'it'} from your cart.`, soldOut: hit.map(i => i.id) });
   } catch (e) { /* fail-open */ }
   const waitMins = await waitMinsFor(locationId);
