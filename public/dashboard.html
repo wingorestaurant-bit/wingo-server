@@ -337,9 +337,13 @@ body.report #alerts{display:none;}
         <div class="panel"><div class="ph"><div class="pt">TOP FLAVOURS</div><div class="seg" data-k="flavours"><button class="on" data-p="week">7 days</button><button data-p="month">30 days</button></div></div><div class="pb" id="flavours"></div></div>
         <div class="panel"><div class="ph"><div class="pt">MONEY TODAY</div><div class="ps">How today's website orders were paid</div></div><div class="pb" id="money"></div></div>
       </div>
-      <div class="panel" style="margin-bottom:1rem;"><div class="ph"><div><div class="pt">MENU MARGINS</div><div class="ps">Food cost of every item from the Pratts invoice · what sold on the website in the last 28 days</div></div>
+      <div class="panel" style="margin-bottom:1rem;"><div class="ph"><div><div class="pt">MENU MARGINS</div><div class="ps">Food cost of every item from the Pratts invoice · what every store sold in the last 28 days</div></div>
         <div class="seg" data-k="mm"><button class="on" data-p="profit">Most profit</button><button data-p="pct">Highest cost %</button><button data-p="menu">Menu order</button></div></div>
         <div class="pb" id="x-mmtiles" style="padding-bottom:0;"></div><div class="scroll" id="x-mm"></div><div class="pb" id="x-mmnote" style="padding-top:.4rem;"></div></div>
+      <div class="row r2e">
+        <div class="panel"><div class="ph"><div><div class="pt">FOOD COST BY STORE</div><div class="ps">Last 28 days · every sale Clover saw, or website orders</div></div></div><div class="scroll" id="x-mmstores"></div></div>
+        <div class="panel"><div class="ph"><div><div class="pt">MATCH THESE NAMES</div><div class="ps">Items rung in under a name we couldn't match · pick once, it's remembered</div></div></div><div class="pb" id="x-mmmatch"></div></div>
+      </div>
       <div class="panel" style="margin-bottom:1rem;"><div class="ph"><div><div class="pt">DEAL REPORT CARD</div><div class="ps">Website orders, last 28 days · profit is an estimate from your costs (Plan &amp; Goals tab)</div></div></div><div class="scroll" id="x-deals"></div></div>
       <div class="row r2e">
         <div class="panel"><div class="ph"><div><div class="pt">FOOD COST &amp; WING MARGIN</div><div class="ps">Website orders, last 28 days · estimate</div></div></div><div class="pb" id="x-margin"></div></div>
@@ -563,16 +567,25 @@ function renderDealCard(){const D2=X.deals;if(!D2||!D2.deals.length){$('x-deals'
     `<div class="pb note" style="padding-top:0;">Grade from the estimated margin after food and packaging: A 60%+, B 50%+, C 40%+, D under 40%. Orders without a deal average ${D2.baseAvg!==null?money2(D2.baseAvg):'—'}.${set?'':' <b class="y">Add your wing cost in Plan &amp; Goals for real numbers.</b>'}</div>`;}
 let mmAll=false;
 function renderMenuMargins(){const T=X.menu;if(!T||T.error||!T.rows){$('x-mm').innerHTML=`<div class="empty">${esc((T&&T.error)||'—')}</div>`;return;}
-  const W=T.website,rows=[...T.rows];
+  const W=T.total,rows=[...T.rows].filter(r=>seg.mm==='menu'||r.sold>0||r.cat!=='extras');
   if(seg.mm==='profit')rows.sort((a,b)=>b.profit-a.profit||b.keep-a.keep);else if(seg.mm==='pct')rows.sort((a,b)=>b.pct-a.pct);
-  const sold=rows.filter(r=>r.sold>0),best=[...sold].sort((a,b)=>b.profit-a.profit)[0],worst=[...T.rows].sort((a,b)=>b.pct-a.pct)[0];
-  $('x-mmtiles').innerHTML=`<div class="kpis" style="margin-bottom:.6rem;">${kpi('Website food cost',W.foodPct!==null?W.foodPct+'%':'—',W.foodPct<=32?'g':W.foodPct<=38?'y':'r',`${money(W.foodCost)} of ${money(W.matchedSales)} · last 28 days`)}
+  const sold=rows.filter(r=>r.sold>0),best=[...sold].sort((a,b)=>b.profit-a.profit)[0],worst=[...sold].sort((a,b)=>b.pct-a.pct)[0];
+  $('x-mmtiles').innerHTML=`<div class="kpis" style="margin-bottom:.6rem;">${kpi('Food cost, all stores',W.foodPct!==null?W.foodPct+'%':'—',W.foodPct<=32?'g':W.foodPct<=38?'y':'r',`${money(W.foodCost)} of ${money(W.matchedSales)} · ${W.coverage}% of sales matched`)}
     ${kpi('Biggest earner',best?esc(best.name):'—','g',best?`${money(best.profit)} kept from ${num(best.sold)} sold`:'')}
-    ${kpi('Highest cost %',worst?esc(worst.name):'—','r',worst?`${worst.pct}% · keeps ${money2(worst.keep)}`:'')}</div>`;
+    ${kpi('Highest cost % (selling)',worst?esc(worst.name):'—','r',worst?`${worst.pct}% · keeps ${money2(worst.keep)}`:'')}</div>`;
   const show=mmAll?rows:rows.slice(0,15),c=p=>p<=30?'up':p<=40?'y':'down';
   $('x-mm').innerHTML=`<table class="tbl"><tr><th>Item</th><th>Price</th><th>Food cost</th><th>Cost %</th><th>You keep</th><th>Sold (28 d)</th><th>Kept (28 d)</th></tr>`+show.map(r=>`<tr><td class="nm">${esc(r.name)}${r.cat==='deals'?' <span class="pill" style="background:rgba(245,168,0,.15);color:var(--yellow);">deal</span>':''}</td><td>${money2(r.price)}</td><td>${money2(r.cost)}</td><td><b class="${c(r.pct)}">${r.pct}%</b></td><td>${money2(r.keep)}</td><td>${r.sold?num(r.sold):'—'}</td><td>${r.sold?money(r.profit):'—'}</td></tr>`).join('')+'</table>'+
     (rows.length>15?`<div class="pb" style="padding:.5rem 1.05rem 0;"><button class="ghost" onclick="mmAll=!mmAll;renderMenuMargins()">${mmAll?'Show top 15':'Show all '+rows.length}</button></div>`:'');
-  $('x-mmnote').innerHTML=`<div class="note">Food cost = the food in one order + sauce or dip (${T.extras.sauceOz} oz cup) + fryer oil ($${T.extras.oil.toFixed(2)}) + packaging ($${T.extras.pack.toFixed(2)}), at prices from ${esc(T.source)}. Before labour and delivery-app fees. Green 30% or less, yellow up to 40%, red over 40%. ${W.coverage}% of website sales matched a recipe${T.noRecipe.length?`; no recipe yet for ${T.noRecipe.slice(0,5).map(n=>esc(n.name)).join(', ')}`:''}.</div>`;}
+  $('x-mmnote').innerHTML=`<div class="note">Food cost = the food in one order + sauce or dip (${T.extras.sauceOz} oz cup) + fryer oil ($${T.extras.oil.toFixed(2)}) + packaging ($${T.extras.pack.toFixed(2)}), at prices from ${esc(T.source)}. Before labour and delivery-app fees. "Sold" and "Kept" use what customers actually paid on each line, so discounts and deals show. Green 30% or less, yellow up to 40%, red over 40%.</div>`;
+  const SRC={clover:'Clover: every sale',website:'Website orders only',mixed:'Clover + website (Clover still loading older days)'};
+  $('x-mmstores').innerHTML=(T.stores||[]).length?`<table class="tbl"><tr><th>Store</th><th>Sales</th><th>Food cost</th><th>Cost %</th><th>Matched</th></tr>`+T.stores.map(st=>`<tr><td class="nm">${sw(st.store)}${esc(st.store)}<div class="ps">${esc(SRC[st.source]||st.source)}</div></td><td>${money(st.sales)}</td><td>${money(st.food)}</td><td>${st.foodPct!==null?`<b class="${c(st.foodPct)}">${st.foodPct}%</b>`:'—'}</td><td>${st.coverage}%</td></tr>`).join('')+'</table>':'<div class="empty">No sales in the last 28 days.</div>';
+  const U=T.unmatched||[];
+  const opts='<option value="">Pick the item…</option><option value="skip">Not food / leave out</option>'+(T.choices||[]).map(o=>`<option value="${esc(o.key)}">${esc(o.name)}</option>`).join('');
+  $('x-mmmatch').innerHTML=U.length?U.slice(0,20).map((u,i)=>`<div class="dr" style="align-items:center;gap:.6rem;flex-wrap:wrap;"><span style="flex:1 1 180px;min-width:0;"><b>${esc(u.name)}</b><div class="ps">${esc(u.stores.join(', '))} · ${num(u.qty)} sold · ${money(u.sales)}</div></span><select data-norm="${esc(u.norm)}" class="mm-pick" style="flex:1 1 180px;background:var(--surface2);border:1px solid var(--border2);border-radius:5px;color:var(--text);padding:.4rem;font-size:.85rem;max-width:100%;">${opts}</select></div>`).join('')+
+    `<div class="note">Matched ${W.coverage}% of sales. A name you pick is used at every store from then on.</div>`:'<div class="alert good"><span>✓</span><span>Every item name is matched.</span></div>';
+}
+document.addEventListener('change',async e=>{const sel=e.target.closest('.mm-pick');if(!sel||!sel.value)return;sel.disabled=true;
+  try{await api('/api/command/menu-alias',{name:sel.dataset.norm,key:sel.value});loadExtras(true);}catch(err){sel.disabled=false;alert(err.message);}});
 function renderMargin(){const M=X.margins;if(!M)return;
   $('x-margin').innerHTML=`<div class="tiles">
     <div class="tile"><div class="ps">Food cost</div><div style="font-family:var(--fd);font-size:1.6rem;" class="${M.foodPct<=32?'g':M.foodPct<=38?'y':'r'}">${M.foodPct!==null?M.foodPct+'%':'—'}</div><div class="ps">${money(M.foodCost)} of ${money(M.sales)}</div></div>
