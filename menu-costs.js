@@ -5,8 +5,9 @@
 // (case price, units per case) and every item and deal on the dashboard follows.
 //
 // Each recipe is the food in one order plus sauce or dip, fryer oil and packaging.
-// Website orders store item names, so an order line is matched to a recipe by its menu name
-// (size picked by price), or by the deal's name for BOGO, 89¢ wings, 3 for $30 and lunch.
+// Lines are matched to a recipe by name: website orders, and every Clover ticket at each store (in store,
+// website and delivery apps), whose buttons are named differently. See norm() and RULES below; names that
+// still don't match show on the dashboard, where the owner picks the item once (settings 'menu_aliases').
 
 const OZ = 0.02957;   // litres per fluid ounce
 // key: [case price, units per case, unit, what]
@@ -92,7 +93,54 @@ const DEALS = [
   { key: 'sun89', name: '89¢ Sunday wings (10 wings)', price: 8.90, recipe: () => R([['wing', 10], ['sauce', 1]]) },
   { key: 'lunch', name: 'Lunch deal (half wings + small fries)', price: 10, recipe: () => R([['wing', 5], ['sauce', 1], ['friesLb', 0.5]], 2) },
 ];
+// Things rung in on Clover that aren't on the website menu
+const EXTRAS = [
+  { key: 'x-sauce', name: 'Side sauce / dip cup', price: 0.99, recipe: () => R([['sauce', 1]], 0, 0) },
+  { key: 'x-pop', name: 'Can of pop', price: 1.99, recipe: () => R([['pop', 1]], 0, 0) },
+];
 function mul(r, n) { return { parts: r.parts.map(([k, q]) => [k, q * n]), oil: r.oil * n, pack: r.pack * n }; }
+
+// ── names ──
+// Clover buttons, delivery apps and the website name the same food differently ("One Order Wings",
+// "One Order — Wings", "1 Order Wings [Sauce Choice]", "? Caesar Salad (sm)"). Compare plain words.
+const NUM = { one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', '½': 'half', hlf: 'half', 'full': 'full' };
+function cleanName(raw) {
+  let n = String(raw || '').trim();
+  n = n.replace(/^\?\s*/, '');                                    // Clover's "not linked to inventory" mark
+  n = n.replace(/\s*\[[^\]]*\]\s*$/, '');                          // "[Sauce Choice]" at the end
+  n = n.replace(/\s*[—-]\s*Order\s*#\d+\s*(\(\d+%\s*OFF\))?\s*$/i, ''); // "— Order #2 (50% OFF)"
+  n = n.replace(/^WING\s*NIGHT$/i, 'One Order Wings');            // Thursday promo button = one order of wings
+  return n.trim();
+}
+const norm = raw => cleanName(raw).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
+  .replace(/[^a-z0-9½]+/g, ' ').trim().split(' ').map(w => NUM[w] || w).filter(w => w && !['the', 'of', 'a', 'w', 'with', 'order', 'orders', 'wingo'].includes(w)).join(' ');
+const SIZE = { small: 0, sm: 0, sml: 0, reg: 0, regular: 0, med: 1, medium: 1, large: -1, lg: -1, lrg: -1, big: -1 };
+
+// Plain-word rules for buttons whose names differ from the website's. First match wins.
+// Each gives a menu id (size picked from the words or the price) or a deal/extra key.
+const RULES = [
+  [/\b(89|89c|cent)\b.*wing|wing.*\b89\b/, 'sun89'],
+  [/\b3 for 30\b/, '3for30'],
+  [/\blunch\b/, 'lunch'],
+  [/\bbogo\b.*bone|bone.*\bbogo\b/, 'bogo-boneless'],
+  [/\bbogo\b.*rib|rib.*\bbogo\b/, 'bogo-ribs'],
+  [/\bperog.*poutine|poutine.*perog/, 'la5'],
+  [/\bchicken poutine\b/, 'la2'], [/\brib poutine\b/, 'la3'], [/\bbeef poutine\b/, 'la4'], [/\bpoutine\b/, 'la1'],
+  [/\btinsel/, 'p4'], [/\bhot n heavy|hot and heavy\b/, 'p5'], [/\btoo much\b/, 'p3'],
+  [/\bnacho teaser|\bnacho\b/, 'la6'], [/\bloaded tat|\btater/, 'la7'],
+  [/\bcorn ?dog combo\b/, 'c5'], [/\bcombo 1\b|\bcombo for 1\b/, 'c1'],
+  [/\bcauli/, 'b3'],
+  [/\bbone ?less\b.*\bhalf\b|\bhalf\b.*\bbone ?less\b/, 'b1'], [/\bbone ?less\b/, 'b2'],
+  [/\b(finger|tender|strip)s?\b.*\bhalf\b|\bhalf\b.*\b(finger|tender|strip)s?\b/, 'cf1'], [/\b(finger|tender|strip)s?\b/, 'cf2'],
+  [/\brib/, 'RIB'], [/\bwing/, 'WING'],
+  [/\b(curly|spiral|twister)\b/, 's2'], [/\bfries\b|\bfry\b/, 's1'], [/\bonion ring/, 's3'],
+  [/\bpickle spear|\bpickles?\b(?!.*poutine)/, 's4'], [/\bpopper/, 's6'], [/\bmac\b/, 's7'], [/\bperog/, 's8'], [/\bmozz/, 's9'],
+  [/\bcorn ?dog\b/, 's12'], [/\bgravy\b/, 's14'], [/\bchicken caesar\b/, null], [/\bcaesar\b/, 'sal1'],
+  [/\btough guy\b/, 'bu1'], [/\bdillinator\b/, 'bu2'], [/\bbuffalo stampede\b/, 'bu3'], [/\bkorean\b|\bkfc\b/, 'bu4'], [/\bsunset\b/, 'bu5'],
+  [/\bcookie dough\b/, 'm2'], [/\boreo/, 'm3'],
+  [/\bside sauce\b|\bextra sauce\b|\bdip\b|\bsauce cup\b|\branch\b/, 'x-sauce'], [/\bcans?\b|\bpop\b|\bcoke\b|\bpepsi\b|\bsprite\b|\bginger ale\b/, 'x-pop'],
+];
+const COUNT = { half: 1, '1': 2, full: 2, single: 2, '2': 3, double: 3, '3': 4, '4': 5, '5': 6 };
 
 module.exports = function menuCosts({ siteMenu }) {
   const unit = (k, C) => {
@@ -110,76 +158,107 @@ module.exports = function menuCosts({ siteMenu }) {
   function menuIndex() {
     const M = siteMenu() || {};
     if (idxCache && idxCache.M === M) return idxCache.v;
-    const byName = {}, items = [];
+    const byNorm = {}, byId = {}, items = [];
     for (const [cat, list] of Object.entries(M)) if (Array.isArray(list)) for (const it of list) {
       if (!it || !it.id || !it.name || !(Number(it.price) > 0)) continue;
       const prices = [it.price, it.price2, it.price3].filter(p => Number(p) > 0).map(Number);
       const labels = it.price3 ? (it.sizeLabels3 || it.sizeLabels || ['Sm', 'Med', 'Lg']) : it.price2 ? (it.sizeLabels || ['Small', 'Large']) : [null];
       const e = { id: String(it.id), cat, name: String(it.name), prices, labels };
-      items.push(e); byName[e.name.toLowerCase()] = e;
+      items.push(e); byId[e.id] = e; byNorm[norm(e.name)] = e;
     }
-    idxCache = { M, v: { items, byName } };
+    idxCache = { M, v: { items, byNorm, byId } };
     return idxCache.v;
   }
-
-  // One order line -> { key, label, cost } (cost for qty 1), or null if there is no recipe
-  function matchLine(it, C, idx) {
-    const name = String(it.name || ''), price = Number(it.price) || 0;
-    const deal = k => { const d = DEALS.find(x => x.key === k); return { key: d.key, label: d.name, cost: costOfRecipe(d.recipe(), C) }; };
-    if (/BOGO/i.test(name)) {
-      const which = /RIB/i.test(name) ? 'bogo-ribs' : /BONELESS/i.test(name) ? 'bogo-boneless' : null;
-      if (which) { const d = deal(which); return { ...d, cost: d.cost / 2 }; }   // each BOGO line is one of the two orders
-    }
-    if (/89\s*¢|89 cent/i.test(name)) {
-      const n = Number((/(\d+)\s*x\s/i.exec(name) || [])[1]) || 10;
-      return { key: 'sun89', label: DEALS.find(x => x.key === 'sun89').name, cost: costOfRecipe(R([['wing', n], ['sauce', n / 10]], n / 10, n / 10), C) };
-    }
-    if (/3\s*-?\s*for\s*-?\s*\$?30/i.test(name)) return deal('3for30');
-    if (/lunch/i.test(name)) return deal('lunch');
-    const e = (it.id && idx.items.find(x => x.id === String(it.id))) || idx.byName[name.toLowerCase()] || idx.byName[name.split(' — ')[0].toLowerCase()];
+  const labelOf = (e, s) => (e.prices.length > 1 ? `${e.name} (${(SIZE_WORDS[e.id] || e.labels)[s] || 'size ' + (s + 1)})` : e.name);
+  // Every key that has a cost: 'id:size', deal keys and extra keys
+  function catalog(C) {
+    const idx = menuIndex(), out = {};
+    for (const e of idx.items) (RECIPES[e.id] || []).forEach((rec, s) => { if (e.prices[s] !== undefined) out[`${e.id}:${s}`] = { key: `${e.id}:${s}`, name: labelOf(e, s), cat: e.cat, price: e.prices[s], cost: costOfRecipe(rec, C) }; });
+    for (const d of DEALS) out[d.key] = { key: d.key, name: d.name, cat: 'deals', price: d.price, cost: costOfRecipe(d.recipe(), C) };
+    for (const d of EXTRAS) out[d.key] = { key: d.key, name: d.name, cat: 'extras', price: d.price, cost: costOfRecipe(d.recipe(), C) };
+    return out;
+  }
+  // pick the size of a menu item from words in the name, else the price
+  function sized(e, words, price) {
     if (!e || !RECIPES[e.id]) return null;
-    let s = 0; e.prices.forEach((p, i) => { if (Math.abs(p - price) < Math.abs(e.prices[s] - price)) s = i; });
-    const rec = RECIPES[e.id][s] || RECIPES[e.id][0];
-    const lab = e.prices.length > 1 ? `${e.name} (${(SIZE_WORDS[e.id] || e.labels)[s] || 'size ' + (s + 1)})` : e.name;
-    return { key: `${e.id}:${s}`, label: lab, cost: costOfRecipe(rec, C) };
+    let s = null;
+    for (const w of words) if (w in SIZE) { s = SIZE[w] < 0 ? e.prices.length - 1 : Math.min(SIZE[w], e.prices.length - 1); break; }
+    if (s === null && /\b(6|12)\b/.test(words.join(' ')) && SIZE_WORDS[e.id]) s = SIZE_WORDS[e.id].indexOf(words.find(w => SIZE_WORDS[e.id].includes(w)));
+    if (s === null || s < 0) { s = 0; if (price > 0) e.prices.forEach((p, i) => { if (Math.abs(p - price) < Math.abs(e.prices[s] - price)) s = i; }); }
+    return `${e.id}:${s}`;
   }
 
-  // The full table: every menu item and deal with a recipe, plus what sold on the website
-  function table(orders, C) {
-    const idx = menuIndex(), rows = {}, add = (key, label, price, cost, cat) => (rows[key] = { key, name: label, cat, price: r2(price), cost: r2(cost), pct: price ? Math.round(cost / price * 100) : null, keep: r2(price - cost), sold: 0, sales: 0, profit: 0 });
-    for (const e of idx.items) (RECIPES[e.id] || []).forEach((rec, s) => {
-      if (e.prices[s] === undefined) return;
-      add(`${e.id}:${s}`, e.prices.length > 1 ? `${e.name} (${(SIZE_WORDS[e.id] || e.labels)[s] || 'size ' + (s + 1)})` : e.name, e.prices[s], costOfRecipe(rec, C), e.cat);
-    });
-    for (const d of DEALS) add(d.key, d.name, d.price, costOfRecipe(d.recipe(), C), 'deals');
-    let matched = 0, sales = 0, food = 0, unmatched = {};
-    for (const o of orders) for (const it of (o.items || [])) {
-      const q = Number(it.qty) || 1, s = (Number(it.price) || 0) * q;
-      sales += s;
-      const m = matchLine(it, C, idx);
-      if (!m) { const n = String(it.name || '').split(' — ')[0]; unmatched[n] = (unmatched[n] || 0) + s; continue; }
-      matched += s; food += m.cost * q;
-      const r = rows[m.key]; if (!r) continue;
-      // BOGO lines: two lines make one deal; 89¢ lines count wings in tens
-      const units = m.key.startsWith('bogo-') ? q / 2 : m.key === 'sun89' ? q * ((Number((/(\d+)\s*x\s/i.exec(it.name) || [])[1]) || 10) / 10) : q;
-      r.sold += units; r.sales += s; r.profit += s - m.cost * q;
+  // One line (website order item or Clover line) -> { key, cost, per } for one unit, { skip: true }, or null
+  //   per: how many deal units one line is (a BOGO line is half a deal; 89¢ lines count wings in tens)
+  function matchLine(it, C, aliases, cat) {
+    const idx = menuIndex(), raw = String(it.name || ''), price = Number(it.price) || 0, n = norm(raw), words = n.split(' ');
+    cat = cat || catalog(C);
+    const out = (key, per = 1, cost) => (cat[key] ? { key, per, cost: cost !== undefined ? cost : cat[key].cost } : null);
+    const al = aliases && aliases[n];
+    if (al === 'skip') return { skip: true };
+    if (al && cat[al]) return out(al);
+    // website deal lines
+    if (/BOGO/i.test(raw) && /Order\s*#\d/i.test(raw)) { const k = /RIB/i.test(raw) ? 'bogo-ribs' : 'bogo-boneless'; return out(k, 0.5, cat[k].cost / 2); }
+    if (/89\s*¢|89 ?cent/i.test(raw)) {
+      const w = Number((/(\d+)\s*x\s/i.exec(raw) || [])[1]) || 10;
+      return out('sun89', w / 10, costOfRecipe(R([['wing', w], ['sauce', w / 10]], w / 10, w / 10), C));
     }
-    const list = Object.values(rows).map(r => ({ ...r, sold: Math.round(r.sold * 10) / 10, sales: r2(r.sales), profit: r2(r.profit) }));
+    // an exact menu name or id
+    const e = (it.id && idx.byId[String(it.id)]) || idx.byNorm[n] || idx.byNorm[norm(raw.split(' — ')[0])];
+    if (e && RECIPES[e.id]) return out(sized(e, words, price));
+    // name without size words ("Caesar Salad (sm)" -> "caesar salad")
+    const bare = words.filter(w => !(w in SIZE)).join(' ');
+    if (idx.byNorm[bare] && RECIPES[idx.byNorm[bare].id]) return out(sized(idx.byNorm[bare], words, price));
+    // plain-word rules
+    for (const [re, k] of RULES) {
+      if (!re.test(n)) continue;
+      if (k === null) return null;
+      if (k === 'WING' || k === 'RIB') {
+        let c = 2; for (const w of words) if (w in COUNT) { c = COUNT[w]; break; }
+        if (!words.some(w => w in COUNT) && price > 0) { const base = k === 'WING' ? 'w' : 'r'; let best = 2, d = 1e9; for (let i = 1; i <= 6; i++) { const m = idx.byId[base + i]; if (m && Math.abs(m.prices[0] - price) < d) { d = Math.abs(m.prices[0] - price); best = i; } } if (d < 2.5) c = best; }
+        return out(`${k === 'WING' ? 'w' : 'r'}${c}:0`);
+      }
+      if (cat[k]) return out(k);
+      if (idx.byId[k]) return out(sized(idx.byId[k], words, price));
+    }
+    return null;
+  }
+
+  // lines: [{ loc, store, name, qty, sales, price?, id?, source }]
+  function table(lines, C, aliases) {
+    const cat = catalog(C), rows = {};
+    for (const c of Object.values(cat)) rows[c.key] = { key: c.key, name: c.name, cat: c.cat, price: r2(c.price), cost: r2(c.cost), pct: c.price ? Math.round(c.cost / c.price * 100) : null, keep: r2(c.price - c.cost), sold: 0, sales: 0, profit: 0 };
+    const stores = {}, unmatched = {}, tot = { sales: 0, matched: 0, food: 0, skipped: 0 };
+    for (const L of lines) {
+      const q = Number(L.qty) || 0, s = Number(L.sales) || 0; if (!q && !s) continue;
+      const st = stores[L.loc] || (stores[L.loc] = { loc: L.loc, store: L.store, source: L.source, sales: 0, matched: 0, food: 0, skipped: 0 });
+      st.sales += s; tot.sales += s;
+      const m = matchLine({ name: L.name, id: L.id, price: L.price !== undefined ? L.price : (q ? s / q : 0) }, C, aliases, cat);
+      if (m && m.skip) { st.skipped += s; tot.skipped += s; continue; }
+      if (!m) { const k = norm(L.name) || L.name; const u = unmatched[k] || (unmatched[k] = { norm: k, name: cleanName(L.name), sales: 0, qty: 0, stores: {} }); u.sales += s; u.qty += q; u.stores[L.store] = 1; continue; }
+      const food = m.cost * q;
+      st.matched += s; st.food += food; tot.matched += s; tot.food += food;
+      const r = rows[m.key]; r.sold += q * m.per; r.sales += s; r.profit += s - food;
+    }
+    const pctOf = (f, s) => (s ? Math.round(f / s * 1000) / 10 : null);
     return {
-      rows: list, extras: EXTRA,
-      website: { sales: r2(sales), matchedSales: r2(matched), coverage: sales ? Math.round(matched / sales * 100) : 0, foodCost: r2(food), foodPct: matched ? Math.round(food / matched * 1000) / 10 : null },
-      noRecipe: Object.entries(unmatched).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([name, s]) => ({ name, sales: r2(s) })),
+      rows: Object.values(rows).map(r => ({ ...r, sold: Math.round(r.sold * 10) / 10, sales: r2(r.sales), profit: r2(r.profit) })),
+      extras: EXTRA,
+      total: { sales: r2(tot.sales), matchedSales: r2(tot.matched), coverage: tot.sales - tot.skipped > 0 ? Math.round(tot.matched / (tot.sales - tot.skipped) * 100) : 0, foodCost: r2(tot.food), foodPct: pctOf(tot.food, tot.matched), skipped: r2(tot.skipped) },
+      stores: Object.values(stores).map(st => ({ ...st, sales: r2(st.sales), matched: r2(st.matched), food: r2(st.food), skipped: r2(st.skipped), foodPct: pctOf(st.food, st.matched), coverage: st.sales - st.skipped > 0 ? Math.round(st.matched / (st.sales - st.skipped) * 100) : 0 })),
+      unmatched: Object.values(unmatched).sort((a, b) => b.sales - a.sales).slice(0, 40).map(u => ({ norm: u.norm, name: u.name, sales: r2(u.sales), qty: Math.round(u.qty * 10) / 10, stores: Object.keys(u.stores) })),
+      choices: Object.values(cat).map(c => ({ key: c.key, name: c.name })).sort((a, b) => a.name.localeCompare(b.name)),
       source: 'Pratts invoice 4218339 (Winnipeg, Nov 2026)',
     };
   }
-  // Food cost of a whole order: { food, matched } (matched = share of the order that had a recipe)
-  function orderCost(o, C) {
-    const idx = menuIndex(); let food = 0, s = 0, m = 0;
+  // Food cost of a whole website order: { food, matchedSales, sales }
+  function orderCost(o, C, aliases) {
+    const cat = catalog(C); let food = 0, s = 0, m = 0;
     for (const it of (o.items || [])) {
       const q = Number(it.qty) || 1, v = (Number(it.price) || 0) * q; s += v;
-      const x = matchLine(it, C, idx); if (x) { food += x.cost * q; m += v; }
+      const x = matchLine(it, C, aliases, cat); if (x && !x.skip) { food += x.cost * q; m += v; }
     }
     return { food, matchedSales: m, sales: s };
   }
-  return { table, orderCost, matchLine, ING, EXTRA };
+  return { table, orderCost, matchLine, norm, cleanName, catalog, ING, EXTRA };
 };

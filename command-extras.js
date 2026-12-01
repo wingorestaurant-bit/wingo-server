@@ -20,6 +20,42 @@ module.exports = function setupCommandExtras(ctx) {
     emailsSentLast24h, EMAIL_DAILY_LIMIT, phone, fetch, tvlive } = ctx;
   const H = insights.helpers;
   const MC = require('./menu-costs')({ siteMenu });
+  let ALIASES = {};   // plain item name -> menu key or 'skip', picked by the owner (settings 'menu_aliases')
+  async function loadAliases() {
+    const db = await connectDB(); const d = db ? await db.collection('settings').findOne({ key: 'menu_aliases' }) : null;
+    ALIASES = (d && d.map) || {};
+    return ALIASES;
+  }
+  // Every item sold in the last 28 business days at every store. A store-day read from Clover counts every
+  // ticket (in store, website and delivery apps); a day Clover hasn't read yet, or a store without Clover,
+  // counts the website's own orders.
+  function menuLines(ser) {
+    const lines = [], byStoreDay = {};
+    for (const o of ser.raw) {
+      const l = o.locationId; if (!ser.stores.includes(l) || /cancel/i.test(o.kitchenStatus || '')) continue;
+      const k = `${l}|${bizKey(new Date(o.createdAt).getTime(), tzOf(l))}`;
+      (byStoreDay[k] || (byStoreDay[k] = [])).push(o);
+    }
+    const src = {};
+    for (const l of ser.stores) {
+      const today = ser.byStore[l].today, days = (ser.S.byDay && ser.S.byDay[l]) || {};
+      for (let i = 0; i < 28; i++) {
+        const k = addDays(today, -i), d = days[k];
+        if (d && d.itemsV && d.items && Object.keys(d.items).length) {
+          src[l] = (src[l] || 0) | 1;
+          for (const [name, v] of Object.entries(d.items)) lines.push({ loc: l, store: shortName(l), name, qty: v.qty, sales: v.sales, source: 'clover' });
+        } else {
+          if ((byStoreDay[`${l}|${k}`] || []).length) src[l] = (src[l] || 0) | 2;
+          for (const o of (byStoreDay[`${l}|${k}`] || [])) for (const it of (o.items || [])) {
+            const q = Number(it.qty) || 1;
+            lines.push({ loc: l, store: shortName(l), name: it.name, id: it.id, price: Number(it.price) || 0, qty: q, sales: (Number(it.price) || 0) * q, source: 'website' });
+          }
+        }
+      }
+    }
+    for (const L of lines) L.source = src[L.loc] === 1 ? 'clover' : src[L.loc] === 3 ? 'mixed' : 'website';
+    return lines;
+  }
   const { round2, STORES, tzOf, shortName, local, bizKey, bizMins, addDays, dowOf, wingsIn, baseName, dealOf, custKey, custName, sales, kitchenMins, median, pct } = H;
   const DAY = 86400000;
   const safe = async (f, d) => { try { return await f(); } catch (e) { console.warn('Command extras:', e.message); return d === undefined ? { error: e.message } : d; } };
@@ -194,7 +230,7 @@ module.exports = function setupCommandExtras(ctx) {
       if (w) { wings += w; wingSales += s; } else other += s;
     }
     // Items with a recipe (menu-costs.js) use their real cost, packaging included; the rest use the other food %
-    const r = MC.orderCost(o, C), rest = Math.max(0, r.sales - r.matchedSales);
+    const r = MC.orderCost(o, C, ALIASES), rest = Math.max(0, r.sales - r.matchedSales);
     const food = r.food + rest * C.foodPct / 100;
     return { wings, wingSales, other, food, pack: r.matchedSales ? 0 : (C.packPerOrder || 0), byRecipe: r.sales ? r.matchedSales / r.sales : 0 };
   }
@@ -457,6 +493,7 @@ module.exports = function setupCommandExtras(ctx) {
   async function extras() {
     if (cache && Date.now() - cache.at < 30e3) return cache.v;
     const ser = await series(92), cfg = await settings();
+    await loadAliases().catch(() => {});
     const rows28 = last28(ser.raw);
     const imp = await safe(() => impact(ser), { rows: [], lifts: {}, games: {} });
     const v = {
@@ -467,7 +504,7 @@ module.exports = function setupCommandExtras(ctx) {
       refunds: refunds(ser.S),
       labour: await safe(() => labour(ser.S, cfg.wages)),
       margins: margins(rows28, cfg.costs),
-      menu: (() => { try { return MC.table(rows28, cfg.costs); } catch (e) { return { error: e.message }; } })(),
+      menu: (() => { try { return MC.table(menuLines(ser), cfg.costs, ALIASES); } catch (e) { return { error: e.message }; } })(),
       deals: dealCard(rows28, cfg.costs),
       attach: attach(rows28),
       campaigns: await safe(() => campaigns(ser), []),
@@ -503,6 +540,21 @@ module.exports = function setupCommandExtras(ctx) {
     await db.collection('settings').updateOne({ key: 'command_center' }, { $set: { key: 'command_center', ...set, updatedAt: new Date() } }, { upsert: true });
     cache = null;
     res.json({ ok: true, settings: await settings() });
+  });
+
+  // The owner says which menu item a name is (or that it isn't food): { name: plain name, key: menu key | 'skip' | null }
+  app.post('/api/command/menu-alias', async (req, res) => {
+    if (!auth(req, res)) return;
+    const b = req.body || {}, n = MC.norm(b.name || '');
+    if (!n) return res.status(400).json({ error: 'Which name?' });
+    const cfg = await settings(), cat = MC.catalog(cfg.costs);
+    if (b.key !== null && b.key !== 'skip' && !cat[b.key]) return res.status(400).json({ error: 'Pick an item from the list' });
+    const db = await connectDB(); if (!db) return res.status(503).json({ error: 'Database unavailable' });
+    const map = { ...(await loadAliases()) };
+    if (b.key === null) delete map[n]; else map[n] = b.key;
+    await db.collection('settings').updateOne({ key: 'menu_aliases' }, { $set: { key: 'menu_aliases', map, updatedAt: new Date() } }, { upsert: true });
+    ALIASES = map; cache = null;
+    res.json({ ok: true });
   });
 
   app.post('/api/command/campaign', async (req, res) => {

@@ -70,6 +70,35 @@ module.exports = function setupCloverSales(ctx) {
     return out;
   }
 
+  // Every ticket's line items (in store, website and delivery-app tickets alike), for menu margins
+  async function ordersBetween(loc, from, to) {
+    const out = [];
+    for (let page = 0; page < 30; page++) {
+      const q = `filter=${encodeURIComponent('createdTime>=' + from)}&filter=${encodeURIComponent('createdTime<' + to)}&expand=lineItems&limit=1000&offset=${page * 1000}`;
+      const d = await get(loc, `/orders?${q}`);
+      const el = Array.isArray(d.elements) ? d.elements : [];
+      out.push(...el);
+      if (el.length < 1000) break;
+      await sleep(250);
+    }
+    return out;
+  }
+  const TAX_LINE = /^(GST|PST|HST|QST|Tax)\b/i;
+  function itemsOf(orders) {
+    const items = {};   // item name as rung in -> { qty, sales }
+    for (const o of orders) {
+      if (/deleted|void/i.test(String(o.state || '')) || !(o.state === 'locked' || /paid/i.test(String(o.paymentState || '')))) continue;
+      for (const li of ((o.lineItems && o.lineItems.elements) || [])) {
+        const name = String(li.name || '').trim(); if (!name || TAX_LINE.test(name)) continue;
+        const qty = li.unitQty != null && Number(li.unitQty) > 0 ? Number(li.unitQty) / 1000 : 1;
+        const e = items[name] || (items[name] = { qty: 0, sales: 0 });
+        e.qty += qty; if (!li.refunded) e.sales += cents(li.price) * (li.unitQty != null && Number(li.unitQty) > 0 ? qty : 1);   // refunded food was still made
+      }
+    }
+    for (const k in items) { items[k].sales = d2(items[k].sales); items[k].qty = Math.round(items[k].qty * 1000) / 1000; }
+    return items;
+  }
+
   function tenderOf(p) {
     const t = p.tender || {}, key = String(t.labelKey || '').toLowerCase(), label = String(t.label || '');
     const app = appIn(label); if (app) return { kind: app, label };
@@ -121,6 +150,7 @@ module.exports = function setupCloverSales(ctx) {
     for (const k in s.otherLabels) s.otherLabels[k] = d2(s.otherLabels[k]);
     s.hours = s.hours.map(d2);
     for (const k in s.refundsBy) s.refundsBy[k].amount = d2(s.refundsBy[k].amount);
+    try { s.items = itemsOf(await ordersBetween(loc, from, to)); s.itemsV = 1; } catch (e) { s.itemsError = e.message; s.itemsV = 1; }   // don't re-read a day forever if Orders: read is missing
     s.final = Date.now() > dayStart(addDays(key, 1), tz) + 3600e3;   // an hour after close, the day is done
     s.at = new Date();
     return s;
@@ -147,7 +177,7 @@ module.exports = function setupCloverSales(ctx) {
           const tz = tzOf(loc), key = bizKey(Date.now(), tz);
           today[loc] = await summarize(loc, key, await websiteIdsFor(database, loc, key));
           // yesterday until it is final, then backfill up to 5 missing days per run
-          const have = new Set((await col.find({ loc, final: true, day: { $gte: addDays(key, -62) } }, { projection: { day: 1 } }).toArray()).map(r => r.day));
+          const have = new Set((await col.find({ loc, final: true, itemsV: 1, day: { $gte: addDays(key, -62) } }, { projection: { day: 1 } }).toArray()).map(r => r.day));
           let filled = 0;
           for (let i = 1; i <= 62 && filled < 6; i++) {
             const k = addDays(key, -i); if (have.has(k)) continue;
