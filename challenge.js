@@ -7,7 +7,7 @@
 
 const crypto = require('crypto');
 
-const WAIVER_VERSION = '2026-11-29';
+const WAIVER_VERSION = '2026-12-01';
 const WAIVER_TITLE = 'Lord of Flames Challenge: Participant Waiver, Release of Liability and Assumption of Risk';
 // Every store can host the challenge. The waiver names the store the participant picks.
 const STORES = {
@@ -25,7 +25,7 @@ const WAIVER = [
   ['Release of liability', 'To the fullest extent permitted by law, I release, waive and forever discharge Wing-O Restaurants and its owners, operators, managers, employees and agents ("Wing-O") from any and all claims, demands, losses and liability for injury, illness, death or damage arising from or related to my participation in the challenge, INCLUDING CLAIMS CAUSED BY THE NEGLIGENCE OF WING-O.'],
   ['Indemnity', 'I agree to indemnify and hold Wing-O harmless from any claim brought by me, or by anyone on my behalf, arising from my participation.'],
   ['Photos and video', 'I agree that Wing-O may photograph and film my attempt and use my name, image and video on its walls, website and social media without payment.'],
-  ['Rules and prize', 'Wing-O staff time the challenge and decide whether it was completed; their decision is final. If I finish, my name may be displayed in the store and I receive a Lord of Flames hoodie. I will show valid photo ID before the challenge starts.'],
+  ['Rules and prize', 'Wing-O staff time the challenge and decide whether it was completed; their decision is final. The challenge costs $18.99 plus tax. If I finish, it is free (the $18.99 is not charged or is refunded), my name may be displayed in the store and I receive a Lord of Flames hoodie. If I do not finish, I pay the $18.99. I will show valid photo ID before the challenge starts.'],
   ['Agreement', 'I have read this waiver, I understand that by signing it I give up legal rights, including the right to sue, and I sign it voluntarily. My electronic signature has the same effect as a handwritten one. This waiver is governed by the laws of the province where the Store is located; if any part is found unenforceable, the rest remains in effect.'],
 ];
 

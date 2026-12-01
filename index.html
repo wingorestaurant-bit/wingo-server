@@ -2655,7 +2655,7 @@ setInterval(checkLateNight,60000);
     <div class="gauntlet-hd">
       <span class="gauntlet-skull">🔥</span>
       <div class="gauntlet-title">LORD OF FLAMES</div>
-      <div class="gauntlet-sub">9 Wings · Dead Angel Sauce · 9 Minutes</div>
+      <div class="gauntlet-sub">9 Wings · Dead Angel · 9 Minutes · $18.99, FREE if you finish</div>
       <button class="x" onclick="closeGauntlet()">✕</button>
     </div>
     <div class="gauntlet-body" id="gauntlet-body"></div>
@@ -2664,6 +2664,7 @@ setInterval(checkLateNight,60000);
 <script>
 // 🔥 LORD OF FLAMES CHALLENGE (Winnipeg). The sign-up stores a signed waiver: see challenge.js
 function openGauntlet(){renderGauntletIntro();document.getElementById('gauntlet-ov').classList.add('open');document.body.style.overflow='hidden';}
+window.addEventListener('load',function(){if(location.hash==='#lord-of-flames'&&typeof openGauntlet==='function')setTimeout(openGauntlet,400);});
 function closeGauntlet(){document.getElementById('gauntlet-ov').classList.remove('open');document.body.style.overflow='';}
 function renderGauntletIntro(){
   document.getElementById('gauntlet-body').innerHTML=
@@ -2677,10 +2678,11 @@ function renderGauntletIntro(){
       '<div class="gauntlet-rule">🚫 <span>NO water · NO milk · NO napkins until it\'s over</span></div>'+
       '<div class="gauntlet-rule">✍️ <span>Signed waiver required · 18+ with photo ID</span></div>'+
       '<div class="gauntlet-rule">📍 <span>Any Wing-O location: Albert St, East Regina or Winnipeg</span></div>'+
+      '<div class="gauntlet-rule">💵 <span>$18.99 to try. Finish it and it\'s FREE.</span></div>'+
       '<div class="gauntlet-rule">📅 <span>Pick your store and day below and we\'ll confirm your time</span></div>'+
     '</div>'+
     '<div class="gauntlet-prizes">'+
-      '<div class="gauntlet-prize win" style="grid-column:1/-1;"><div class="gauntlet-prize-emoji">🏆</div><div class="gauntlet-prize-tag">Finish It &amp; Win</div><div class="gauntlet-prize-text">Your name on the Lord of Flames wall · The Lord of Flames hoodie</div></div>'+
+      '<div class="gauntlet-prize win" style="grid-column:1/-1;"><div class="gauntlet-prize-emoji">🏆</div><div class="gauntlet-prize-tag">Finish It &amp; Win</div><div class="gauntlet-prize-text">It\'s FREE (save $18.99) · Your name on the Lord of Flames wall · The Lord of Flames hoodie</div></div>'+
     '</div>'+
     '<button class="gauntlet-cta" onclick="renderGauntletForm()">I ACCEPT THE CHALLENGE 🔥</button>'+
     '<button class="gauntlet-secondary" onclick="closeGauntlet()">Maybe Another Day</button>';
