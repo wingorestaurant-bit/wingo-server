@@ -688,6 +688,27 @@ footer a{color:var(--mustard);}
   #sp{bottom:calc(84px + env(safe-area-inset-bottom));}
 }
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none !important;transition:none !important;}.rv{opacity:1;transform:none;}#lead .hed .w{opacity:1;transform:none;}}
+
+/* LORD OF FLAMES: a wanted poster in the paper */
+#lof{padding:44px 0;border-bottom:3px double var(--ink);background:repeating-linear-gradient(0deg,transparent 0 27px,rgba(26,18,8,.05) 27px 28px);}
+#lof .lf-in{display:grid;grid-template-columns:1fr 1.15fr;gap:40px;align-items:center;}
+#lof .poster{background:#f3e3c0;color:var(--ink);border:4px solid var(--ink);padding:22px 20px 18px;max-width:380px;margin:0 auto;transform:rotate(-2deg);box-shadow:8px 10px 0 var(--red);text-align:center;}
+#lof .poster .w{font-family:"Bebas Neue";font-size:78px;line-height:.85;letter-spacing:3px;color:var(--red);}
+#lof .poster .sub{font:13px "Special Elite",monospace;letter-spacing:2px;margin:6px 0 12px;}
+#lof .poster .face{font-size:74px;line-height:1;margin:4px 0;}
+#lof .poster .nm{font-family:"Playfair Display";font-weight:900;font-size:34px;line-height:1;border-top:3px double var(--ink);border-bottom:3px double var(--ink);padding:8px 0;margin:8px 0 12px;}
+#lof .poster .rw{font-family:"Bebas Neue";font-size:30px;letter-spacing:2px;}
+#lof .poster .rw b{color:var(--red);font-weight:400;}
+#lof .kicker{color:var(--red);}
+#lof h2{font-family:"Bebas Neue";font-weight:400;font-size:clamp(48px,9vw,84px);line-height:.88;letter-spacing:1px;}
+#lof h2 span{color:var(--red);}
+#lof .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0;}
+#lof .stats div{border:2px solid var(--ink);padding:10px 6px;text-align:center;background:#fffaf0;}
+#lof .stats b{display:block;font-family:"Bebas Neue";font-size:40px;line-height:1;color:var(--red);font-weight:400;}
+#lof .stats span{font:12px Oswald;letter-spacing:1px;text-transform:uppercase;}
+#lof ul{list-style:none;margin:0 0 18px;padding:0;font-size:15px;line-height:1.7;}
+#lof .go{display:inline-block;background:var(--red);color:#fff;font-family:"Bebas Neue";font-size:26px;letter-spacing:2px;padding:12px 28px;text-decoration:none;border:2px solid var(--ink);box-shadow:5px 5px 0 var(--ink);}
+@media (max-width:760px){#lof .lf-in{grid-template-columns:1fr;gap:30px;}#lof{padding:36px 0;}#lof .poster{max-width:290px;padding:16px 14px 14px;}#lof .poster .w{font-size:54px;}#lof .poster .face{font-size:52px;}#lof .poster .nm{font-size:28px;}#lof .poster .rw{font-size:22px;}}
 </style>
 </head>
 <body>
@@ -697,11 +718,11 @@ footer a{color:var(--mustard);}
 
 <span id="top"></span><nav id="nav"><div class="wrap">
   <a href="#top"><img class="logo" src="/images/wingo-logo-wide.png" alt="Wing-O"></a>
-  <div class="links"><a href="#menu">Menu</a><a href="#lunch">Lunch $10</a><a href="/catering.html">Catering</a><a href="/gift-cards" style="color:#E8190A;">🎁 Gift Cards</a><a href="#wall">Sauce Wall</a><a href="#franchise">Franchise</a><a href="#locs">Stores</a></div>
+  <div class="links"><a href="#menu">Menu</a><a href="#lunch">Lunch $10</a><a href="/catering.html">Catering</a><a href="/gift-cards" style="color:#E8190A;">🎁 Gift Cards</a><a href="#lof">🔥 Challenge</a><a href="#wall">Sauce Wall</a><a href="#franchise">Franchise</a><a href="#locs">Stores</a></div>
   <button id="store" onclick="location.href='#locs'"><i></i><span>Pick your store</span></button>
   <a class="order" id="ordbtn" href="/order">Order</a>
 </div>
-  <div class="mlinks"><a href="#menu">Menu</a><a href="#lunch">Lunch $10</a><a href="/catering.html">Catering</a><a href="/gift-cards">🎁 Gift Cards</a><a href="#wall">Sauce Wall</a><a href="#franchise">Own a Wing-O</a><a href="#locs">Stores</a></div>
+  <div class="mlinks"><a href="#menu">Menu</a><a href="#lunch">Lunch $10</a><a href="/catering.html">Catering</a><a href="/gift-cards">🎁 Gift Cards</a><a href="#lof">🔥 Challenge</a><a href="#wall">Sauce Wall</a><a href="#franchise">Own a Wing-O</a><a href="#locs">Stores</a></div>
 </nav>
 
 <header id="mast" class="wrap">
@@ -817,6 +838,31 @@ footer a{color:var(--mustard);}
       <div class="t">Saucy Stamps Card</div>
       <div class="dots"><i class="on">🍗</i><i class="on">🍗</i><i class="on">🍗</i><i class="on">🍗</i><i class="on">🍗</i><i class="on">🍗</i><i></i><i></i><i></i><i class="free">FREE<br>WINGS</i></div>
       <div class="f">Already a member? Your stamps are waiting at checkout.</div>
+    </div>
+  </div>
+</section>
+
+<!-- LORD OF FLAMES CHALLENGE -->
+<section id="lof">
+  <div class="wrap lf-in">
+    <div class="poster rv" aria-hidden="true">
+      <div class="w">WANTED</div>
+      <div class="sub">BY THE SAUCE BOSS · ALL WING-O STORES</div>
+      <div class="face">🔥</div>
+      <div class="nm">Lord of Flames</div>
+      <div class="rw">Reward: <b>Your name on the wall</b><br>+ the Lord of Flames hoodie</div>
+    </div>
+    <div class="rv">
+      <div class="kicker">Public notice · The Challenge</div>
+      <h2>The Lord of <span>Flames</span></h2>
+      <div class="stats"><div><b>9</b><span>Wings</span></div><div><b>9:00</b><span>Minutes</span></div><div><b>☠️</b><span>Dead Angel</span></div></div>
+      <ul>
+        <li>🌶️ Nine bone-in wings in Dead Angel sauce, made with Carolina Reaper</li>
+        <li>🚫 No water. No milk. No napkins until it's over.</li>
+        <li>✍️ Signed waiver · 18+ with photo ID</li>
+        <li>📍 Any store: Albert St, East Regina or Winnipeg</li>
+      </ul>
+      <a class="go" href="/order#lord-of-flames">Accept the challenge →</a>
     </div>
   </div>
 </section>

@@ -2665,6 +2665,7 @@ setInterval(checkLateNight,60000);
 <script>
 // 🔥 LORD OF FLAMES CHALLENGE (Winnipeg). The sign-up stores a signed waiver: see challenge.js
 function openGauntlet(){renderGauntletIntro();document.getElementById('gauntlet-ov').classList.add('open');document.body.style.overflow='hidden';}
+window.addEventListener('load',function(){if(location.hash==='#lord-of-flames'&&typeof openGauntlet==='function')setTimeout(openGauntlet,400);});
 function closeGauntlet(){document.getElementById('gauntlet-ov').classList.remove('open');document.body.style.overflow='';}
 function renderGauntletIntro(){
   document.getElementById('gauntlet-body').innerHTML=
