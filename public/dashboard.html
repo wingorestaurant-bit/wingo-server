@@ -174,6 +174,26 @@ body.report #alerts{display:none;}
 .strip .big{font-family:var(--fd);font-size:1.9rem;letter-spacing:1px;color:var(--yellow);line-height:1;}
 .strip .l{font-family:var(--fh);font-size:.66rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);}
 .strip .it{font-size:.8rem;color:#ccc;}
+.kb{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.7rem;margin-bottom:1rem;}
+.kbc{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--muted2);border-radius:8px;padding:.8rem .95rem;}
+.kbc.bad{border-left-color:#ff6b5a;}.kbc.warn{border-left-color:var(--yellow);}.kbc.ok{border-left-color:var(--green);}
+.kbc .h{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;font-family:var(--fh);font-weight:600;letter-spacing:1px;text-transform:uppercase;font-size:.85rem;}
+.kbc .nums{display:flex;gap:1rem;margin:.45rem 0 .3rem;}.kbc .nums div{font-size:.7rem;color:var(--muted);font-family:var(--fh);letter-spacing:1px;text-transform:uppercase;}
+.kbc .nums b{display:block;font-family:var(--fd);font-size:1.6rem;letter-spacing:1px;color:var(--text);font-weight:400;line-height:1.05;}
+.kbc .tk{font-size:.78rem;color:#ccc;padding:.18rem 0;display:flex;justify-content:space-between;gap:.5rem;}.kbc .tk.late{color:#ff6b5a;}
+.grade{display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:4px;font-family:var(--fd);font-size:1.05rem;}
+.grade.A{background:rgba(16,185,129,.18);color:var(--green);}.grade.B{background:rgba(59,130,246,.18);color:var(--blue);}.grade.C{background:rgba(245,168,0,.18);color:var(--yellow);}.grade.D{background:rgba(232,25,10,.18);color:#ff6b5a;}
+.goal{margin-bottom:.85rem;}.goal .gl{display:flex;justify-content:space-between;gap:.6rem;font-size:.84rem;margin-bottom:.3rem;flex-wrap:wrap;}
+.gbar{position:relative;height:10px;background:var(--border2);border-radius:5px;overflow:hidden;}.gbar span{position:absolute;left:0;top:0;bottom:0;border-radius:5px;}
+.gbar i{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff;opacity:.7;}
+.fc{display:grid;grid-template-columns:repeat(7,minmax(92px,1fr));gap:.45rem;}
+.fcd{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:.55rem .5rem;text-align:center;font-size:.74rem;color:var(--muted);}
+.fcd b{display:block;font-family:var(--fd);font-size:1.3rem;color:var(--text);font-weight:400;letter-spacing:1px;margin:.15rem 0;}
+.fcd .why{color:var(--yellow);font-size:.68rem;margin-top:.2rem;min-height:1em;}
+.rv{border-bottom:1px solid var(--border);padding:.5rem 0;font-size:.82rem;line-height:1.4;}.rv:last-child{border-bottom:0;}
+.stars{color:var(--yellow);letter-spacing:1px;}.stars.low{color:#ff6b5a;}
+.note{font-size:.76rem;color:var(--muted);margin-top:.6rem;line-height:1.45;}
+.xbtn{background:none;border:0;color:var(--muted);cursor:pointer;font-size:.9rem;padding:0 .2rem;}
 .ghost{background:none;border:1px solid var(--border2);color:var(--text);padding:.4rem .8rem;border-radius:5px;font-family:var(--fh);font-size:.72rem;letter-spacing:1px;text-transform:uppercase;cursor:pointer;}
 </style>
 </head>
@@ -201,6 +221,8 @@ body.report #alerts{display:none;}
     <button class="tab" data-v="stores">Stores</button>
     <button class="tab" data-v="menu">Menu &amp; Deals</button>
     <button class="tab" data-v="customers">Customers</button>
+    <button class="tab" data-v="marketing">Marketing</button>
+    <button class="tab" data-v="plan">Plan &amp; Goals</button>
     <button class="tab" data-v="orders">Orders <span class="n" id="n-orders">0</span></button>
   </div>
 
@@ -223,6 +245,8 @@ body.report #alerts{display:none;}
     <!-- OVERVIEW -->
     <section class="view on" id="v-overview">
       <div id="allstrip"></div>
+      <div id="x-goalmini"></div>
+      <div class="kb" id="x-kb"></div>
       <div class="kpis" id="kpis"></div>
       <div class="row r2">
         <div class="panel">
@@ -294,6 +318,12 @@ body.report #alerts{display:none;}
         <div class="panel"><div class="ph"><div class="pt">KITCHEN SPEED</div><div class="ps">Order in → marked complete (median)</div></div><div class="pb" id="kitchen"></div></div>
         <div class="panel"><div class="ph"><div class="pt">NEEDS ATTENTION</div><div class="ps">Late tickets · upcoming pre-orders</div></div><div class="pb" id="ops"></div></div>
       </div>
+      <div class="panel" style="margin-bottom:1rem;"><div class="ph"><div><div class="pt">LABOUR VS SALES</div><div class="ps">Staff hours from Clover clock-ins · last 7 business days</div></div></div><div class="scroll" id="x-labour"></div></div>
+      <div class="row r2e">
+        <div class="panel"><div class="ph"><div><div class="pt">REFUNDS WATCH</div><div class="ps">Clover refunds by staff member · last 7 days</div></div></div><div class="pb" id="x-refunds"></div></div>
+        <div class="panel"><div class="ph"><div><div class="pt">SOLD-OUT LOG</div><div class="ps">What ran out, where and when · 30 days</div></div></div><div class="pb" id="x-soldout"></div></div>
+      </div>
+      <div class="panel" style="margin-bottom:1rem;"><div class="ph"><div><div class="pt">STORE OPEN CHECK</div><div class="ps">First and last Clover sale today · checked every 5 minutes</div></div></div><div class="scroll" id="x-storecheck"></div></div>
       <div class="panel"><div class="ph"><div class="pt">BEST DAYS OF THE WEEK</div><div class="ps">Average website sales per weekday, last 4 weeks</div></div><div class="pb" id="dow"></div></div>
     </section>
 
@@ -306,6 +336,11 @@ body.report #alerts{display:none;}
       <div class="row r2e">
         <div class="panel"><div class="ph"><div class="pt">TOP FLAVOURS</div><div class="seg" data-k="flavours"><button class="on" data-p="week">7 days</button><button data-p="month">30 days</button></div></div><div class="pb" id="flavours"></div></div>
         <div class="panel"><div class="ph"><div class="pt">MONEY TODAY</div><div class="ps">How today's website orders were paid</div></div><div class="pb" id="money"></div></div>
+      </div>
+      <div class="panel" style="margin-bottom:1rem;"><div class="ph"><div><div class="pt">DEAL REPORT CARD</div><div class="ps">Website orders, last 28 days · profit is an estimate from your costs (Plan &amp; Goals tab)</div></div></div><div class="scroll" id="x-deals"></div></div>
+      <div class="row r2e">
+        <div class="panel"><div class="ph"><div><div class="pt">FOOD COST &amp; WING MARGIN</div><div class="ps">Website orders, last 28 days · estimate</div></div></div><div class="pb" id="x-margin"></div></div>
+        <div class="panel"><div class="ph"><div><div class="pt">ADD-ON RATE</div><div class="ps">How many orders also had… · last 28 days</div></div></div><div class="pb" id="x-attach"></div></div>
       </div>
     </section>
 
@@ -321,6 +356,49 @@ body.report #alerts{display:none;}
         <div class="panel"><div class="ph"><div class="pt">SAUCY STAMPS</div><div class="ps">Rewards members</div></div><div class="pb" id="loyal"></div></div>
         <div class="panel"><div class="ph"><div class="pt">LORD OF FLAMES</div><div class="ps">Challenge sign-ups</div></div><div class="pb" id="lof"></div></div>
       </div>
+    </section>
+
+    <!-- MARKETING -->
+    <section class="view" id="v-marketing">
+      <div class="panel" style="margin-bottom:1rem;"><div class="ph"><div><div class="pt">CAMPAIGN RESULTS</div><div class="ps">48 hours after each post, email or ad vs the same 48 hours a week before</div></div></div>
+        <div class="scroll" id="x-camps"></div>
+        <div class="pb" style="border-top:1px solid var(--border);">
+          <div class="dst">Add a campaign</div>
+          <div class="mform">
+            <label>Name<input id="c-name" maxlength="80" placeholder="e.g. 89¢ Sunday story"></label>
+            <label>Channel<select id="c-ch"><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="tiktok">TikTok</option><option value="email">Email</option><option value="push">Push</option><option value="sms">Text</option><option value="ads">Paid ads</option><option value="flyer">Flyer</option><option value="other">Other</option></select></label>
+            <label>Store<select id="c-store"><option value="all">All stores</option></select></label>
+            <label>When it went out<input type="datetime-local" id="c-at"></label>
+          </div>
+          <button class="btn" style="margin-top:.7rem;font-size:1rem;padding:.7rem;" onclick="addCampaign()">ADD</button>
+          <div class="ps" id="c-msg" style="margin-top:.5rem;">Emails sent from the customer email page are added on their own.</div>
+        </div></div>
+      <div class="row r2e">
+        <div class="panel"><div class="ph"><div><div class="pt">GOOGLE REVIEWS</div><div class="ps">Checked every hour · 1★ and 2★ go to your phone</div></div></div><div class="pb" id="x-reviews"></div></div>
+        <div class="panel"><div class="ph"><div><div class="pt">WIN-BACK RESULTS</div><div class="ps">"We miss you" offers to regulars who stopped ordering</div></div></div><div class="pb" id="x-winback"></div></div>
+      </div>
+      <div class="panel"><div class="ph"><div><div class="pt">WEATHER &amp; GAME IMPACT</div><div class="ps">Sales on those days vs the same weekday around them · last 90 days</div></div></div><div class="scroll" id="x-impact"></div></div>
+    </section>
+
+    <!-- PLAN -->
+    <section class="view" id="v-plan">
+      <div class="panel" style="margin-bottom:1rem;"><div class="ph"><div><div class="pt">NEXT 7 DAYS</div><div class="ps">Expected sales from the last 4 weeks, the trend, game days and the weather forecast</div></div></div><div class="pb" id="x-forecast"></div></div>
+      <div class="row r2e">
+        <div class="panel"><div class="ph"><div><div class="pt">MONTHLY GOALS</div><div class="ps" id="x-goalsub">—</div></div></div><div class="pb"><div id="x-goals"></div>
+          <div class="dst" style="margin-top:1rem;">Set this month's goals (sales before tax)</div><div class="mform" id="g-form"></div>
+          <button class="btn" style="margin-top:.7rem;font-size:1rem;padding:.7rem;" onclick="saveGoals()">SAVE GOALS</button><div class="ps" id="g-msg" style="margin-top:.5rem;"></div></div></div>
+        <div class="panel"><div class="ph"><div><div class="pt">SWIFT CURRENT</div><div class="ps">Opening January 2027 · pre-launch list</div></div><button class="ghost" onclick="downloadSwift()">⬇ CSV</button></div><div class="pb" id="x-swift"></div></div>
+      </div>
+      <div class="panel"><div class="ph"><div><div class="pt">COSTS &amp; WAGES</div><div class="ps">Used for food cost, deal profit and labour %. Only you see these.</div></div></div><div class="pb">
+        <div class="mform">
+          <label>Raw wings $ per lb<input type="number" id="k-wingLb" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 4.20"></label>
+          <label>Wings per lb<input type="number" id="k-wingsPerLb" min="1" step="0.5" inputmode="decimal" placeholder="9"></label>
+          <label>Other food cost %<input type="number" id="k-foodPct" min="0" max="100" step="1" inputmode="decimal" placeholder="30"></label>
+          <label>Packaging $ per order<input type="number" id="k-packPerOrder" min="0" step="0.05" inputmode="decimal" placeholder="0.75"></label>
+          <label>Delivery app fee %<input type="number" id="k-appFeePct" min="0" max="60" step="1" inputmode="decimal" placeholder="25"></label>
+        </div>
+        <div class="dst" style="margin-top:1rem;">Average hourly wage per store (with extras)</div><div class="mform" id="w-form"></div>
+        <button class="btn" style="margin-top:.7rem;font-size:1rem;padding:.7rem;" onclick="saveCosts()">SAVE COSTS</button><div class="ps" id="k-msg" style="margin-top:.5rem;"></div></div></div>
     </section>
 
     <!-- ORDERS -->
@@ -396,7 +474,14 @@ function logout(){PW='';store('wingo_dash_pw',null);clearInterval(timer);$('app'
 function start(){$('login').style.display='none';$('app').classList.add('show');loadAll();timer=setInterval(loadAll,30000);tick();setInterval(tick,1000);}
 function tick(){$('clock').textContent=new Date().toLocaleTimeString('en-CA',{timeZone:'America/Regina',hour:'numeric',minute:'2-digit'})+' Regina';}
 
-async function loadAll(){
+let X=null,xAt=0;
+async function loadExtras(force){
+  if(!force&&X&&Date.now()-xAt<55000)return;
+  try{X=await api('/api/command/extras');xAt=Date.now();renderExtras();}
+  catch(e){if(!X){['x-kb','x-labour','x-deals','x-camps','x-forecast'].forEach(id=>{const el=$(id);if(el)el.innerHTML=`<div class="empty">Couldn't load: ${esc(e.message)}</div>`;});}}
+}
+async function loadAll(force){
+  loadExtras(force===true);
   try{
     const [ins,ords]=await Promise.all([api('/api/insights'),fetch('/api/dashboard/orders?password='+encodeURIComponent(PW)+'&limit=150').then(r=>r.json())]);
     D=ins; ORDERS=(ords&&ords.orders)||[]; fillStorePicker();
@@ -417,7 +502,120 @@ function renderAll(){
   renderStoreTable();renderKitchen();renderOps();renderDow();
   renderItems();renderDeals();renderFlavours();renderMoney();
   renderCustomers();renderOrders();renderAllSales();
+  if(X)renderExtras();
 }
+// ══ COMMAND CENTER EXTRAS ══
+const SID={'Albert St':'albert-st','East Regina':'east-regina','Winnipeg':'winnipeg','Regina Beach':'regina-beach'};
+const sw=name=>`<span class="sw" style="background:${STORE_COLOR[SID[name]]||'#999'}"></span>`;
+const stars=n=>`<span class="stars${n<=2?' low':''}">${'★'.repeat(Math.round(n||0))}${'☆'.repeat(5-Math.round(n||0))}</span>`;
+const when=t=>t?new Date(t).toLocaleString('en-CA',{timeZone:'America/Regina',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'—';
+const pc=v=>v===null||v===undefined?'—':`<span class="${v>=0?'up':'down'}">${v>=0?'+':''}${v}%</span>`;
+function xsafe(f){try{f();}catch(e){console.warn(e);}}
+function renderExtras(){
+  if(REPORT_ON)return;
+  [renderKB,renderGoalMini,renderLabour,renderRefunds,renderSoldOut,renderStoreCheck,renderDealCard,renderMargin,renderAttach,renderCamps,renderReviews,renderWinback,renderImpact,renderForecast,renderGoals,renderSwift,fillForms].forEach(xsafe);
+}
+function renderKB(){
+  const K=X.kitchen||{},C={};(X.storeCheck||[]).forEach(s=>C[s.loc]=s);
+  const locs=Object.keys(K); if(K.error||!locs.length){$('x-kb').innerHTML='';return;}
+  $('x-kb').innerHTML=locs.map(l=>{const k=K[l],c=C[l]||{},late=k.orders.some(o=>o.late);
+    const lvl=c.level==='bad'||late?'bad':!k.open?'':(k.pending+k.progress)?'warn':'ok';
+    return `<div class="kbc ${lvl}"><div class="h"><span>${sw(k.store)}${esc(k.store)}</span><span class="ps">${k.open?'Open':'Closed'}${k.waitMins?` · quoted ${k.waitMins} min`:''}</span></div>
+      <div class="nums"><div><b>${k.pending}</b>new</div><div><b>${k.progress}</b>cooking</div><div><b class="${k.oldestMins>30?'down':''}">${k.oldestMins!==null?k.oldestMins+'m':'—'}</b>oldest</div><div><b>${k.doneToday}</b>done</div></div>
+      ${k.orders.slice(0,4).map(o=>`<div class="tk${o.late?' late':''}"><span>${esc(o.orderNum)} · ${esc(o.name)} · ${o.items} item${o.items===1?'':'s'}</span><span>${o.mins} min · ${o.status}</span></div>`).join('')}
+      ${c.level==='bad'?`<div class="tk late">⚠ ${esc(c.note)}</div>`:''}
+      <div class="ps" style="margin-top:.3rem;">${c.firstSale?`First Clover sale ${esc(c.firstSale)}`:''}${k.medianMins!==null?`${c.firstSale?' · ':''}typical ${k.medianMins} min today`:''}</div></div>`;}).join('');
+}
+function goalBar(r){const done=r.goal?Math.min(100,r.mtd/r.goal*100):0,col=r.onTrack?'var(--green)':'var(--yellow)';
+  return `<div class="goal"><div class="gl"><span><b>${esc(r.label)}</b> ${r.goal?`· ${money(r.mtd)} of ${money(r.goal)} (${r.pctDone}%)`:`· ${money(r.mtd)} so far`}</span><span class="ps">${r.goal?(r.onTrack?`<span class="up">On pace for ${money(r.pace)}</span>`:`<span class="down">Pace ${money(r.pace)}</span> · need ${money(r.perDayNeeded)}/day`):`Pace ${money(r.pace)} · no goal set`}</span></div>
+  <div class="gbar"><span style="width:${done}%;background:${col}"></span><i style="left:${r.pctTime}%"></i></div></div>`;}
+function renderGoalMini(){const G=X.goals;if(!G||!G.rows){$('x-goalmini').innerHTML='';return;}const r=G.rows[0];
+  $('x-goalmini').innerHTML=r.goal?`<div class="panel" style="margin-bottom:.8rem;"><div class="pb" style="padding:.7rem 1rem .1rem;">${goalBar(r)}</div></div>`:'';}
+function renderGoals(){const G=X.goals;if(!G||!G.rows)return;
+  $('x-goalsub').textContent=`${G.month} · white line = how far through the month we are · ${G.rows[0].sources.includes('clover')?'all sales (Clover)':'website sales'}`;
+  $('x-goals').innerHTML=G.rows.map(goalBar).join('');}
+function renderLabour(){const L=X.labour;
+  if(!L||L.error||!L.rows||!L.rows.length){$('x-labour').innerHTML=`<div class="empty">${esc((L&&(L.error||L.note))||'Needs Clover')}</div>`;return;}
+  $('x-labour').innerHTML=`<table class="tbl"><tr><th>Store</th><th>Staff hours</th><th>All sales</th><th>Sales per hour</th><th>Labour cost</th><th>Labour %</th><th>Most hours</th></tr>`+
+    L.rows.map(r=>r.status!=='ok'?`<tr><td class="nm">${sw(r.store)}${esc(r.store)}</td><td colspan="6" class="y">${esc(r.status)}</td></tr>`:
+    `<tr><td class="nm">${sw(r.store)}${esc(r.store)}</td><td>${r.week.hours}</td><td>${money(r.week.sales)}</td><td><b>${r.week.perHour!==null?money(r.week.perHour):'—'}</b></td><td>${r.week.cost!==null?money(r.week.cost):'<span class="flat">set wage</span>'}</td>
+     <td>${r.week.labourPct!==null?`<b class="${r.week.labourPct<=28?'up':r.week.labourPct<=33?'y':'down'}">${r.week.labourPct}%</b>`:'—'}</td><td class="ps">${r.people.slice(0,3).map(p=>esc(p.name)+' '+p.hours+'h').join(', ')||'—'}</td></tr>`).join('')+'</table>'+
+    `<div class="pb note" style="padding-top:0;">Labour % = hours × the wage you set ÷ all sales before tax. Under 28% is good for wings, over 33% is high. Hours come from Clover clock-in and clock-out.</div>`;}
+function renderRefunds(){const R=X.refunds;if(!R)return;
+  let h=R.byStore.length?'<div class="tiles" style="margin-bottom:.7rem;">'+R.byStore.map(s=>`<div class="tile"><div class="ps">${esc(s.store)}</div><div style="font-family:var(--fd);font-size:1.5rem;">${money2(s.refunds)}</div><div class="ps">${s.pctOfSales}% of sales</div></div>`).join('')+'</div>':'<div class="empty">Needs Clover</div>';
+  h+=R.people.length?'<div class="rank">'+R.people.slice(0,8).map(p=>`<div class="rk"><span>${p.flag?'⚠️':'·'}</span><div class="nm"><div>${esc(p.name)}</div><div class="ps">${esc(p.store)} · ${p.count} refund${p.count===1?'':'s'}</div></div><div class="vv ${p.flag?'down':''}">${money2(p.amount)}</div></div>`).join('')+'</div>':(R.byStore.length?`<div class="ps">${R.available?'No refunds in the last 7 days. 👍':'Names show from new Clover data on (counting starts with this update).'}</div>`:'');
+  $('x-refunds').innerHTML=h+'<div class="note">⚠️ = $75+ or 4+ refunds in a week. Worth a look, not proof of anything.</div>';}
+function renderSoldOut(){const S=X.soldOut;if(!S||S.error){$('x-soldout').innerHTML='<div class="empty">—</div>';return;}
+  let h=S.now.length?S.now.map(n=>`<div class="alert warn" style="margin-bottom:.4rem;"><span>🚫</span><span><b>${esc(n.store)}</b>: ${esc(n.items.join(', '))}</span></div>`).join(''):'<div class="alert good" style="margin-bottom:.5rem;"><span>✓</span><span>Nothing sold out right now.</span></div>';
+  if(S.most.length)h+='<div class="dst" style="margin-top:.5rem;">Runs out most (30 days)</div>'+S.most.map(m=>`<div class="dr"><span>${esc(m.item)} · ${esc(m.store)}</span><b>${m.times}×</b></div>`).join('');
+  if(S.recent.length)h+='<div class="dst" style="margin-top:.7rem;">Latest</div>'+S.recent.slice(0,8).map(r=>`<div class="dr"><span>${r.soldOut?'🚫':'✅'} ${esc(r.item)} · ${esc(r.store)}</span><span class="ps">${when(r.at)}</span></div>`).join('');
+  else h+='<div class="note">The log starts with this update: every time an item is marked sold out (or back) in the admin, it shows here.</div>';
+  $('x-soldout').innerHTML=h;}
+function renderStoreCheck(){const S=X.storeCheck||[];const ic={ok:'✅',warn:'⚠️',bad:'🚨',idle:'·'};
+  $('x-storecheck').innerHTML=`<table class="tbl"><tr><th>Store</th><th>Status</th><th>First sale</th><th>Last sale</th><th>Clover orders</th><th>Website orders</th></tr>`+S.map(s=>`<tr><td class="nm">${sw(s.store)}${esc(s.store)}</td><td>${ic[s.level]} ${esc(s.note)}</td><td>${esc(s.firstSale||'—')}</td><td>${esc(s.lastSale||'—')}</td><td>${s.cloverOrders??'—'}</td><td>${s.webOrders}</td></tr>`).join('')+'</table>';}
+function renderDealCard(){const D2=X.deals;if(!D2||!D2.deals.length){$('x-deals').innerHTML='<div class="empty">No deal orders in the last 28 days.</div>';return;}
+  const set=X.margins&&X.margins.costsSet;
+  $('x-deals').innerHTML=`<table class="tbl"><tr><th>Grade</th><th>Deal</th><th>Orders</th><th>Sales</th><th>Avg ticket</th><th>vs no-deal orders</th><th>Est. profit</th><th>Margin</th><th>Added extras</th><th>New customers</th></tr>`+
+    D2.deals.map(d=>`<tr><td><span class="grade ${d.grade}">${d.grade}</span></td><td class="nm">${esc(d.name)}</td><td>${d.orders}</td><td>${money(d.sales)}</td><td>${money2(d.avgTicket)}</td><td>${pc(d.vsNoDeal)}</td><td>${money(d.estProfit)}</td><td>${d.marginPct}%</td><td>${d.extrasRate}%</td><td>${d.newCust??'—'}</td></tr>`).join('')+'</table>'+
+    `<div class="pb note" style="padding-top:0;">Grade from the estimated margin after food and packaging: A 60%+, B 50%+, C 40%+, D under 40%. Orders without a deal average ${D2.baseAvg!==null?money2(D2.baseAvg):'—'}.${set?'':' <b class="y">Add your wing cost in Plan &amp; Goals for real numbers.</b>'}</div>`;}
+function renderMargin(){const M=X.margins;if(!M)return;
+  $('x-margin').innerHTML=`<div class="tiles">
+    <div class="tile"><div class="ps">Food cost</div><div style="font-family:var(--fd);font-size:1.6rem;" class="${M.foodPct<=32?'g':M.foodPct<=38?'y':'r'}">${M.foodPct!==null?M.foodPct+'%':'—'}</div><div class="ps">${money(M.foodCost)} of ${money(M.sales)}</div></div>
+    <div class="tile"><div class="ps">Gross profit</div><div style="font-family:var(--fd);font-size:1.6rem;">${money(M.grossProfit)}</div><div class="ps">${M.grossPct!==null?M.grossPct+'% after food + packaging':''}</div></div>
+    <div class="tile"><div class="ps">Cost per wing</div><div style="font-family:var(--fd);font-size:1.6rem;">${M.costPerWing!==null?'$'+M.costPerWing.toFixed(2):'—'}</div><div class="ps">${M.costsSet?'from your $/lb':'set $/lb below'}</div></div>
+    <div class="tile"><div class="ps">Price per wing</div><div style="font-family:var(--fd);font-size:1.6rem;">${M.pricePerWing!==null?'$'+M.pricePerWing.toFixed(2):'—'}</div><div class="ps">${M.wingMarginPct!==null?M.wingMarginPct+'% wing margin':num(M.wings)+' wings sold'}</div></div></div>
+    <div class="note">Website orders only (${num(M.orders)} orders). Discounts given: ${money(M.discounts)}. ${esc(M.appFeeNote)}.${M.costsSet?'':' Without a wing price this uses the other food cost % for wings too.'}</div>`;}
+function renderAttach(){const A=X.attach;if(!A)return;const max=100;
+  $('x-attach').innerHTML='<div class="rank">'+A.addons.map(a=>`<div class="rk"><span class="i">${a.rate}%</span><div class="nm"><div>${esc(a.name)}</div><div class="tr"><span style="width:${a.rate/max*100}%;background:var(--teal)"></span></div></div><div class="vv">${a.avgWith!==null?money2(a.avgWith):'—'}<small>vs ${a.avgWithout!==null?money2(a.avgWithout):'—'} without</small></div></div>`).join('')+'</div>'+
+  `<div class="note">${num(A.orders)} website orders. The right side is the average order with vs without it. A low drink rate is the easiest money: ask "want a drink with that?" and add a drink to the checkout pop-up.</div>`;}
+function renderCamps(){const C=X.campaigns||[];
+  $('x-camps').innerHTML=!C.length?'<div class="empty">No campaigns yet. Add one below the next time you post or send something.</div>':
+  `<table class="tbl"><tr><th>When</th><th>Campaign</th><th>Store</th><th>All sales (2 days)</th><th>Website (48 h)</th><th>New customers</th><th>Gift cards</th><th></th></tr>`+C.map(c=>`<tr><td class="ps">${when(c.at)}</td><td class="nm">${esc(c.name)}<div class="ps">${esc(c.channel)}${c.audience?` · ${num(c.audience)} people`:''}${c.running?' · <span class="y">still counting</span>':''}</div></td><td>${esc(c.store)}</td>
+    <td>${c.all?`${money(c.all.sales)} ${pc(c.all.lift)}`:'—'}</td><td>${money(c.web.sales)} ${pc(c.web.lift)}<div class="ps">${c.web.orders} orders</div></td><td>${c.web.newCustomers} <span class="ps">(${c.web.newBefore} wk before)</span></td><td>${money(c.giftCards.sales)} <span class="ps">(${money(c.giftCards.before)})</span></td>
+    <td>${c.id?`<button class="xbtn" title="Remove" onclick="delCampaign('${esc(c.id)}')">✕</button>`:''}</td></tr>`).join('')+'</table>';}
+async function addCampaign(){const m=$('c-msg');const b={name:$('c-name').value.trim(),channel:$('c-ch').value,store:$('c-store').value,at:$('c-at').value?new Date($('c-at').value).toISOString():new Date().toISOString()};
+  if(!b.name){m.textContent='Give it a name.';return;}
+  try{await api('/api/command/campaign',b);$('c-name').value='';m.textContent='Added ✓';loadExtras(true);}catch(e){m.textContent=e.message;}}
+async function delCampaign(id){if(!confirm('Remove this campaign?'))return;try{await api('/api/command/campaign',{delete:id});loadExtras(true);}catch(e){alert(e.message);}}
+function renderReviews(){const R=X.reviews;if(!R)return;
+  if(R.configured===false){$('x-reviews').innerHTML='<div class="empty">Needs a Google Places API key on the server (GOOGLE_PLACES_API_KEY in Railway). Once it\'s there, ratings and the newest reviews show here and 1★/2★ reviews go to your phone.</div>';return;}
+  $('x-reviews').innerHTML=R.stores.map(s=>`<div style="margin-bottom:.8rem;"><div class="dr"><span>${sw(s.store)}<b>${esc(s.store)}</b> ${s.rating?`${s.rating.toFixed(1)} ${stars(s.rating)}`:''}</span><span class="ps">${num(s.total)} reviews${s.newThisWeek?` · <span class="up">+${s.newThisWeek} this week</span>`:''}</span></div>
+    ${s.error?`<div class="ps y">${esc(s.error)}</div>`:''}${(s.reviews||[]).slice(0,3).map(v=>`<div class="rv">${stars(v.rating)} <b>${esc(v.author)}</b> <span class="ps">${esc(v.ago||'')}</span><div>${esc(v.text||'')}</div></div>`).join('')}</div>`).join('');}
+function renderWinback(){const W=X.winback;if(!W||W.error){$('x-winback').innerHTML='<div class="empty">—</div>';return;}
+  $('x-winback').innerHTML=`<div class="tiles" style="margin-bottom:.7rem;"><div class="tile"><div class="ps">Sent · 30 days</div><div style="font-family:var(--fd);font-size:1.6rem;">${num(W.d30.sent)}</div><div class="ps">${num(W.d90.sent)} in 90 days</div></div>
+    <div class="tile"><div class="ps">Came back</div><div style="font-family:var(--fd);font-size:1.6rem;" class="g">${num(W.d30.back)}</div><div class="ps">${W.d30.rate}% · ${money(W.d30.revenue)}</div></div></div>`+
+    (W.byStore.length?W.byStore.map(s=>`<div class="dr"><span>${sw(s.store)}${esc(s.store)}</span><span>${s.back}/${s.sent} back · ${money(s.revenue)}</span></div>`).join(''):'')+
+    (W.recent.length?'<div class="dst" style="margin-top:.6rem;">Latest who came back</div>'+W.recent.map(r=>`<div class="dr"><span>${esc(r.name)} · ${esc(r.store)}</span><span>${money2(r.total)} <span class="ps">${when(r.at)}</span></span></div>`).join(''):'<div class="ps">Nobody has used an offer yet.</div>');}
+function renderImpact(){const I=(X.impact&&X.impact.rows)||[];
+  const c=x=>x&&x.days?`${pc(x.lift)} <span class="ps">(${x.days} day${x.days===1?'':'s'})</span>`:'<span class="flat">—</span>';
+  $('x-impact').innerHTML=`<table class="tbl"><tr><th>Store</th><th>Game days</th><th>Cold days (−15° or colder)</th><th>Snow days (2 cm+)</th><th>Hot days (28°+)</th></tr>`+I.map(r=>`<tr><td class="nm">${sw(r.store)}${esc(r.store)}<div class="ps">${r.source==='clover'?'all sales':'website sales'}</div></td><td>${c(r.game)}</td><td>${c(r.cold)}</td><td>${c(r.snow)}</td><td>${c(r.hot)}</td></tr>`).join('')+'</table>'+
+  '<div class="pb note" style="padding-top:0;">Games: Jets for Winnipeg (automatic), Riders for Regina (the games typed in on the TV screens page). Needs a few of each day to be reliable; the forecast uses it once there are 2+.</div>';}
+function renderForecast(){const F=X.forecast||[];
+  $('x-forecast').innerHTML=F.length?F.map(s=>`<div style="margin-bottom:1rem;"><div class="dr" style="margin-bottom:.4rem;"><span>${sw(s.store)}<b>${esc(s.store)}</b> <span class="ps">${s.source==='clover'?'all sales':'website sales'} · trend ${s.trend>=0?'+':''}${s.trend}%</span></span><b>${money(s.week)} this week</b></div>
+    <div class="scroll"><div class="fc">${s.days.map(d=>`<div class="fcd">${esc(d.dow||'')} ${esc(d.day.slice(5))}<b>${d.expected!==null?money(d.expected):'—'}</b>${d.hi!==null&&d.hi!==undefined?`${Math.round(d.hi)}° / ${Math.round(d.lo)}°`:''}${d.wingLb?`<div>≈ ${num(d.wingLb)} lb wings</div>`:''}<div class="why">${esc((d.why||[]).join(' · '))}</div></div>`).join('')}</div></div></div>`).join('')+
+    '<div class="note">Expected = average of the same weekday over the last 4 weeks × the 2-week trend × game-day and cold-day effects. Wing pounds = expected sales × wings per dollar on website orders, ÷ wings per lb (a prep guide, not an exact count).</div>':'<div class="empty">Not enough history yet.</div>';}
+function renderSwift(){const S=X.swift;if(!S||S.error){$('x-swift').innerHTML='<div class="empty">—</div>';return;}
+  const link=location.origin+'/swift-current';
+  $('x-swift').innerHTML=`<div class="tiles" style="margin-bottom:.7rem;"><div class="tile"><div class="ps">On the list</div><div style="font-family:var(--fd);font-size:1.8rem;" class="y">${num(S.total)}</div></div><div class="tile"><div class="ps">Last 7 days</div><div style="font-family:var(--fd);font-size:1.8rem;">+${num(S.week)}</div></div></div>
+    <div class="dr"><span>Sign-up page</span><a href="/swift-current" target="_blank" style="color:var(--yellow);">${esc(link.replace(/^https?:\/\//,''))}</a></div>
+    <div class="ps" style="margin:.2rem 0 .6rem;">Add <b>?src=instagram</b> (or tiktok, flyer…) to the link to see where people come from.</div>`+
+    (Object.keys(S.bySource).length?'<div class="dst">Where they came from</div>'+Object.entries(S.bySource).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="dr"><span>${esc(k)}</span><b>${v}</b></div>`).join(''):'')+
+    (S.latest.length?'<div class="dst" style="margin-top:.6rem;">Latest</div>'+S.latest.slice(0,6).map(r=>`<div class="dr"><span>${esc(r.name)}</span><span class="ps">${when(r.at)}</span></div>`).join(''):'');}
+async function downloadSwift(){try{const r=await fetch('/api/command/swift.csv',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:PW})});if(!r.ok)throw 0;const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='swift-current-signups.csv';a.click();}catch(e){alert('Could not download right now.');}}
+let formsFilled=false;
+function fillForms(){
+  if(formsFilled||!X.settings)return; formsFilled=true;
+  const S=X.settings,G=X.goals,stores=(X.forecast||[]).map(f=>[f.loc,f.store]);
+  const cur=(S.goals&&S.goals[G.month])||{};
+  $('g-form').innerHTML=`<label>All stores<input type="number" id="g-all" min="0" step="100" inputmode="decimal" value="${cur.all??''}"></label>`+stores.map(([l,n])=>`<label>${esc(n)}<input type="number" data-g="${l}" min="0" step="100" inputmode="decimal" value="${cur[l]??''}"></label>`).join('');
+  $('w-form').innerHTML=stores.map(([l,n])=>`<label>${esc(n)} $/h<input type="number" data-w="${l}" min="0" step="0.25" inputmode="decimal" value="${S.wages[l]??''}"></label>`).join('');
+  ['wingLb','wingsPerLb','foodPct','packPerOrder','appFeePct'].forEach(k=>{const v=S.costs[k];$('k-'+k).value=v===null||v===undefined?'':v;});
+  const cs=$('c-store');if(cs.options.length<2)stores.forEach(([l,n])=>{const o=document.createElement('option');o.value=l;o.textContent=n;cs.appendChild(o);});
+}
+async function saveGoals(){const g={month:X.goals.month,all:$('g-all').value};document.querySelectorAll('[data-g]').forEach(i=>g[i.dataset.g]=i.value);
+  try{await api('/api/command/settings',{goals:g});$('g-msg').textContent='Saved ✓';loadExtras(true);}catch(e){$('g-msg').textContent=e.message;}}
+async function saveCosts(){const c={},w={};['wingLb','wingsPerLb','foodPct','packPerOrder','appFeePct'].forEach(k=>c[k]=$('k-'+k).value);document.querySelectorAll('[data-w]').forEach(i=>w[i.dataset.w]=i.value);
+  try{await api('/api/command/settings',{costs:c,wages:w});$('k-msg').textContent='Saved ✓';loadExtras(true);}catch(e){$('k-msg').textContent=e.message;}}
 
 function renderAlerts(){
   const icon={bad:'🚨',warn:'⚠️',good:'🔥',info:'ℹ️'};
