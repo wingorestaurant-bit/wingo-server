@@ -287,7 +287,7 @@ module.exports = function setupCommandExtras(ctx) {
     return { d30: sum(30), d90: sum(90), byStore: Object.values(byStore).map(e => ({ ...e, revenue: round2(e.revenue), rate: e.sent ? round2(e.back / e.sent * 100) : 0 })), recent };
   }
 
-  // ── Google reviews (needs GOOGLE_PLACES_API_KEY on the server) ──
+  // ── Google reviews (needs GOOGLE_PLACES_API_KEY on the server, with "Places API (New)" turned on) ──
   const GKEY = () => process.env.GOOGLE_PLACES_API_KEY || '';
   let reviewsRunning = false;
   async function refreshReviews() {
@@ -301,15 +301,20 @@ module.exports = function setupCommandExtras(ctx) {
           let pid = places[l];
           if (!pid) {
             const q = `Wing-O ${(LOCATIONS[l] && LOCATIONS[l].address) || shortName(l)}`;
-            const r = await fetch(`https://maps.googleapis.com/maps/api/place/findplacefromtext/json?input=${encodeURIComponent(q)}&inputtype=textquery&fields=place_id&key=${GKEY()}`).then(x => x.json());
-            pid = r && r.candidates && r.candidates[0] && r.candidates[0].place_id;
-            if (!pid) { stores[l] = { error: (r && (r.error_message || r.status)) || 'Place not found', at: new Date() }; continue; }
+            const r = await fetch('https://places.googleapis.com/v1/places:searchText', { method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': GKEY(), 'X-Goog-FieldMask': 'places.id' }, body: JSON.stringify({ textQuery: q }) }).then(x => x.json());
+            pid = r && r.places && r.places[0] && r.places[0].id;
+            if (!pid) { stores[l] = { error: (r && r.error && r.error.message) || 'Place not found', at: new Date() }; continue; }
             places[l] = pid;
           }
-          const d = await fetch(`https://maps.googleapis.com/maps/api/place/details/json?place_id=${pid}&fields=rating,user_ratings_total,reviews,url&reviews_sort=newest&key=${GKEY()}`).then(x => x.json());
-          if (!d || d.status !== 'OK') { stores[l] = { ...(stores[l] || {}), error: (d && (d.error_message || d.status)) || 'No answer', at: new Date() }; continue; }
-          const R = d.result || {};
-          const reviews = (R.reviews || []).map(v => ({ author: v.author_name, rating: v.rating, text: String(v.text || '').slice(0, 400), time: v.time * 1000, ago: v.relative_time_description }));
+          // Places API (New): the only Places API a new Google Cloud project can turn on
+          const d = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(pid)}`, {
+            headers: { 'X-Goog-Api-Key': GKEY(), 'X-Goog-FieldMask': 'rating,userRatingCount,reviews,googleMapsUri' } }).then(x => x.json());
+          if (!d || d.error) { stores[l] = { ...(stores[l] || {}), error: (d && d.error && d.error.message) || 'No answer', at: new Date() }; continue; }
+          const R = { rating: d.rating, user_ratings_total: d.userRatingCount, url: d.googleMapsUri };
+          const reviews = (d.reviews || []).map(v => ({ author: (v.authorAttribution && v.authorAttribution.displayName) || 'Google user', rating: v.rating,
+            text: String((v.text && v.text.text) || (v.originalText && v.originalText.text) || '').slice(0, 400), time: Date.parse(v.publishTime) || 0, ago: v.relativePublishTimeDescription }))
+            .sort((a, b) => b.time - a.time);
           const prev = stores[l] || {};
           stores[l] = { rating: R.rating || null, total: R.user_ratings_total || 0, url: R.url || null, reviews, at: new Date(), error: null,
             history: [...(prev.history || []).filter(h => h.day !== new Date().toISOString().slice(0, 10)), { day: new Date().toISOString().slice(0, 10), rating: R.rating, total: R.user_ratings_total }].slice(-120) };
