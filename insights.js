@@ -614,5 +614,6 @@ module.exports = function setupInsights(ctx) {
   setInterval(() => liveAlerts().catch(e => console.warn('Live alerts:', e.message)), 5 * 60e3);
   setTimeout(() => nightly().catch(() => {}), 60e3);
 
-  return { compute };
+  return { compute, report, helpers: { round2, STORES, tzOf, shortName, local, bizKey, bizMins, addDays, dowOf, wingsIn, baseName, dealOf, custKey, custName,
+    discountOf, sales, unpaid, kitchenMins, median, pct, PROJ, aggItems, aggDeals } };
 };

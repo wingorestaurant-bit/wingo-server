@@ -1921,6 +1921,7 @@ app.post('/api/locations/soldout', async (req, res) => {
     await database.collection('settings').updateOne({ key: 'sold_out' },
       soldOut ? { $set: { [field]: new Date(), updatedAt: new Date() } } : { $unset: { [field]: '' }, $set: { updatedAt: new Date() } },
       { upsert: true });
+    database.collection('sold_out_log').insertOne({ loc: locationId, itemId: String(itemId), soldOut: !!soldOut, at: new Date() }).catch(() => {});   // history for the Command Center
     const live = await getLiveSettings(true);
     console.log(`🚫 ${locationId} ${itemId} → ${soldOut ? 'SOLD OUT' : 'available'}`);
     res.json({ success: true, soldOut: live.soldOut[locationId] || [] });
@@ -3315,6 +3316,7 @@ app.post('/api/customers/campaign/send', async (req, res) => {
     custCampaignRunning = true;
     const run = { campaign: c.ID, started: new Date(), sent: 0, failed: 0, error: null, finished: null };
     custCampaignLast = run;
+    connectDB().then(db => db && db.collection('campaigns').insertOne({ name: c.LABEL || c.SUBJECT || c.ID, channel: 'email', store: 'all', at: new Date(), source: 'email-admin', audience: pending })).catch(() => {});   // so the Command Center can measure it
     runListCampaign(col, c, custPendingQuery, custEmailFor, run, 'Customer')   // background; the page polls /status
       .finally(() => { run.finished = new Date(); custCampaignRunning = false; console.log(`📣 Customer email ${c.ID}: ${run.sent} sent, ${run.failed} failed`); });
     res.json({ success: true, started: true, pending });
@@ -3365,9 +3367,15 @@ TVLIVE = require('./tvlive')({
 const CLOVER_SALES = require('./clover-sales')({ app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, locTz, fetch });
 
 // ── INSIGHTS (dashboard numbers, nightly close report, weekly report, live phone alerts) ──
-require('./insights')({
+const INSIGHTS = require('./insights')({
   app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, storeOpenNow, locTz, sendEmail, ownerEmail: ALERT_TO, escHtml, cloverSales: CLOVER_SALES,
   phone: (...a) => TVLIVE.phone(...a), flavoursIn: (...a) => TVLIVE._test.flavoursIn(...a),
+});
+
+// ── COMMAND CENTER EXTRAS (kitchen board, labour, margins, campaigns, reviews, forecast, goals, Swift Current sign-ups, more phone alerts) ──
+require('./command-extras')({
+  app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, storeOpenNow, cloverSales: CLOVER_SALES, insights: INSIGHTS, getLiveSettings, siteMenu,
+  emailsSentLast24h, EMAIL_DAILY_LIMIT, phone: (...a) => TVLIVE.phone(...a), fetch, tvlive: TVLIVE,
 });
 
 // ── SPA FALLBACK ───────────────────────────────────────────────

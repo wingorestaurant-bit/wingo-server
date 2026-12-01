@@ -60,7 +60,7 @@ module.exports = function setupCloverSales(ctx) {
   async function paymentsBetween(loc, from, to) {
     const out = [];
     for (let page = 0; page < 30; page++) {
-      const q = `filter=${encodeURIComponent('createdTime>=' + from)}&filter=${encodeURIComponent('createdTime<' + to)}&expand=${encodeURIComponent('tender,order,refunds')}&limit=1000&offset=${page * 1000}`;
+      const q = `filter=${encodeURIComponent('createdTime>=' + from)}&filter=${encodeURIComponent('createdTime<' + to)}&expand=${encodeURIComponent('tender,order,refunds,employee')}&limit=1000&offset=${page * 1000}`;
       const d = await get(loc, `/payments?${q}`);
       const el = Array.isArray(d.elements) ? d.elements : [];
       out.push(...el);
@@ -88,6 +88,7 @@ module.exports = function setupCloverSales(ctx) {
       tender: Object.fromEntries(TENDERS.map(k => [k, 0])), channel: Object.fromEntries(CHANNELS.map(k => [k, 0])),
       channelOrders: Object.fromEntries(CHANNELS.map(k => [k, 0])), otherLabels: {}, hours: Array(24).fill(0) };
     const orderSeen = new Map();   // order id -> channel
+    s.refundsBy = {}; s.firstAt = null; s.lastAt = null;
     for (const p of pays) {
       if (String(p.result || 'SUCCESS').toUpperCase() !== 'SUCCESS') continue;
       const amt = cents(p.amount), tax = cents(p.taxAmount), tip = cents(p.tipAmount);
@@ -102,6 +103,11 @@ module.exports = function setupCloverSales(ctx) {
         orderSeen.set(oid, ch); s.orders++; s.channelOrders[ch]++;
       }
       s.payments++; s.gross += amt; s.tax += tax; s.tips += tip; s.refunds += ref; s.net += net;
+      const ct = Number(p.createdTime); if (ct) { if (!s.firstAt || ct < s.firstAt) s.firstAt = ct; if (!s.lastAt || ct > s.lastAt) s.lastAt = ct; }
+      for (const r of ((p.refunds && p.refunds.elements) || [])) {
+        const who = (r.employee && r.employee.name) || (p.employee && p.employee.name) || 'Unknown';
+        const e = s.refundsBy[who] || (s.refundsBy[who] = { amount: 0, count: 0 }); e.amount += cents(r.amount); e.count++;
+      }
       s.tender[t.kind] += amt - ref;
       if (t.kind === 'other') s.otherLabels[t.label] = (s.otherLabels[t.label] || 0) + amt - ref;
       s.channel[ch] += net;
@@ -114,6 +120,7 @@ module.exports = function setupCloverSales(ctx) {
     for (const k of CHANNELS) s.channel[k] = d2(s.channel[k]);
     for (const k in s.otherLabels) s.otherLabels[k] = d2(s.otherLabels[k]);
     s.hours = s.hours.map(d2);
+    for (const k in s.refundsBy) s.refundsBy[k].amount = d2(s.refundsBy[k].amount);
     s.final = Date.now() > dayStart(addDays(key, 1), tz) + 3600e3;   // an hour after close, the day is done
     s.at = new Date();
     return s;
@@ -230,5 +237,46 @@ module.exports = function setupCloverSales(ctx) {
   setTimeout(() => refresh().catch(e => console.warn('Clover sales:', e.message)), 25e3);
   setInterval(() => refresh().catch(e => console.warn('Clover sales:', e.message)), 5 * 60e3);
 
-  return { summary, refresh, range, _test: { tenderOf, dayStart, bizKey, summarize } };
+  // ── LABOUR: staff hours from Clover shifts (needs the token's Employees: read) ──
+  // Hours per business day = the part of each shift that falls inside that day (5 AM to 5 AM).
+  async function shiftsBetween(loc, from, to) {
+    const out = [];
+    for (let page = 0; page < 10; page++) {
+      const q = `filter=${encodeURIComponent('in_time<' + to)}&filter=${encodeURIComponent('in_time>=' + (from - 18 * 3600e3))}&expand=employee&limit=1000&offset=${page * 1000}`;
+      const d = await get(loc, `/shifts?${q}`);
+      const el = Array.isArray(d.elements) ? d.elements : [];
+      out.push(...el);
+      if (el.length < 1000) break;
+    }
+    return out;
+  }
+  const labourCache = {};   // loc|from|to -> { at, v }
+  async function labour(from, to, stores) {
+    const database = await connectDB();
+    const out = { byStoreDay: {}, status: {}, people: {} };
+    for (const l of stores) {
+      if (!hasClover(l)) { out.status[l] = 'Clover not connected'; continue; }
+      const tz = tzOf(l), a = dayStart(from, tz), b = Math.min(dayStart(addDays(to, 1), tz), Date.now());
+      const ck = `${l}|${from}|${to}`;
+      try {
+        let shifts;
+        if (labourCache[ck] && Date.now() - labourCache[ck].at < 10 * 60e3) shifts = labourCache[ck].v;
+        else { shifts = await shiftsBetween(l, a, b); labourCache[ck] = { at: Date.now(), v: shifts }; }
+        const days = out.byStoreDay[l] = {};
+        for (const sh of shifts) {
+          const st = Number(sh.overrideInTime || sh.inTime), en = Number(sh.overrideOutTime || sh.outTime) || Date.now();
+          if (!st || en <= st || en - st > 20 * 3600e3) continue;   // skip broken shifts (> 20 h)
+          for (let k = from; k <= to; k = addDays(k, 1)) {
+            const ds = dayStart(k, tz), de = dayStart(addDays(k, 1), tz), ov = Math.min(en, de) - Math.max(st, ds);
+            if (ov > 0) { days[k] = (days[k] || 0) + ov / 3600e3; const who = (sh.employee && sh.employee.name) || 'Staff'; out.people[`${l}|${who}`] = (out.people[`${l}|${who}`] || 0) + ov / 3600e3; }
+          }
+        }
+        for (const k in days) days[k] = Math.round(days[k] * 100) / 100;
+        out.status[l] = 'ok';
+      } catch (e) { out.status[l] = e.status === 401 || e.status === 403 ? 'Clover token needs "Employees: read" permission' : e.message; }
+    }
+    return out;
+  }
+
+  return { summary, refresh, range, labour, _test: { tenderOf, dayStart, bizKey, summarize } };
 };
