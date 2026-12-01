@@ -193,6 +193,11 @@ body.report #alerts{display:none;}
 .rv{border-bottom:1px solid var(--border);padding:.5rem 0;font-size:.82rem;line-height:1.4;}.rv:last-child{border-bottom:0;}
 .stars{color:var(--yellow);letter-spacing:1px;}.stars.low{color:#ff6b5a;}
 .note{font-size:.76rem;color:var(--muted);margin-top:.6rem;line-height:1.45;}
+.pfbars{display:flex;align-items:center;gap:2px;height:120px;position:relative;margin-top:.4rem;}
+.pfbars .c{flex:1;display:flex;flex-direction:column;height:100%;min-width:0;}
+.pfbars .u{flex:1;display:flex;align-items:flex-end;}.pfbars .d{flex:1;display:flex;align-items:flex-start;}
+.pfbars .u span{width:100%;background:var(--green);border-radius:2px 2px 0 0;}.pfbars .d span{width:100%;background:#ff6b5a;border-radius:0 0 2px 2px;}
+.pfbars::after{content:'';position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--border2);}
 .xbtn{background:none;border:0;color:var(--muted);cursor:pointer;font-size:.9rem;padding:0 .2rem;}
 .ghost{background:none;border:1px solid var(--border2);color:var(--text);padding:.4rem .8rem;border-radius:5px;font-family:var(--fh);font-size:.72rem;letter-spacing:1px;text-transform:uppercase;cursor:pointer;}
 </style>
@@ -246,6 +251,7 @@ body.report #alerts{display:none;}
     <section class="view on" id="v-overview">
       <div id="allstrip"></div>
       <div id="x-goalmini"></div>
+      <div id="x-profitstrip"></div>
       <div class="kb" id="x-kb"></div>
       <div class="kpis" id="kpis"></div>
       <div class="row r2">
@@ -310,6 +316,9 @@ body.report #alerts{display:none;}
 
     <!-- STORES -->
     <section class="view" id="v-stores">
+      <div class="panel" style="margin-bottom:1rem;"><div class="ph"><div><div class="pt">HOW MUCH WE'RE MAKING</div><div class="ps">Sales − food − delivery-app fees − staff − fixed costs · before tax</div></div>
+        <div class="seg" data-k="pf"><button class="on" data-p="today">Today</button><button data-p="d7">7 days</button><button data-p="mtd">Month</button><button data-p="d28">28 days</button></div></div>
+        <div class="scroll" id="x-profit"></div><div class="pb" id="x-profitchart" style="padding-top:.2rem;"></div></div>
       <div class="panel" style="margin-bottom:1rem;">
         <div class="ph"><div class="pt">STORE SCOREBOARD</div><div class="ps">Today so far · business day 5 AM to 5 AM</div></div>
         <div class="scroll"><table class="tbl" id="storetbl"></table></div>
@@ -405,6 +414,7 @@ body.report #alerts{display:none;}
           <label>Delivery app fee %<input type="number" id="k-appFeePct" min="0" max="60" step="1" inputmode="decimal" placeholder="25"></label>
         </div>
         <div class="dst" style="margin-top:1rem;">Average hourly wage per store (with extras)</div><div class="mform" id="w-form"></div>
+        <div class="dst" style="margin-top:1rem;">Fixed costs per month per store (rent, utilities, insurance, phone, loan…)</div><div class="mform" id="fx-form"></div>
         <button class="btn" style="margin-top:.7rem;font-size:1rem;padding:.7rem;" onclick="saveCosts()">SAVE COSTS</button><div class="ps" id="k-msg" style="margin-top:.5rem;"></div></div></div>
     </section>
 
@@ -452,7 +462,7 @@ body.report #alerts{display:none;}
 <script>
 const STORE_COLOR={'albert-st':'#E8190A','east-regina':'#F5A800','winnipeg':'#3B82F6','regina-beach':'#10B981'};
 const STORE_NAME={'albert-st':'Albert St','east-regina':'East Regina','winnipeg':'Winnipeg','regina-beach':'Regina Beach','rochdale':'Rochdale','moose-jaw':'Moose Jaw'};
-let PW='',D=null,ORDERS=[],timer=null,oStore='all',seg={items:'today',deals:'today',flavours:'week',asTender:'today',asChannel:'today',mm:'profit'};
+let PW='',D=null,ORDERS=[],timer=null,oStore='all',seg={items:'today',deals:'today',flavours:'week',asTender:'today',asChannel:'today',mm:'profit',pf:'today'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=(n,d=0)=>'$'+(Number(n)||0).toLocaleString('en-CA',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -520,7 +530,7 @@ const pc=v=>v===null||v===undefined?'—':`<span class="${v>=0?'up':'down'}">${v
 function xsafe(f){try{f();}catch(e){console.warn(e);}}
 function renderExtras(){
   if(REPORT_ON)return;
-  [renderKB,renderGoalMini,renderMenuMargins,renderLabour,renderRefunds,renderSoldOut,renderStoreCheck,renderDealCard,renderMargin,renderAttach,renderCamps,renderReviews,renderWinback,renderImpact,renderForecast,renderGoals,renderSwift,fillForms].forEach(xsafe);
+  [renderKB,renderGoalMini,renderMenuMargins,renderProfit,renderLabour,renderRefunds,renderSoldOut,renderStoreCheck,renderDealCard,renderMargin,renderAttach,renderCamps,renderReviews,renderWinback,renderImpact,renderForecast,renderGoals,renderSwift,fillForms].forEach(xsafe);
 }
 function renderKB(){
   const K=X.kitchen||{},C={};(X.storeCheck||[]).forEach(s=>C[s.loc]=s);
@@ -566,6 +576,20 @@ function renderDealCard(){const D2=X.deals;if(!D2||!D2.deals.length){$('x-deals'
     D2.deals.map(d=>`<tr><td><span class="grade ${d.grade}">${d.grade}</span></td><td class="nm">${esc(d.name)}</td><td>${d.orders}</td><td>${money(d.sales)}</td><td>${money2(d.avgTicket)}</td><td>${pc(d.vsNoDeal)}</td><td>${money(d.estProfit)}</td><td>${d.marginPct}%</td><td>${d.extrasRate}%</td><td>${d.newCust??'—'}</td></tr>`).join('')+'</table>'+
     `<div class="pb note" style="padding-top:0;">Grade from the estimated margin after food and packaging: A 60%+, B 50%+, C 40%+, D under 40%. Orders without a deal average ${D2.baseAvg!==null?money2(D2.baseAvg):'—'}.${set?'':' <b class="y">Add your wing cost in Plan &amp; Goals for real numbers.</b>'}</div>`;}
 let mmAll=false;
+function renderProfit(){const P=X.profit;
+  if(!P||P.error||!P.periods){$('x-profit').innerHTML=`<div class="empty">${esc((P&&P.error)||'Not enough data yet')}</div>`;$('x-profitstrip').innerHTML='';return;}
+  const T=P.periods,pc2=v=>v===null?'—':`<b class="${v>=15?'up':v>=0?'y':'down'}">${Math.round(v)}%</b>`;
+  const sign=v=>(v<0?'−':'')+money(Math.abs(v));
+  $('x-profitstrip').innerHTML=`<div class="strip" onclick="document.querySelector('.tab[data-v=stores]').click()"><span class="l">Making today</span><span class="big" style="color:${T.today.all.profit>=0?'var(--green)':'#ff6b5a'}">${sign(T.today.all.profit)}</span>
+    <span class="it">${T.today.all.margin!==null?Math.round(T.today.all.margin)+'% of '+money(T.today.all.sales):''}</span>
+    <span class="it">7 days <b>${sign(T.d7.all.profit)}</b> (${T.d7.all.margin!==null?Math.round(T.d7.all.margin):'—'}%)</span><span class="it">Month <b>${sign(T.mtd.all.profit)}</b> (${T.mtd.all.margin!==null?Math.round(T.mtd.all.margin):'—'}%)</span>
+    ${P.missing.wages.length||P.missing.fixed.length?'<span class="it" style="color:var(--yellow)">Add wages and fixed costs in Plan &amp; Goals for the real number</span>':''}</div>`;
+  const D=T[seg.pf],row=(r,name)=>`<tr><td class="nm">${name}</td><td>${money(r.sales)}</td><td>${money(r.food)}</td><td>${money(r.fees)}</td><td>${r.labourKnown===false&&!r.labour?'<span class="flat">set wage</span>':money(r.labour)}${r.hours?`<div class="ps">${num(Math.round(r.hours))} h</div>`:''}</td><td>${r.fixedKnown===false?'<span class="flat">set</span>':money(r.fixed)}</td><td><b style="color:${r.profit>=0?'var(--green)':'#ff6b5a'}">${sign(r.profit)}</b></td><td>${pc2(r.margin)}</td></tr>`;
+  $('x-profit').innerHTML=`<table class="tbl"><tr><th>Store</th><th>Sales</th><th>Food</th><th>App fees</th><th>Staff</th><th>Fixed</th><th>Profit</th><th>Margin</th></tr>`+D.rows.map(r=>row(r,`${sw(r.store)}${esc(r.store)}<div class="ps">${r.source==='clover'?'all sales':'website sales'}</div>`)).join('')+row(D.all,'<b>All stores</b>')+'</table>';
+  const mx=Math.max(1,...P.daily.map(d=>Math.abs(d.profit)));
+  $('x-profitchart').innerHTML=`<div class="dst" style="margin-top:.4rem;">Profit per day · last 28 days · all stores</div><div class="pfbars">${P.daily.map(d=>`<div class="c" title="${esc(d.day)}: ${sign(d.profit)} on ${money(d.sales)}"><div class="u">${d.profit>0?`<span style="height:${d.profit/mx*100}%"></span>`:''}</div><div class="d">${d.profit<0?`<span style="height:${-d.profit/mx*100}%"></span>`:''}</div></div>`).join('')}</div>
+    <div class="note">Profit before tax and before costs not entered (marketing, repairs, card fees). Food uses each item's recipe cost; items with no recipe use the other food %. Staff = Clover clock-in hours × the wage you set. Fixed = your monthly fixed costs spread over the month (today counts the whole day's share, so mornings can show a loss until sales catch up).${P.missing.wages.length?` <b class="y">No wage yet for ${esc(P.missing.wages.join(', '))}.</b>`:''}${P.missing.fixed.length?` <b class="y">No fixed costs yet for ${esc(P.missing.fixed.join(', '))}.</b>`:''} Set both in Plan &amp; Goals → Costs &amp; Wages.${P.mtdCapped?' Month shows the last 28 days.':''}</div>`;
+}
 function renderMenuMargins(){const T=X.menu;if(!T||T.error||!T.rows){$('x-mm').innerHTML=`<div class="empty">${esc((T&&T.error)||'—')}</div>`;return;}
   const W=T.total,rows=[...T.rows].filter(r=>seg.mm==='menu'||r.sold>0||r.cat!=='extras');
   if(seg.mm==='profit')rows.sort((a,b)=>b.profit-a.profit||b.keep-a.keep);else if(seg.mm==='pct')rows.sort((a,b)=>b.pct-a.pct);
@@ -637,13 +661,14 @@ function fillForms(){
   const cur=(S.goals&&S.goals[G.month])||{};
   $('g-form').innerHTML=`<label>All stores<input type="number" id="g-all" min="0" step="100" inputmode="decimal" value="${cur.all??''}"></label>`+stores.map(([l,n])=>`<label>${esc(n)}<input type="number" data-g="${l}" min="0" step="100" inputmode="decimal" value="${cur[l]??''}"></label>`).join('');
   $('w-form').innerHTML=stores.map(([l,n])=>`<label>${esc(n)} $/h<input type="number" data-w="${l}" min="0" step="0.25" inputmode="decimal" value="${S.wages[l]??''}"></label>`).join('');
+  $('fx-form').innerHTML=stores.map(([l,n])=>`<label>${esc(n)} $/month<input type="number" data-fx="${l}" min="0" step="50" inputmode="decimal" value="${(S.fixed||{})[l]??''}"></label>`).join('');
   ['wingLb','wingsPerLb','foodPct','packPerOrder','appFeePct'].forEach(k=>{const v=S.costs[k];$('k-'+k).value=v===null||v===undefined?'':v;});
   const cs=$('c-store');if(cs.options.length<2)stores.forEach(([l,n])=>{const o=document.createElement('option');o.value=l;o.textContent=n;cs.appendChild(o);});
 }
 async function saveGoals(){const g={month:X.goals.month,all:$('g-all').value};document.querySelectorAll('[data-g]').forEach(i=>g[i.dataset.g]=i.value);
   try{await api('/api/command/settings',{goals:g});$('g-msg').textContent='Saved ✓';loadExtras(true);}catch(e){$('g-msg').textContent=e.message;}}
-async function saveCosts(){const c={},w={};['wingLb','wingsPerLb','foodPct','packPerOrder','appFeePct'].forEach(k=>c[k]=$('k-'+k).value);document.querySelectorAll('[data-w]').forEach(i=>w[i.dataset.w]=i.value);
-  try{await api('/api/command/settings',{costs:c,wages:w});$('k-msg').textContent='Saved ✓';loadExtras(true);}catch(e){$('k-msg').textContent=e.message;}}
+async function saveCosts(){const c={},w={};['wingLb','wingsPerLb','foodPct','packPerOrder','appFeePct'].forEach(k=>c[k]=$('k-'+k).value);document.querySelectorAll('[data-w]').forEach(i=>w[i.dataset.w]=i.value);const fx={};document.querySelectorAll('[data-fx]').forEach(i=>fx[i.dataset.fx]=i.value);
+  try{await api('/api/command/settings',{costs:c,wages:w,fixed:fx});$('k-msg').textContent='Saved ✓';loadExtras(true);}catch(e){$('k-msg').textContent=e.message;}}
 
 function renderAlerts(){
   const icon={bad:'🚨',warn:'⚠️',good:'🔥',info:'ℹ️'};
@@ -996,7 +1021,7 @@ async function downloadAtRisk(){
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));try{localStorage.setItem('wingo_dash_tab',b.dataset.v);}catch(_){} });
 document.addEventListener('click',e=>{
   const sb=e.target.closest('.seg[data-k] button');
-  if(sb){const k=sb.parentElement.dataset.k;seg[k]=sb.dataset.p;sb.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===sb));({items:renderItems,deals:renderDeals,flavours:renderFlavours,asTender:renderAsTender,asChannel:renderAsChannel,mm:renderMenuMargins})[k]();return;}
+  if(sb){const k=sb.parentElement.dataset.k;seg[k]=sb.dataset.p;sb.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===sb));({items:renderItems,deals:renderDeals,flavours:renderFlavours,asTender:renderAsTender,asChannel:renderAsChannel,mm:renderMenuMargins,pf:renderProfit})[k]();return;}
   const st=e.target.closest('#ostore button');if(st){oStore=st.dataset.s;renderOrders();return;}
   const row=e.target.closest('.orow');if(row)showDetail(row.dataset.i);
 });

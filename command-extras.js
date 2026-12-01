@@ -43,12 +43,12 @@ module.exports = function setupCommandExtras(ctx) {
         const k = addDays(today, -i), d = days[k];
         if (d && d.itemsV && d.items && Object.keys(d.items).length) {
           src[l] = (src[l] || 0) | 1;
-          for (const [name, v] of Object.entries(d.items)) lines.push({ loc: l, store: shortName(l), name, qty: v.qty, sales: v.sales, source: 'clover' });
+          for (const [name, v] of Object.entries(d.items)) lines.push({ loc: l, store: shortName(l), day: k, name, qty: v.qty, sales: v.sales, source: 'clover' });
         } else {
           if ((byStoreDay[`${l}|${k}`] || []).length) src[l] = (src[l] || 0) | 2;
           for (const o of (byStoreDay[`${l}|${k}`] || [])) for (const it of (o.items || [])) {
             const q = Number(it.qty) || 1;
-            lines.push({ loc: l, store: shortName(l), name: it.name, id: it.id, price: Number(it.price) || 0, qty: q, sales: (Number(it.price) || 0) * q, source: 'website' });
+            lines.push({ loc: l, store: shortName(l), day: k, name: it.name, id: it.id, price: Number(it.price) || 0, qty: q, sales: (Number(it.price) || 0) * q, source: 'website' });
           }
         }
       }
@@ -69,7 +69,7 @@ module.exports = function setupCommandExtras(ctx) {
   async function settings() {
     const db = await connectDB();
     const d = db ? await db.collection('settings').findOne({ key: 'command_center' }) : null;
-    return { goals: (d && d.goals) || {}, costs: { ...DEFAULT_COSTS, ...((d && d.costs) || {}) }, wages: (d && d.wages) || {} };
+    return { goals: (d && d.goals) || {}, costs: { ...DEFAULT_COSTS, ...((d && d.costs) || {}) }, wages: (d && d.wages) || {}, fixed: (d && d.fixed) || {} };
   }
   const num = (v, lo, hi) => { if (v === '' || v === null || v === undefined) return null; const n = Number(v); return isFinite(n) && n >= lo && n <= hi ? n : null; };
 
@@ -215,6 +215,65 @@ module.exports = function setupCommandExtras(ctx) {
         cost: wages[l] ? round2(hrs * wages[l]) : null, labourPct: wages[l] && net ? round2(hrs * wages[l] / net * 100) : null }, days, people });
     }
     return { rows };
+  }
+
+  // ── How much we're making: sales − food − delivery-app fees − staff − fixed costs, per store ──
+  // Sales: Clover all sales (before tax) where the store has Clover, else website sales.
+  // Food: each item's recipe cost (menu-costs.js); items with no recipe use the "other food %".
+  // App fees: Uber/Skip/DoorDash sales × the app fee % (Costs). Staff: Clover clock-in hours × the store's wage.
+  // Fixed: the store's monthly fixed costs (rent, utilities, insurance…) spread over the days of the month.
+  async function profit(ser, cfg, lines) {
+    const C = cfg.costs, cat = MC.catalog(C), food = {};
+    for (const L of lines) {
+      const q = Number(L.qty) || 0, sv = Number(L.sales) || 0, k = `${L.loc}|${L.day}`;
+      const m = MC.matchLine({ name: L.name, id: L.id, price: L.price !== undefined ? L.price : (q ? sv / q : 0) }, C, ALIASES, cat);
+      if (m && m.skip) continue;
+      food[k] = (food[k] || 0) + (m ? m.cost * q : sv * C.foodPct / 100);
+    }
+    const stores = ser.stores, ref = stores[0] ? ser.byStore[stores[0]].today : null;
+    if (!ref) return null;
+    const withClover = stores.filter(l => (ser.S.enabled || []).includes(l));
+    let L = null; try { if (withClover.length) L = await cloverSales.labour(addDays(ref, -27), ref, withClover); } catch (e) {}
+    const month = ref.slice(0, 7), dim = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate();
+    const PERIODS = { today: 1, d7: 7, mtd: Math.min(28, +ref.slice(8, 10)), d28: 28 };
+    const blank = () => ({ sales: 0, food: 0, fees: 0, labour: 0, fixed: 0, hours: 0, labourKnown: true });
+    const out = { periods: {}, missing: { wages: [], fixed: [] }, labourStatus: (L && L.status) || {}, mtdCapped: +ref.slice(8, 10) > 28 };
+    for (const [p, n] of Object.entries(PERIODS)) {
+      const rows = [], all = blank();
+      for (const l of stores) {
+        const B = ser.byStore[l], D = (ser.S.byDay && ser.S.byDay[l]) || {}, a = blank();
+        for (let i = 0; i < n; i++) {
+          const k = addDays(B.today, -i), net = B.days[k] || 0; if (!net && !food[`${l}|${k}`]) continue;
+          a.sales += net;
+          a.food += food[`${l}|${k}`] !== undefined ? food[`${l}|${k}`] : net * C.foodPct / 100;
+          const ch = (B.source === 'clover' && D[k] && D[k].channel) || {};
+          a.fees += ((ch.uber || 0) + (ch.skip || 0) + (ch.doordash || 0)) * C.appFeePct / 100;
+          const hrs = (L && L.byStoreDay[l] && L.byStoreDay[l][k]) || 0;
+          a.hours += hrs;
+          if (cfg.wages[l]) a.labour += hrs * cfg.wages[l]; else if (hrs || B.source !== 'clover') a.labourKnown = false;
+          if (cfg.fixed[l]) a.fixed += cfg.fixed[l] / dim;
+        }
+        const pr = a.sales - a.food - a.fees - a.labour - a.fixed;
+        rows.push({ loc: l, store: shortName(l), source: B.source, sales: round2(a.sales), food: round2(a.food), fees: round2(a.fees), labour: round2(a.labour), hours: round2(a.hours),
+          fixed: round2(a.fixed), profit: round2(pr), margin: a.sales ? round2(pr / a.sales * 100) : null, labourKnown: a.labourKnown && !!cfg.wages[l], fixedKnown: !!cfg.fixed[l] });
+        for (const x of ['sales', 'food', 'fees', 'labour', 'fixed', 'hours']) all[x] += a[x];
+      }
+      const pr = all.sales - all.food - all.fees - all.labour - all.fixed;
+      out.periods[p] = { days: n, rows, all: { sales: round2(all.sales), food: round2(all.food), fees: round2(all.fees), labour: round2(all.labour), hours: round2(all.hours), fixed: round2(all.fixed), profit: round2(pr), margin: all.sales ? round2(pr / all.sales * 100) : null } };
+    }
+    for (const l of stores) { if (!cfg.wages[l]) out.missing.wages.push(shortName(l)); if (!cfg.fixed[l]) out.missing.fixed.push(shortName(l)); }
+    // last 28 days, all stores, for the chart
+    out.daily = [];
+    for (let i = 27; i >= 0; i--) {
+      const k = addDays(ref, -i); let sv = 0, pr = 0;
+      for (const l of stores) {
+        const B = ser.byStore[l], D = (ser.S.byDay && ser.S.byDay[l]) || {}, net = B.days[k] || 0, ch = (B.source === 'clover' && D[k] && D[k].channel) || {};
+        const f = food[`${l}|${k}`] !== undefined ? food[`${l}|${k}`] : net * C.foodPct / 100, hrs = (L && L.byStoreDay[l] && L.byStoreDay[l][k]) || 0;
+        sv += net; pr += net - f - ((ch.uber || 0) + (ch.skip || 0) + (ch.doordash || 0)) * C.appFeePct / 100 - hrs * (cfg.wages[l] || 0) - (cfg.fixed[l] || 0) / dim;
+      }
+      out.daily.push({ day: k, sales: round2(sv), profit: round2(pr) });
+    }
+    return out;
   }
 
   // Website orders of the last 28 days: what each order is made of
@@ -504,7 +563,10 @@ module.exports = function setupCommandExtras(ctx) {
       refunds: refunds(ser.S),
       labour: await safe(() => labour(ser.S, cfg.wages)),
       margins: margins(rows28, cfg.costs),
-      menu: (() => { try { return MC.table(menuLines(ser), cfg.costs, ALIASES); } catch (e) { return { error: e.message }; } })(),
+      ...(await (async () => {
+        try { const lines = menuLines(ser); return { menu: MC.table(lines, cfg.costs, ALIASES), profit: await safe(() => profit(ser, cfg, lines)) }; }
+        catch (e) { return { menu: { error: e.message }, profit: { error: e.message } }; }
+      })()),
       deals: dealCard(rows28, cfg.costs),
       attach: attach(rows28),
       campaigns: await safe(() => campaigns(ser), []),
@@ -536,6 +598,7 @@ module.exports = function setupCommandExtras(ctx) {
     }
     if (b.costs) { const c = { ...cur.costs }; for (const [k, lo, hi] of [['wingLb', 0, 50], ['wingsPerLb', 1, 30], ['foodPct', 0, 100], ['packPerOrder', 0, 20], ['appFeePct', 0, 60]]) if (k in b.costs) c[k] = num(b.costs[k], lo, hi); set.costs = c; }
     if (b.wages) { const w = { ...cur.wages }; for (const l of STORES()) if (l in b.wages) w[l] = num(b.wages[l], 0, 200); set.wages = w; }
+    if (b.fixed) { const f = { ...cur.fixed }; for (const l of STORES()) if (l in b.fixed) f[l] = num(b.fixed[l], 0, 1e6); set.fixed = f; }
     const db = await connectDB(); if (!db) return res.status(503).json({ error: 'Database unavailable' });
     await db.collection('settings').updateOne({ key: 'command_center' }, { $set: { key: 'command_center', ...set, updatedAt: new Date() } }, { upsert: true });
     cache = null;

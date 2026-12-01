@@ -49,14 +49,19 @@ const ING = {
   chipotleL: [65.69, 7.56, 'L', 'Ancho chipotle, 2 × 3.78 L'],
   picklesL: [37.55, 7.56, 'L', 'Burger pickles, 2 × 3.78 L'],
   jalL: [41.25, 8, 'L', 'Sliced jalapeños, 2 × 4 L'],
+  syrupL: [14.00, 0.75, 'L', 'Drink syrup, $14 per 750 ml bottle'],
+  cocoL: [24.70, 4.8, 'L', 'Coconut milk, 12 × 400 ml'],
+  limeL: [27.76, 5.28, 'L', 'ReaLime lime juice, 12 × 440 ml'],
 };
 // Per order: sauce cup and dip cup (oz), fryer oil, packaging, can of pop
-const EXTRA = { sauceOz: 2, dipOz: 2, oil: 0.25, pack: 0.30, pop: 0.75 };
+const EXTRA = { sauceOz: 2, dipOz: 2, oil: 0.25, pack: 0.30, pop: 0.75, pop2L: 2.50 };   // pop prices are guesses until the owner gives them
 
 // Parts: [ingredient, amount]. Liquids (…L) are in fluid ounces here. 'sauce' / 'dip' = cups.
 // oil = fried items in the order, pack = containers.
 const R = (parts, oil = 1, pack = 1) => ({ parts, oil, pack });
 const burger = s => R([['breast', 1], ['bun', 1], ['cheddar', 1], ['picklesL', 0.5], ['romaine', 1 / 12], [s, 1]]);
+const LG_CAESAR = [['romaine', 1], ['caesarL', 4], ['parmKg', 0.042]];
+const DRINK = (...more) => R([['syrupL', 1.5], ...more], 0, 1);
 const smallPoutine = [['friesLb', 0.5], ['curdsLb', 3 / 16], ['gravyL', 6]];
 // menu id -> one recipe per size (same order as price, price2, price3)
 const RECIPES = {
@@ -69,6 +74,16 @@ const RECIPES = {
   bu1: [burger('dillL')], bu2: [burger('dillL')], bu3: [burger('sauceL')], bu4: [burger('sauceL')], bu5: [burger('chipotleL')],
   c1: [R([['wing', 9], ['sauce', 1], ['friesLb', 0.5], ['pop', 1]], 2)],
   c5: [R([['corndog', 1], ['friesLb', 0.5], ['pop', 1], ['dip', 1]], 2)],
+  // Combos (owner, Dec 2026): 2 = 2 orders wings, large fries (16 oz), pickle spears, 2 cans;
+  // 3 = 3 orders wings, large fries, large Caesar, 2 L pop; 4 = 4 orders wings, large fries, large Caesar, large gravy, 2 L pop
+  c2: [R([['wing', 18], ['sauce', 2], ['friesLb', 1], ['picklePc', 5], ['dip', 1], ['pop', 2]], 4, 3)],
+  c3: [R([['wing', 27], ['sauce', 3], ['friesLb', 1], ...LG_CAESAR, ['pop2L', 1]], 4, 3)],
+  c4: [R([['wing', 36], ['sauce', 4], ['friesLb', 1], ...LG_CAESAR, ['gravyL', 8], ['pop2L', 1]], 5, 4)],
+  // Chicken Caesar: small 1 chicken finger, medium 2, large 3
+  sal2: [R([['romaine', 1 / 3], ['caesarL', 1.5], ['parmKg', 0.014], ['fingerPc', 1]]), R([['romaine', 0.5], ['caesarL', 2], ['parmKg', 0.02], ['fingerPc', 2]]), R([...LG_CAESAR, ['fingerPc', 3]])],
+  // Drinks: 1.5 oz syrup (estimate), coconut milk and lime where the drink has them, cup counted as packaging
+  d1: [DRINK(['limeL', 0.25])], d2: [DRINK(['cocoL', 2], ['limeL', 0.25])], d3: [DRINK(['cocoL', 1], ['limeL', 0.25])], d4: [DRINK(['cocoL', 3])],
+  d5: [DRINK(['cocoL', 3], ['limeL', 0.25])], d6: [DRINK(['limeL', 0.25])], d7: [DRINK(['limeL', 1])], d8: [DRINK(['limeL', 1])], d9: [DRINK(['limeL', 1])],
   s1: [R([['friesLb', 0.5]]), R([['friesLb', 1]])], s2: [R([['curlyLb', 0.5]]), R([['curlyLb', 1]])], s3: [R([['ringsLb', 0.5]])],
   s4: [R([['picklePc', 5], ['dip', 1]])], s6: [R([['popperPc', 6], ['dip', 1]])], s7: [R([['macPc', 6], ['dip', 1]])],
   s8: [R([['perogyPc', 12], ['sourL', 2]])], s9: [R([['mozzaPc', 6], ['dip', 1]])], s12: [R([['corndog', 1], ['ketchupPc', 1]])],
@@ -114,7 +129,7 @@ function cleanName(raw) {
 }
 const norm = raw => cleanName(raw).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
   .replace(/[^a-z0-9½]+/g, ' ').trim().split(' ').map(w => NUM[w] || w).filter(w => w && !['the', 'of', 'a', 'w', 'with', 'order', 'orders', 'wingo'].includes(w)).join(' ');
-const SIZE = { small: 0, sm: 0, sml: 0, reg: 0, regular: 0, med: 1, medium: 1, large: -1, lg: -1, lrg: -1, big: -1 };
+const SIZE = { small: 0, sm: 0, sml: 0, reg: 0, regular: 0, med: 1, md: 1, medium: 1, large: -1, lg: -1, lrg: -1, big: -1 };
 
 // Plain-word rules for buttons whose names differ from the website's. First match wins.
 // Each gives a menu id (size picked from the words or the price) or a deal/extra key.
@@ -135,7 +150,7 @@ const RULES = [
   [/\brib/, 'RIB'], [/\bwing/, 'WING'],
   [/\b(curly|spiral|twister)\b/, 's2'], [/\bfries\b|\bfry\b/, 's1'], [/\bonion ring/, 's3'],
   [/\bpickle spear|\bpickles?\b(?!.*poutine)/, 's4'], [/\bpopper/, 's6'], [/\bmac\b/, 's7'], [/\bperog/, 's8'], [/\bmozz/, 's9'],
-  [/\bcorn ?dog\b/, 's12'], [/\bgravy\b/, 's14'], [/\bchicken caesar\b/, null], [/\bcaesar\b/, 'sal1'],
+  [/\bcorn ?dog\b/, 's12'], [/\bgravy\b/, 's14'], [/\bchicken caesar\b/, 'sal2'], [/\bcaesar\b/, 'sal1'],
   [/\btough guy\b/, 'bu1'], [/\bdillinator\b/, 'bu2'], [/\bbuffalo stampede\b/, 'bu3'], [/\bkorean\b|\bkfc\b/, 'bu4'], [/\bsunset\b/, 'bu5'],
   [/\bcookie dough\b/, 'm2'], [/\boreo/, 'm3'],
   [/\bside sauce\b|\bextra sauce\b|\bdip\b|\bsauce cup\b|\branch\b/, 'x-sauce'], [/\bcans?\b|\bpop\b|\bcoke\b|\bpepsi\b|\bsprite\b|\bginger ale\b/, 'x-pop'],
@@ -148,6 +163,7 @@ module.exports = function menuCosts({ siteMenu }) {
     if (k === 'sauce') return EXTRA.sauceOz * unit('sauceL');   // unit('…L') is already per oz
     if (k === 'dip') return EXTRA.dipOz * unit('ranchL');
     if (k === 'pop') return EXTRA.pop;
+    if (k === 'pop2L') return EXTRA.pop2L;
     const i = ING[k]; if (!i) return 0;
     return i[0] / i[1] * (k.endsWith('L') ? OZ : 1);   // liquids are used by the ounce
   };
