@@ -737,7 +737,13 @@ const SIGNAGE_DIR = process.env.SIGNAGE_DIR || (process.env.RAILWAY_VOLUME_MOUNT
 if (SIGNAGE_DIR) { try { fs.mkdirSync(SIGNAGE_DIR, { recursive: true }); } catch (e) { console.warn('TV screens: cannot create', SIGNAGE_DIR, e.message); } }
 const SIGNAGE_MAX_BYTES = 95 * 1024 * 1024; // Cloudflare refuses uploads over 100 MB
 const SIGNAGE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
-const SIGNAGE_DEFAULT_TICKER = '10% OFF LATE NIGHTS AFTER 11 PM  •  ORDER AT WINGORESTAURANTS.COM  •  15% OFF YOUR FIRST ONLINE ORDER';
+const SIGNAGE_DEFAULT_TICKER = 'LATE NIGHTS AFTER 11 PM: 10% OFF FULL-PRICE ITEMS ONLINE  •  ORDER AT WINGORESTAURANTS.COM  •  FIRST ONLINE ORDER: 15% OFF FULL-PRICE ITEMS';
+// The late-night 10% and first-order 15% only cover full-price items (not daily deals), so any ticker text that offers
+// "10% OFF" or "15% OFF" says so on the TVs, including a ticker typed in before this rule.
+const tickerFullPrice = t => String(t || '')
+  .replace(/10% OFF LATE NIGHTS AFTER 11 PM(?! ON FULL)/gi, 'LATE NIGHTS AFTER 11 PM: 10% OFF FULL-PRICE ITEMS ONLINE')
+  .replace(/15% OFF YOUR FIRST ONLINE ORDER(?! ON FULL)/gi, 'FIRST ONLINE ORDER: 15% OFF FULL-PRICE ITEMS')
+  .replace(/\b(10|15)\s*% OFF\b(?![^•|]*FULL-PRICE)/gi, m => `${m} FULL-PRICE ITEMS`);
 const signageAuth = req => isAdmin(req.get('x-admin-password') || (req.body && req.body.password) || '');
 // Slides are uploaded files (kind 'file'), a live menu board built from the website menu ('menu'),
 // or the store's order-online QR code ('qr').
@@ -747,7 +753,9 @@ const signageItemOut = it => ({ id: String(it._id), kind: it.kind || 'file', tit
   sections: it.sections || [], active: it.active !== false, order: it.order || 0, bytes: it.bytes || 0, createdAt: it.createdAt });
 async function signageSettings(database) {
   const d = await database.collection('settings').findOne({ key: 'signage' });
-  return { ticker: (d && d.ticker) || { all: SIGNAGE_DEFAULT_TICKER }, ready: (d && d.ready) || {} };
+  const ticker = { ...((d && d.ticker) || { all: SIGNAGE_DEFAULT_TICKER }) };
+  for (const k of Object.keys(ticker)) if (typeof ticker[k] === 'string') ticker[k] = tickerFullPrice(ticker[k]);
+  return { ticker, ready: (d && d.ready) || {} };
 }
 
 // The menu, read from the ordering page itself (public/index.html, `var MENU = {...}`), so a price is only ever
@@ -1101,14 +1109,21 @@ app.post('/api/orders', async (req, res) => {
   const orderNum = 'WO-' + String(Math.floor(1000 + Math.random() * 9000));
   const timestamp = new Date().toLocaleString('en-CA', { timeZone: locTz(loc) });
 
+  // ── PERCENT DISCOUNTS COME OFF FULL-PRICE ITEMS ONLY ───────
+  // Late night 10%, first order 15% and the win-back offer skip daily-deal items, which are already discounted
+  // (AYCE, BOGO, Wing Night, Sat 2-for-$20, Fri 3-for-$30, lunch, 89¢ Sunday, game day). Same rule as the ordering page.
+  const isDealItem = i => !!(i && (i.gameNight || i.ayce || /^(ayce-|game-|lunch-deal|wn-|sat-|mon-|wed-|thu-|fri-|sun-)/i.test(String(i.id || ''))));
+  const fullPriceBase = Math.max(0, Math.min(Number(subtotal) || 0,
+    items.reduce((s, i) => s + (isDealItem(i) ? 0 : (Number(i.price) || 0) * (Number(i.qty) || 1)), 0)));
+
   // ── FIRST-ORDER DISCOUNT VALIDATION ────────────────────────
   let discountApplied = 0;
   let discountValidated = false;
   if (req.body.discountRequested === 'first-order') {
     const eligibleFirstOrder = await isFirstOrder(customer.phone);
     const subtotalNum = Number(subtotal) || 0;
-    if (eligibleFirstOrder && subtotalNum >= FIRST_ORDER_MIN_SUBTOTAL) {
-      discountApplied = Math.round(subtotalNum * FIRST_ORDER_DISCOUNT_PCT * 100) / 100;
+    if (eligibleFirstOrder && subtotalNum >= FIRST_ORDER_MIN_SUBTOTAL && fullPriceBase > 0) {
+      discountApplied = Math.round(fullPriceBase * FIRST_ORDER_DISCOUNT_PCT * 100) / 100;
       discountValidated = true;
       console.log(`🎉 First-order discount applied: $${discountApplied.toFixed(2)} for ${customer.phone}`);
     } else {
@@ -1154,18 +1169,18 @@ app.post('/api/orders', async (req, res) => {
   console.log(`\n[${timestamp}] Order ${orderNum} for ${customer.firstName} at ${loc.name}`);
 
   // ── PRICE THE ORDER HERE so Clover, the emails and Mongo all show the discounted total ──
-  // Late night 10% is worked out in the browser (only some items qualify); cap it at 10% of the subtotal.
+  // Late night 10% is worked out in the browser; capped here at 10% of the full-price items.
   // The first-order 15% is the server-validated amount above.
   const round2 = n => Math.round(n * 100) / 100;
   const subNum = Number(subtotal) || 0;
-  const lateNightOff = round2(Math.min(Math.max(Number(req.body.discount) || 0, 0), subNum * 0.10));
+  const lateNightOff = round2(Math.min(Math.max(Number(req.body.discount) || 0, 0), fullPriceBase * 0.10));
   const discounts = [];
   if (lateNightOff > 0) discounts.push({ name: 'Late Night 10% Off', amount: lateNightOff });
   if (discountApplied > 0) discounts.push({ name: 'First Order 15% Off', amount: discountApplied });
   // Win-back offer (automations.js): comes off by itself for an emailed customer, when no other discount applies
   let winback = null;
   if (AUTO && !discounts.length && !contestRedemption) {
-    try { winback = await AUTO.winbackDiscount(customer, subNum); } catch (e) { console.warn('Win-back check failed:', e.message); }
+    try { winback = fullPriceBase > 0 ? await AUTO.winbackDiscount(customer, fullPriceBase) : null; } catch (e) { console.warn('Win-back check failed:', e.message); }
     if (winback) { discounts.push({ name: winback.name, amount: winback.amount }); console.log(`💌 ${winback.name} for ${customer.phone}: $${winback.amount.toFixed(2)}`); }
   }
   const discountSum = round2(discounts.reduce((s, d) => s + d.amount, 0));
