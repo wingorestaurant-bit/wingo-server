@@ -337,6 +337,9 @@ body.report #alerts{display:none;}
         <div class="panel"><div class="ph"><div class="pt">TOP FLAVOURS</div><div class="seg" data-k="flavours"><button class="on" data-p="week">7 days</button><button data-p="month">30 days</button></div></div><div class="pb" id="flavours"></div></div>
         <div class="panel"><div class="ph"><div class="pt">MONEY TODAY</div><div class="ps">How today's website orders were paid</div></div><div class="pb" id="money"></div></div>
       </div>
+      <div class="panel" style="margin-bottom:1rem;"><div class="ph"><div><div class="pt">MENU MARGINS</div><div class="ps">Food cost of every item from the Pratts invoice · what sold on the website in the last 28 days</div></div>
+        <div class="seg" data-k="mm"><button class="on" data-p="profit">Most profit</button><button data-p="pct">Highest cost %</button><button data-p="menu">Menu order</button></div></div>
+        <div class="pb" id="x-mmtiles" style="padding-bottom:0;"></div><div class="scroll" id="x-mm"></div><div class="pb" id="x-mmnote" style="padding-top:.4rem;"></div></div>
       <div class="panel" style="margin-bottom:1rem;"><div class="ph"><div><div class="pt">DEAL REPORT CARD</div><div class="ps">Website orders, last 28 days · profit is an estimate from your costs (Plan &amp; Goals tab)</div></div></div><div class="scroll" id="x-deals"></div></div>
       <div class="row r2e">
         <div class="panel"><div class="ph"><div><div class="pt">FOOD COST &amp; WING MARGIN</div><div class="ps">Website orders, last 28 days · estimate</div></div></div><div class="pb" id="x-margin"></div></div>
@@ -445,7 +448,7 @@ body.report #alerts{display:none;}
 <script>
 const STORE_COLOR={'albert-st':'#E8190A','east-regina':'#F5A800','winnipeg':'#3B82F6','regina-beach':'#10B981'};
 const STORE_NAME={'albert-st':'Albert St','east-regina':'East Regina','winnipeg':'Winnipeg','regina-beach':'Regina Beach','rochdale':'Rochdale','moose-jaw':'Moose Jaw'};
-let PW='',D=null,ORDERS=[],timer=null,oStore='all',seg={items:'today',deals:'today',flavours:'week',asTender:'today',asChannel:'today'};
+let PW='',D=null,ORDERS=[],timer=null,oStore='all',seg={items:'today',deals:'today',flavours:'week',asTender:'today',asChannel:'today',mm:'profit'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=(n,d=0)=>'$'+(Number(n)||0).toLocaleString('en-CA',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -513,7 +516,7 @@ const pc=v=>v===null||v===undefined?'—':`<span class="${v>=0?'up':'down'}">${v
 function xsafe(f){try{f();}catch(e){console.warn(e);}}
 function renderExtras(){
   if(REPORT_ON)return;
-  [renderKB,renderGoalMini,renderLabour,renderRefunds,renderSoldOut,renderStoreCheck,renderDealCard,renderMargin,renderAttach,renderCamps,renderReviews,renderWinback,renderImpact,renderForecast,renderGoals,renderSwift,fillForms].forEach(xsafe);
+  [renderKB,renderGoalMini,renderMenuMargins,renderLabour,renderRefunds,renderSoldOut,renderStoreCheck,renderDealCard,renderMargin,renderAttach,renderCamps,renderReviews,renderWinback,renderImpact,renderForecast,renderGoals,renderSwift,fillForms].forEach(xsafe);
 }
 function renderKB(){
   const K=X.kitchen||{},C={};(X.storeCheck||[]).forEach(s=>C[s.loc]=s);
@@ -558,6 +561,18 @@ function renderDealCard(){const D2=X.deals;if(!D2||!D2.deals.length){$('x-deals'
   $('x-deals').innerHTML=`<table class="tbl"><tr><th>Grade</th><th>Deal</th><th>Orders</th><th>Sales</th><th>Avg ticket</th><th>vs no-deal orders</th><th>Est. profit</th><th>Margin</th><th>Added extras</th><th>New customers</th></tr>`+
     D2.deals.map(d=>`<tr><td><span class="grade ${d.grade}">${d.grade}</span></td><td class="nm">${esc(d.name)}</td><td>${d.orders}</td><td>${money(d.sales)}</td><td>${money2(d.avgTicket)}</td><td>${pc(d.vsNoDeal)}</td><td>${money(d.estProfit)}</td><td>${d.marginPct}%</td><td>${d.extrasRate}%</td><td>${d.newCust??'—'}</td></tr>`).join('')+'</table>'+
     `<div class="pb note" style="padding-top:0;">Grade from the estimated margin after food and packaging: A 60%+, B 50%+, C 40%+, D under 40%. Orders without a deal average ${D2.baseAvg!==null?money2(D2.baseAvg):'—'}.${set?'':' <b class="y">Add your wing cost in Plan &amp; Goals for real numbers.</b>'}</div>`;}
+let mmAll=false;
+function renderMenuMargins(){const T=X.menu;if(!T||T.error||!T.rows){$('x-mm').innerHTML=`<div class="empty">${esc((T&&T.error)||'—')}</div>`;return;}
+  const W=T.website,rows=[...T.rows];
+  if(seg.mm==='profit')rows.sort((a,b)=>b.profit-a.profit||b.keep-a.keep);else if(seg.mm==='pct')rows.sort((a,b)=>b.pct-a.pct);
+  const sold=rows.filter(r=>r.sold>0),best=[...sold].sort((a,b)=>b.profit-a.profit)[0],worst=[...T.rows].sort((a,b)=>b.pct-a.pct)[0];
+  $('x-mmtiles').innerHTML=`<div class="kpis" style="margin-bottom:.6rem;">${kpi('Website food cost',W.foodPct!==null?W.foodPct+'%':'—',W.foodPct<=32?'g':W.foodPct<=38?'y':'r',`${money(W.foodCost)} of ${money(W.matchedSales)} · last 28 days`)}
+    ${kpi('Biggest earner',best?esc(best.name):'—','g',best?`${money(best.profit)} kept from ${num(best.sold)} sold`:'')}
+    ${kpi('Highest cost %',worst?esc(worst.name):'—','r',worst?`${worst.pct}% · keeps ${money2(worst.keep)}`:'')}</div>`;
+  const show=mmAll?rows:rows.slice(0,15),c=p=>p<=30?'up':p<=40?'y':'down';
+  $('x-mm').innerHTML=`<table class="tbl"><tr><th>Item</th><th>Price</th><th>Food cost</th><th>Cost %</th><th>You keep</th><th>Sold (28 d)</th><th>Kept (28 d)</th></tr>`+show.map(r=>`<tr><td class="nm">${esc(r.name)}${r.cat==='deals'?' <span class="pill" style="background:rgba(245,168,0,.15);color:var(--yellow);">deal</span>':''}</td><td>${money2(r.price)}</td><td>${money2(r.cost)}</td><td><b class="${c(r.pct)}">${r.pct}%</b></td><td>${money2(r.keep)}</td><td>${r.sold?num(r.sold):'—'}</td><td>${r.sold?money(r.profit):'—'}</td></tr>`).join('')+'</table>'+
+    (rows.length>15?`<div class="pb" style="padding:.5rem 1.05rem 0;"><button class="ghost" onclick="mmAll=!mmAll;renderMenuMargins()">${mmAll?'Show top 15':'Show all '+rows.length}</button></div>`:'');
+  $('x-mmnote').innerHTML=`<div class="note">Food cost = the food in one order + sauce or dip (${T.extras.sauceOz} oz cup) + fryer oil ($${T.extras.oil.toFixed(2)}) + packaging ($${T.extras.pack.toFixed(2)}), at prices from ${esc(T.source)}. Before labour and delivery-app fees. Green 30% or less, yellow up to 40%, red over 40%. ${W.coverage}% of website sales matched a recipe${T.noRecipe.length?`; no recipe yet for ${T.noRecipe.slice(0,5).map(n=>esc(n.name)).join(', ')}`:''}.</div>`;}
 function renderMargin(){const M=X.margins;if(!M)return;
   $('x-margin').innerHTML=`<div class="tiles">
     <div class="tile"><div class="ps">Food cost</div><div style="font-family:var(--fd);font-size:1.6rem;" class="${M.foodPct<=32?'g':M.foodPct<=38?'y':'r'}">${M.foodPct!==null?M.foodPct+'%':'—'}</div><div class="ps">${money(M.foodCost)} of ${money(M.sales)}</div></div>
@@ -968,7 +983,7 @@ async function downloadAtRisk(){
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));try{localStorage.setItem('wingo_dash_tab',b.dataset.v);}catch(_){} });
 document.addEventListener('click',e=>{
   const sb=e.target.closest('.seg[data-k] button');
-  if(sb){const k=sb.parentElement.dataset.k;seg[k]=sb.dataset.p;sb.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===sb));({items:renderItems,deals:renderDeals,flavours:renderFlavours,asTender:renderAsTender,asChannel:renderAsChannel})[k]();return;}
+  if(sb){const k=sb.parentElement.dataset.k;seg[k]=sb.dataset.p;sb.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===sb));({items:renderItems,deals:renderDeals,flavours:renderFlavours,asTender:renderAsTender,asChannel:renderAsChannel,mm:renderMenuMargins})[k]();return;}
   const st=e.target.closest('#ostore button');if(st){oStore=st.dataset.s;renderOrders();return;}
   const row=e.target.closest('.orow');if(row)showDetail(row.dataset.i);
 });

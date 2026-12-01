@@ -19,6 +19,7 @@ module.exports = function setupCommandExtras(ctx) {
   const { app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, storeOpenNow, cloverSales, insights, getLiveSettings, siteMenu,
     emailsSentLast24h, EMAIL_DAILY_LIMIT, phone, fetch, tvlive } = ctx;
   const H = insights.helpers;
+  const MC = require('./menu-costs')({ siteMenu });
   const { round2, STORES, tzOf, shortName, local, bizKey, bizMins, addDays, dowOf, wingsIn, baseName, dealOf, custKey, custName, sales, kitchenMins, median, pct } = H;
   const DAY = 86400000;
   const safe = async (f, d) => { try { return await f(); } catch (e) { console.warn('Command extras:', e.message); return d === undefined ? { error: e.message } : d; } };
@@ -28,7 +29,7 @@ module.exports = function setupCommandExtras(ctx) {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ── owner settings ──
-  const DEFAULT_COSTS = { wingLb: null, wingsPerLb: 9, foodPct: 30, packPerOrder: 0.75, appFeePct: 25 };
+  const DEFAULT_COSTS = { wingLb: 4.17, wingsPerLb: 9, foodPct: 30, packPerOrder: 0.30, appFeePct: 25 };   // wings: Pratts, Nov 2026 ($166.99 / 40 lb)
   async function settings() {
     const db = await connectDB();
     const d = db ? await db.collection('settings').findOne({ key: 'command_center' }) : null;
@@ -192,16 +193,18 @@ module.exports = function setupCommandExtras(ctx) {
       const w = wingsIn(it), s = (Number(it.price) || 0) * (Number(it.qty) || 1);
       if (w) { wings += w; wingSales += s; } else other += s;
     }
-    const food = (cpw !== null ? wings * cpw : wingSales * C.foodPct / 100) + other * C.foodPct / 100;
-    return { wings, wingSales, other, food, pack: C.packPerOrder || 0 };
+    // Items with a recipe (menu-costs.js) use their real cost, packaging included; the rest use the other food %
+    const r = MC.orderCost(o, C), rest = Math.max(0, r.sales - r.matchedSales);
+    const food = r.food + rest * C.foodPct / 100;
+    return { wings, wingSales, other, food, pack: r.matchedSales ? 0 : (C.packPerOrder || 0), byRecipe: r.sales ? r.matchedSales / r.sales : 0 };
   }
   function margins(rows, C) {
     const cpw = C.wingLb && C.wingsPerLb ? round2(C.wingLb / C.wingsPerLb) : null;
-    let s = 0, food = 0, pack = 0, wings = 0, wingSales = 0, disc = 0;
-    for (const o of rows) { const c = costOf(o, C); s += sales(o); food += c.food; pack += c.pack; wings += c.wings; wingSales += c.wingSales; disc += H.discountOf(o); }
+    let s = 0, food = 0, pack = 0, wings = 0, wingSales = 0, disc = 0, byR = 0;
+    for (const o of rows) { const c = costOf(o, C); s += sales(o); food += c.food; pack += c.pack; wings += c.wings; wingSales += c.wingSales; disc += H.discountOf(o); byR += c.byRecipe * sales(o); }
     const pricePerWing = wings ? round2(wingSales / wings) : null;
     return { costsSet: !!C.wingLb, costPerWing: cpw, pricePerWing, wingMarginPct: cpw && pricePerWing ? round2((pricePerWing - cpw) / pricePerWing * 100) : null,
-      orders: rows.length, sales: round2(s), foodCost: round2(food), packaging: round2(pack), discounts: round2(disc), foodPct: s ? round2(food / s * 100) : null,
+      orders: rows.length, sales: round2(s), byRecipePct: s ? Math.round(byR / s * 100) : 0, foodCost: round2(food), packaging: round2(pack), discounts: round2(disc), foodPct: s ? round2(food / s * 100) : null,
       grossProfit: round2(s - food - pack), grossPct: s ? round2((s - food - pack) / s * 100) : null, wings,
       appFeeNote: `Delivery apps keep about ${C.appFeePct}% of what they sell (set in Costs)` };
   }
@@ -464,6 +467,7 @@ module.exports = function setupCommandExtras(ctx) {
       refunds: refunds(ser.S),
       labour: await safe(() => labour(ser.S, cfg.wages)),
       margins: margins(rows28, cfg.costs),
+      menu: (() => { try { return MC.table(rows28, cfg.costs); } catch (e) { return { error: e.message }; } })(),
       deals: dealCard(rows28, cfg.costs),
       attach: attach(rows28),
       campaigns: await safe(() => campaigns(ser), []),

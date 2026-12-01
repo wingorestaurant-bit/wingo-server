@@ -1253,7 +1253,7 @@ app.post('/api/orders', async (req, res) => {
           firstName: customer.firstName, lastName: customer.lastName || '',
           phone: customer.phone, email: customer.email || '', address: customer.address || ''
         },
-        items: items.map(i => ({ name: i.name, flavor: i.flavor || '', price: i.price, qty: i.qty })),
+        items: items.map(i => ({ ...(i.id ? { id: String(i.id).slice(0, 40) } : {}), name: i.name, flavor: i.flavor || '', price: i.price, qty: i.qty })),
         notes: (ghostHuntFries ? '🎃 GHOST HUNT — FREE SMALL FRIES · ' : '') + (contestRedemption
           ? ('🏆 FREE WINGS WINNER · ' + contestRedemption.label + ' · ' + (notes || ''))
           : (notes || '')),
