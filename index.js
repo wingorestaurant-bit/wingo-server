@@ -3474,6 +3474,9 @@ app.post('/api/loyalty/signup-v2', async (req, res) => {
   const { name, email, phone, referralCode } = req.body;
   if (!name || !email || !phone) return res.json({ success: false, error: 'Missing fields' });
   const cleanPhone = loyaltyPhone(phone);
+  // optional birthday (month + day only) for the birthday-wings email
+  const bm = Number(req.body.birthday && req.body.birthday.m), bd = Number(req.body.birthday && req.body.birthday.d);
+  const birthday = bm >= 1 && bm <= 12 && bd >= 1 && bd <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][bm - 1] ? { m: bm, d: bd } : null;
   try {
     const database = await connectDB();
     if (!database) return res.json({ success: false, error: 'Database unavailable' });
@@ -3490,7 +3493,7 @@ app.post('/api/loyalty/signup-v2', async (req, res) => {
       }
     }
     const member = {
-      name, email, phone: cleanPhone,
+      name, email, phone: cleanPhone, ...(birthday ? { birthday } : {}),
       stamps: initialStamps, totalOrders: initialStamps, freeEarned: 0, freeRedeemed: 0, cardToken: newCardToken(),
       referralCode: myReferralCode, referralCount: 0, referredBy: referralCode || null,
       usedOrderNums: [], history: initialStamps > 0 ? [{ orderNum: 'WELCOME-REF', date: new Date().toLocaleDateString('en-CA'), stamp: 1, referral: true }] : [],
