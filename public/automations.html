@@ -63,12 +63,18 @@
     <!-- 1. WIN-BACK -->
     <h2><span>💌 Win-back emails</span><span id="wb-pill"></span></h2>
     <div class="box">
-      <p class="note" style="margin-bottom:8px;">Once a day at 11 AM, customers whose last online order was a while ago get one email with a discount. It comes off by itself when they order online with that email or phone number. Nobody gets it more than once in the repeat period, and everyone who unsubscribed from any Wing-O email is left out.</p>
+      <p class="note" style="margin-bottom:8px;">Once a day at 11 AM, customers whose last online order was a while ago get an email with a discount. It comes off by itself when they order online with that email or phone number, on full-price items. If they still haven't ordered, they get a second email (a free side) and then a last call, each a few weeks apart. A new series starts at most once in the repeat period, and everyone who unsubscribed from any Wing-O email is left out.</p>
       <div class="row"><label class="toggle"><input type="checkbox" id="wb-on" onchange="saveWinback()"> Send win-back emails every day</label></div>
       <div class="row">
         <label><input type="number" id="wb-pct" min="5" max="50">% off</label>
         <label>min order $<input type="number" id="wb-min" min="0" max="200"></label>
         <label>good for <input type="number" id="wb-valid" min="3" max="60"> days</label>
+      </div>
+      <div class="row">
+        <label class="toggle"><input type="checkbox" id="wb-steps"> Follow up if they don't come back:</label>
+        <label>② free side, $<input type="number" id="wb-side" min="1" max="30"> off</label>
+        <label>③ last call, <input type="number" id="wb-final" min="5" max="50">% off</label>
+        <label><input type="number" id="wb-gap" min="5" max="60"> days between emails</label>
       </div>
       <div class="row">
         <label>Last order between <input type="number" id="wb-inact" min="14" max="180"> and <input type="number" id="wb-max" min="30" max="720"> days ago</label>
@@ -87,8 +93,31 @@
         <button class="btn-red btn-sm" onclick="wbRun()">Send to everyone eligible now</button>
       </div>
       <div class="err" id="wb-err"></div><div class="ok" id="wb-msg"></div>
-      <p class="lbl" style="margin:12px 0 6px;">Preview</p>
+      <p class="lbl" style="margin:12px 0 6px;">Preview <select id="wb-step" onchange="preview()" style="margin-left:8px;"><option value="1">① We miss you (% off)</option><option value="2">② Free side</option><option value="3">③ Last call</option></select></p>
       <iframe id="wb-preview" title="Email preview"></iframe>
+    </div>
+
+    <!-- 1b. BIRTHDAY WINGS -->
+    <h2><span>🎂 Birthday wings</span><span id="bd-pill"></span></h2>
+    <div class="box">
+      <p class="note" style="margin-bottom:8px;">Saucy Stamps members can add their birthday when they sign up. On the day (10 AM), they get an email: a free half order of wings (plus the dessert below, free if they add it to the cart), taken off their next online order by itself. Once a year per member, and never to anyone who unsubscribed.</p>
+      <div class="row"><label class="toggle"><input type="checkbox" id="bd-on" onchange="saveBirthday()"> Send birthday emails</label></div>
+      <div class="row">
+        <label>$<input type="number" id="bd-amt" min="1" max="50" step="0.01"> off</label>
+        <label>min order $<input type="number" id="bd-min" min="0" max="200"></label>
+        <label>good for <input type="number" id="bd-valid" min="1" max="31"> days</label>
+        <label>+ free dessert <select id="bd-dessert"><option value="m2">Deep Fried Cookie Dough</option><option value="m3">Deep Fried Oreos (1 item)</option><option value="">None</option></select></label>
+        <button class="btn-ghost btn-sm" onclick="saveBirthday()">Save</button>
+        <span class="ok hidden" id="bd-saved">Saved ✓</span>
+      </div>
+      <div class="stats" id="bd-stats"></div>
+      <div class="row">
+        <input type="email" id="bd-test" placeholder="your email" style="flex:1;min-width:200px;">
+        <button class="btn-ghost btn-sm" onclick="bdTest()">Send me a test</button>
+      </div>
+      <div class="err" id="bd-err"></div><div class="ok" id="bd-msg"></div>
+      <p class="lbl" style="margin:12px 0 6px;">Preview</p>
+      <iframe id="bd-preview" title="Birthday email preview"></iframe>
     </div>
 
     <!-- 2. AUTO WAIT -->
@@ -132,8 +161,8 @@ $('pw').addEventListener('keydown', function(e){ if(e.key==='Enter') login(); })
 
 function load(){
   return api('/api/auto/state').then(function(d){
-    S = d.settings; SITE = d.siteItems || []; window.STORES = d.stores; window.WB = d.winback;
-    renderWinback(); renderWait(); renderSync();
+    S = d.settings; SITE = d.siteItems || []; window.STORES = d.stores; window.WB = d.winback; window.BD = d.birthday;
+    renderWinback(); renderBirthday(); renderWait(); renderSync();
   });
 }
 setInterval(function(){ if(PW && !document.hidden && !document.activeElement.matches('input,select')) load().catch(function(){}); }, 60000);
@@ -143,6 +172,7 @@ function storeName(id){ var s = (window.STORES||[]).filter(function(x){ return x
 function renderWinback(){
   var W = S.winback;
   $('wb-on').checked = !!W.enabled; $('wb-pct').value = W.pct; $('wb-min').value = W.minSubtotal; $('wb-valid').value = W.validDays;
+  $('wb-steps').checked = W.steps !== false; $('wb-side').value = W.sideAmount; $('wb-final').value = W.finalPct; $('wb-gap').value = W.gapDays;
   $('wb-inact').value = W.inactiveDays; $('wb-max').value = W.maxInactiveDays; $('wb-rep').value = W.repeatDays; $('wb-limit').value = W.dailyLimit;
   $('wb-pill').innerHTML = W.enabled ? '<span class="pill">ON · daily 11 AM</span>' : '<span class="pill off">OFF</span>';
   var w = WB || {};
@@ -151,15 +181,30 @@ function renderWinback(){
     (!w.emailReady ? '<p class="err">Email sending isn\'t set up (RESEND_API_KEY).</p>' : '');
 }
 function wbPatch(){ return { enabled:$('wb-on').checked, pct:Number($('wb-pct').value), minSubtotal:Number($('wb-min').value), validDays:Number($('wb-valid').value),
-  inactiveDays:Number($('wb-inact').value), maxInactiveDays:Number($('wb-max').value), repeatDays:Number($('wb-rep').value), dailyLimit:Number($('wb-limit').value) }; }
+  inactiveDays:Number($('wb-inact').value), maxInactiveDays:Number($('wb-max').value), repeatDays:Number($('wb-rep').value), dailyLimit:Number($('wb-limit').value),
+  steps:$('wb-steps').checked, sideAmount:Number($('wb-side').value), finalPct:Number($('wb-final').value), gapDays:Number($('wb-gap').value) }; }
+function renderBirthday(){
+  var B = S.birthday || {}, b = window.BD || {};
+  $('bd-on').checked = !!B.enabled; $('bd-amt').value = B.amount; $('bd-min').value = B.minSubtotal; $('bd-valid').value = B.validDays; $('bd-dessert').value = B.dessert == null ? 'm2' : B.dessert;
+  $('bd-pill').innerHTML = B.enabled ? '<span class="pill">ON · daily 10 AM</span>' : '<span class="pill off">OFF</span>';
+  $('bd-stats').innerHTML = '<div class="stat"><b>'+(b.members||0)+'</b><span>members gave a birthday</span></div><div class="stat"><b>'+(b.sent30||0)+'</b><span>sent, 30 days</span></div><div class="stat"><b>'+(b.redeemed30||0)+'</b><span>used it</span></div>';
+}
+function saveBirthday(){
+  $('bd-err').textContent='';
+  api('/api/auto/settings', { patch:{ birthday:{ enabled:$('bd-on').checked, amount:Number($('bd-amt').value), minSubtotal:Number($('bd-min').value), validDays:Number($('bd-valid').value), dessert:$('bd-dessert').value } } })
+    .then(function(d){ S = d.settings; renderBirthday(); flash('bd-saved'); preview(); }).catch(function(e){ $('bd-err').textContent = e.message; });
+}
+function bdTest(){ $('bd-err').textContent=''; $('bd-msg').textContent='';
+  api('/api/auto/winback/test', { email:$('bd-test').value, birthday:true }).then(function(){ $('bd-msg').textContent = 'Test sent ✓'; }).catch(function(e){ $('bd-err').textContent = e.message; }); }
 function saveWinback(){
   $('wb-err').textContent='';
   api('/api/auto/settings', { patch:{ winback: wbPatch() } }).then(function(d){ S = d.settings; renderWinback(); flash('wb-saved'); preview(); }).catch(function(e){ $('wb-err').textContent = e.message; });
 }
-function preview(){ api('/api/auto/winback/preview').then(function(d){ $('wb-preview').srcdoc = d.html; }).catch(function(){}); }
+function preview(){ api('/api/auto/winback/preview', { step:Number($('wb-step').value) }).then(function(d){ $('wb-preview').srcdoc = d.html; }).catch(function(){});
+  api('/api/auto/winback/preview', { birthday:true }).then(function(d){ $('bd-preview').srcdoc = d.html; }).catch(function(){}); }
 function wbCount(){ $('wb-count').textContent = 'Counting…'; api('/api/auto/winback/count').then(function(d){ $('wb-count').textContent = d.eligible + ' customer'+(d.eligible===1?'':'s')+' would get it today.'; }).catch(function(e){ $('wb-count').textContent = e.message; }); }
 function wbTest(){ $('wb-err').textContent=''; $('wb-msg').textContent='';
-  api('/api/auto/winback/test', { email:$('wb-test').value }).then(function(){ $('wb-msg').textContent = 'Test sent ✓ (marked [TEST]; the discount isn\'t live for test emails).'; }).catch(function(e){ $('wb-err').textContent = e.message; }); }
+  api('/api/auto/winback/test', { email:$('wb-test').value, step:Number($('wb-step').value) }).then(function(){ $('wb-msg').textContent = 'Test sent ✓ (marked [TEST]; the discount isn\'t live for test emails).'; }).catch(function(e){ $('wb-err').textContent = e.message; }); }
 function wbRun(){
   if(!confirm('Send the win-back email now to everyone eligible? Each person only ever gets it once per repeat period.')) return;
   $('wb-err').textContent=''; $('wb-msg').textContent='Sending…';

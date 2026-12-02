@@ -1180,7 +1180,7 @@ app.post('/api/orders', async (req, res) => {
   // Win-back offer (automations.js): comes off by itself for an emailed customer, when no other discount applies
   let winback = null;
   if (AUTO && !discounts.length && !contestRedemption) {
-    try { winback = fullPriceBase > 0 ? await AUTO.winbackDiscount(customer, fullPriceBase) : null; } catch (e) { console.warn('Win-back check failed:', e.message); }
+    try { winback = fullPriceBase > 0 ? await AUTO.winbackDiscount(customer, fullPriceBase, items.filter(i => !isDealItem(i))) : null; } catch (e) { console.warn('Win-back check failed:', e.message); }
     if (winback) { discounts.push({ name: winback.name, amount: winback.amount }); console.log(`💌 ${winback.name} for ${customer.phone}: $${winback.amount.toFixed(2)}`); }
   }
   const discountSum = round2(discounts.reduce((s, d) => s + d.amount, 0));
@@ -3393,6 +3393,25 @@ require('./command-extras')({
   emailsSentLast24h, EMAIL_DAILY_LIMIT, phone: (...a) => TVLIVE.phone(...a), fetch, tvlive: TVLIVE,
 });
 
+// ── PRINTED QR SHORT LINKS (table tents, bag cards). Each scan is counted in `qr_scans`. ──
+//   /review/albert  → that store's Google review page      /go/bag → the ordering page, tagged so orders can be traced
+const QR_STORE = { albert: 'albert-st', 'albert-st': 'albert-st', east: 'east-regina', 'east-regina': 'east-regina',
+  beach: 'regina-beach', 'regina-beach': 'regina-beach', wpg: 'winnipeg', winnipeg: 'winnipeg' };
+function countScan(kind, tag) {
+  connectDB().then(db => db && db.collection('qr_scans').insertOne({ kind, tag, at: new Date() })).catch(() => {});
+}
+app.get('/review/:store', (req, res) => {
+  const loc = QR_STORE[String(req.params.store).toLowerCase()];
+  if (!loc) return res.redirect(302, '/');
+  countScan('review', loc);
+  res.redirect(302, reviewUrlFor(loc));
+});
+app.get('/go/:tag', (req, res) => {
+  const tag = String(req.params.tag).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30) || 'qr';
+  countScan('order', tag);
+  res.redirect(302, `/order?utm_source=print&utm_medium=qr&utm_campaign=${encodeURIComponent(tag)}${tag === 'stamps' ? '#stamps' : ''}`);   // /go/stamps opens the stamp card
+});
+
 // ── SPA FALLBACK ───────────────────────────────────────────────
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api/')) return next();
@@ -3474,6 +3493,9 @@ app.post('/api/loyalty/signup-v2', async (req, res) => {
   const { name, email, phone, referralCode } = req.body;
   if (!name || !email || !phone) return res.json({ success: false, error: 'Missing fields' });
   const cleanPhone = loyaltyPhone(phone);
+  // optional birthday (month + day only) for the birthday-wings email
+  const bm = Number(req.body.birthday && req.body.birthday.m), bd = Number(req.body.birthday && req.body.birthday.d);
+  const birthday = bm >= 1 && bm <= 12 && bd >= 1 && bd <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][bm - 1] ? { m: bm, d: bd } : null;
   try {
     const database = await connectDB();
     if (!database) return res.json({ success: false, error: 'Database unavailable' });
@@ -3490,7 +3512,7 @@ app.post('/api/loyalty/signup-v2', async (req, res) => {
       }
     }
     const member = {
-      name, email, phone: cleanPhone,
+      name, email, phone: cleanPhone, ...(birthday ? { birthday } : {}),
       stamps: initialStamps, totalOrders: initialStamps, freeEarned: 0, freeRedeemed: 0, cardToken: newCardToken(),
       referralCode: myReferralCode, referralCount: 0, referredBy: referralCode || null,
       usedOrderNums: [], history: initialStamps > 0 ? [{ orderNum: 'WELCOME-REF', date: new Date().toLocaleDateString('en-CA'), stamp: 1, referral: true }] : [],
