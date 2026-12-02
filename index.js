@@ -1180,7 +1180,7 @@ app.post('/api/orders', async (req, res) => {
   // Win-back offer (automations.js): comes off by itself for an emailed customer, when no other discount applies
   let winback = null;
   if (AUTO && !discounts.length && !contestRedemption) {
-    try { winback = fullPriceBase > 0 ? await AUTO.winbackDiscount(customer, fullPriceBase) : null; } catch (e) { console.warn('Win-back check failed:', e.message); }
+    try { winback = fullPriceBase > 0 ? await AUTO.winbackDiscount(customer, fullPriceBase, items.filter(i => !isDealItem(i))) : null; } catch (e) { console.warn('Win-back check failed:', e.message); }
     if (winback) { discounts.push({ name: winback.name, amount: winback.amount }); console.log(`💌 ${winback.name} for ${customer.phone}: $${winback.amount.toFixed(2)}`); }
   }
   const discountSum = round2(discounts.reduce((s, d) => s + d.amount, 0));

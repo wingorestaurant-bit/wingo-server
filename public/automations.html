@@ -100,12 +100,13 @@
     <!-- 1b. BIRTHDAY WINGS -->
     <h2><span>🎂 Birthday wings</span><span id="bd-pill"></span></h2>
     <div class="box">
-      <p class="note" style="margin-bottom:8px;">Saucy Stamps members can add their birthday when they sign up. On the day (10 AM), they get an email: a free half order of wings, taken off their next online order by itself. Once a year per member, and never to anyone who unsubscribed.</p>
+      <p class="note" style="margin-bottom:8px;">Saucy Stamps members can add their birthday when they sign up. On the day (10 AM), they get an email: a free half order of wings (plus the dessert below, free if they add it to the cart), taken off their next online order by itself. Once a year per member, and never to anyone who unsubscribed.</p>
       <div class="row"><label class="toggle"><input type="checkbox" id="bd-on" onchange="saveBirthday()"> Send birthday emails</label></div>
       <div class="row">
         <label>$<input type="number" id="bd-amt" min="1" max="50" step="0.01"> off</label>
         <label>min order $<input type="number" id="bd-min" min="0" max="200"></label>
         <label>good for <input type="number" id="bd-valid" min="1" max="31"> days</label>
+        <label>+ free dessert <select id="bd-dessert"><option value="m2">Deep Fried Cookie Dough</option><option value="m3">Deep Fried Oreos (1 item)</option><option value="">None</option></select></label>
         <button class="btn-ghost btn-sm" onclick="saveBirthday()">Save</button>
         <span class="ok hidden" id="bd-saved">Saved ✓</span>
       </div>
@@ -184,13 +185,13 @@ function wbPatch(){ return { enabled:$('wb-on').checked, pct:Number($('wb-pct').
   steps:$('wb-steps').checked, sideAmount:Number($('wb-side').value), finalPct:Number($('wb-final').value), gapDays:Number($('wb-gap').value) }; }
 function renderBirthday(){
   var B = S.birthday || {}, b = window.BD || {};
-  $('bd-on').checked = !!B.enabled; $('bd-amt').value = B.amount; $('bd-min').value = B.minSubtotal; $('bd-valid').value = B.validDays;
+  $('bd-on').checked = !!B.enabled; $('bd-amt').value = B.amount; $('bd-min').value = B.minSubtotal; $('bd-valid').value = B.validDays; $('bd-dessert').value = B.dessert == null ? 'm2' : B.dessert;
   $('bd-pill').innerHTML = B.enabled ? '<span class="pill">ON · daily 10 AM</span>' : '<span class="pill off">OFF</span>';
   $('bd-stats').innerHTML = '<div class="stat"><b>'+(b.members||0)+'</b><span>members gave a birthday</span></div><div class="stat"><b>'+(b.sent30||0)+'</b><span>sent, 30 days</span></div><div class="stat"><b>'+(b.redeemed30||0)+'</b><span>used it</span></div>';
 }
 function saveBirthday(){
   $('bd-err').textContent='';
-  api('/api/auto/settings', { patch:{ birthday:{ enabled:$('bd-on').checked, amount:Number($('bd-amt').value), minSubtotal:Number($('bd-min').value), validDays:Number($('bd-valid').value) } } })
+  api('/api/auto/settings', { patch:{ birthday:{ enabled:$('bd-on').checked, amount:Number($('bd-amt').value), minSubtotal:Number($('bd-min').value), validDays:Number($('bd-valid').value), dessert:$('bd-dessert').value } } })
     .then(function(d){ S = d.settings; renderBirthday(); flash('bd-saved'); preview(); }).catch(function(e){ $('bd-err').textContent = e.message; });
 }
 function bdTest(){ $('bd-err').textContent=''; $('bd-msg').textContent='';

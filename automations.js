@@ -31,7 +31,7 @@ module.exports = function setupAutomations(ctx) {
     soldOutSync: {}, cloverMap: {},
     winback: { enabled: false, pct: 10, minSubtotal: 20, inactiveDays: 30, maxInactiveDays: 180, validDays: 14, repeatDays: 90, dailyLimit: 200,
       steps: true, gapDays: 15, sideAmount: 5, finalPct: 15 },
-    birthday: { enabled: false, amount: 7.99, minSubtotal: 15, validDays: 7 },
+    birthday: { enabled: false, amount: 7.99, minSubtotal: 15, validDays: 7, dessert: 'm2' },   // dessert: a menu id that's free when it's in the cart ('' = none)
   };
   let settingsCache = null;
   async function settings(fresh) {
@@ -278,7 +278,8 @@ module.exports = function setupAutomations(ctx) {
     return run;
   }
   // Called while pricing an order: an unexpired win-back offer for this email or phone
-  async function winbackDiscount(customer, subtotal) {
+  const DESSERTS = { m2: 'Deep Fried Cookie Dough', m3: 'Deep Fried Oreos' };
+  async function winbackDiscount(customer, subtotal, items) {
     const W = (await settings()).winback;
     const database = await connectDB(); if (!database) return null;
     const e = emailNorm(customer && customer.email), p = phoneNorm(customer && customer.phone);
@@ -288,8 +289,15 @@ module.exports = function setupAutomations(ctx) {
     const offer = offers.sort((a, b) => new Date(b.sentAt) - new Date(a.sentAt))[0];
     if (!offer || subtotal < (offer.minSubtotal || W.minSubtotal)) return null;
     if (offer.amount) {   // a free side / birthday wings: dollars off, never more than the full-price items
-      const amount = round2(Math.min(Number(offer.amount), subtotal));
-      return amount > 0 ? { id: offer._id, name: offer.kind === 'birthday' ? 'Birthday Wings 🎂' : 'Welcome Back: Free Side', amount } : null;
+      // birthday dessert: one of it is free too, but only if it's in the cart (the cheapest one if there are several)
+      let dessert = 0;
+      if (offer.kind === 'birthday' && offer.dessert && Array.isArray(items)) {
+        const prices = items.filter(i => i && String(i.id || '') === offer.dessert && !i.ayce && !i.gameNight).map(i => Number(i.price) || 0).filter(x => x > 0);
+        if (prices.length) dessert = Math.min(...prices);
+      }
+      const amount = round2(Math.min(Number(offer.amount) + dessert, subtotal));
+      const name = offer.kind === 'birthday' ? (dessert ? 'Birthday Wings + Dessert 🎂' : 'Birthday Wings 🎂') : 'Welcome Back: Free Side';
+      return amount > 0 ? { id: offer._id, name, amount } : null;
     }
     const pct = offer.pct || W.pct, amount = round2(subtotal * pct / 100);
     return amount > 0 ? { id: offer._id, name: offer.step === 3 ? `Last Call ${pct}% Off` : `Welcome Back ${pct}% Off`, amount } : null;
@@ -312,23 +320,26 @@ module.exports = function setupAutomations(ctx) {
   function birthdayEmail(row, B, test) {
     const unsubUrl = test ? 'https://wingorestaurants.com/' : `https://wingorestaurants.com/api/customers/unsubscribe?t=${row.unsubscribe_token}`;
     const name = String(row.name || '').trim().split(/\s+/)[0];
+    const dessert = DESSERTS[B.dessert] || '';
     const until = new Date(Date.now() + B.validDays * DAY).toLocaleDateString('en-CA', { month: 'long', day: 'numeric', timeZone: 'America/Regina' });
     const html = `<div style="background:#F4EBD7;margin:0;padding:0;"><div style="font-family:Georgia,serif;max-width:600px;margin:0 auto;background:#F4EBD7;color:#1A1208;">
       <div style="border-top:4px double #1A1208;border-bottom:1px solid #1A1208;padding:6px 18px;font:12px 'Courier New',monospace;text-transform:uppercase;">The Sauce Boss Times · Birthday Edition</div>
       <div style="padding:26px 22px 8px;text-align:center;">
         <div style="font-size:54px;line-height:1;">🎂</div>
         <h1 style="font-size:40px;line-height:1.05;margin:10px 0 12px;">Happy birthday${name ? ', ' + escHtml(name) : ''}!</h1>
-        <p style="font-size:17px;line-height:1.5;margin:0 0 20px;">The Sauce Boss doesn't forget. Your birthday wings are on us.</p>
+        <p style="font-size:17px;line-height:1.5;margin:0 0 20px;">The Sauce Boss doesn't forget. Your birthday wings${dessert ? ' and dessert are' : ' are'} on us.</p>
         <div style="display:inline-block;border:3px solid #1A1208;background:#fff;padding:16px 26px;box-shadow:8px 8px 0 #E8190A;">
           <div style="font:bold 44px Arial,sans-serif;color:#E8190A;line-height:1;">FREE HALF ORDER</div>
-          <div style="font:bold 14px Arial,sans-serif;letter-spacing:2px;margin-top:6px;">OF WINGS · $${Number(B.amount).toFixed(2)} OFF YOUR NEXT ONLINE ORDER</div></div>
+          <div style="font:bold 14px Arial,sans-serif;letter-spacing:2px;margin-top:6px;">OF WINGS · $${Number(B.amount).toFixed(2)} OFF YOUR NEXT ONLINE ORDER</div>
+          ${dessert ? `<div style="font:bold 22px Arial,sans-serif;color:#1A1208;margin-top:12px;border-top:2px dashed #1A1208;padding-top:10px;">+ FREE ${escHtml(dessert.toUpperCase())} 🍪</div>
+          <div style="font:12px Arial,sans-serif;letter-spacing:1px;margin-top:4px;">${B.dessert === 'm2' ? 'Peanut butter, double chocolate or monster. ' : ''}Add it to your cart and it's free.</div>` : ''}</div>
         <p style="font-size:15px;line-height:1.5;margin:24px 0 6px;">No code needed: it comes off by itself when you order at <b>wingorestaurants.com</b> with this email or your phone number, by <b>${escHtml(until)}</b>.</p>
         <p style="margin:22px 0;"><a href="https://wingorestaurants.com/order?utm_source=email&utm_medium=birthday" style="background:#E8190A;color:#fff;text-decoration:none;font:bold 17px Arial,sans-serif;letter-spacing:1px;padding:14px 30px;display:inline-block;">CLAIM MY WINGS 🍗</a></p>
         <p style="font:12px Arial,sans-serif;color:#6B5A45;line-height:1.5;">On full-price items. Minimum order $${B.minSubtotal} before tax. Once per birthday. Online orders only.</p>
       </div>
       <div style="border-top:1px solid #C8B89A;padding:14px 22px 22px;text-align:center;font:11px Arial,sans-serif;color:#7B6A55;line-height:1.6;">
         Wing-O Restaurants · #3 155 Albert St N, Regina, SK<br>You're getting this because you joined Saucy Stamps. <a href="${unsubUrl}" style="color:#7B6A55;">Unsubscribe</a></div></div></div>`;
-    return { from: WPG_FROM, to: [row.email], reply_to: ownerEmail, subject: (test ? '[TEST] ' : '') + `🎂 Happy birthday${name ? ', ' + name : ''}! Your wings are on us`, html, headers: { 'List-Unsubscribe': `<${unsubUrl}>` } };
+    return { from: WPG_FROM, to: [row.email], reply_to: ownerEmail, subject: (test ? '[TEST] ' : '') + `🎂 Happy birthday${name ? ', ' + name : ''}! Your wings${dessert ? ' + dessert are' : ' are'} on us`, html, headers: { 'List-Unsubscribe': `<${unsubUrl}>` } };
   }
   let birthdayLast = null;
   async function runBirthdays(reason) {
@@ -351,7 +362,7 @@ module.exports = function setupAutomations(ctx) {
         try {
           await wpgSendBatch([birthdayEmail({ ...row, name: mem.name || row.name }, B, false)]);
           await database.collection('winbacks').insertOne({ kind: 'birthday', year, email_normalized: e, phone: phoneNorm(mem.phone), name: mem.name || '', store: null,
-            amount: Number(B.amount) || 7.99, minSubtotal: B.minSubtotal, sentAt: new Date(), expiresAt: new Date(Date.now() + B.validDays * DAY), status: 'sent' });
+            amount: Number(B.amount) || 7.99, dessert: DESSERTS[B.dessert] ? B.dessert : '', minSubtotal: B.minSubtotal, sentAt: new Date(), expiresAt: new Date(Date.now() + B.validDays * DAY), status: 'sent' });
           run.sent++;
         } catch (err) { run.failed++; run.error = String(err.message).slice(0, 200); }
         await sleep(600);
@@ -429,7 +440,8 @@ module.exports = function setupAutomations(ctx) {
     if (b.birthday) {
       const B = cur.birthday;
       patch.birthday = { enabled: typeof b.birthday.enabled === 'boolean' ? b.birthday.enabled : B.enabled, amount: num(b.birthday.amount, 1, 50, B.amount),
-        minSubtotal: num(b.birthday.minSubtotal, 0, 200, B.minSubtotal), validDays: num(b.birthday.validDays, 1, 31, B.validDays) };
+        minSubtotal: num(b.birthday.minSubtotal, 0, 200, B.minSubtotal), validDays: num(b.birthday.validDays, 1, 31, B.validDays),
+        dessert: typeof b.birthday.dessert === 'string' && (b.birthday.dessert === '' || DESSERTS[b.birthday.dessert]) ? b.birthday.dessert : B.dessert };
     }
     const v = await saveSettings(patch);
     if (patch.wait) refreshAutoWaits().catch(() => {});
