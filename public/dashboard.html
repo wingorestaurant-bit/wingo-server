@@ -391,7 +391,7 @@ body.report #alerts{display:none;}
     <section class="view" id="v-franchise">
       <div class="frbar">
         <label>Store<select id="fr-store"></select></label>
-        <label>Period<select id="fr-period"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="thisweek">This week</option><option value="lastweek">Last week</option><option value="thismonth" selected>This month</option><option value="lastmonth">Last month</option><option value="last30">Last 30 days</option><option value="custom">Pick dates…</option></select></label>
+        <label>Period<select id="fr-period"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="thisweek">This week</option><option value="lastweek">Last week</option><option value="thismonth">This month</option><option value="lastmonth">Last month</option><option value="last30" selected>Last 30 days</option><option value="last12">Last 12 full months</option><option value="thisyear">This year so far</option><option value="custom">Pick dates…</option></select></label>
         <label class="frc" style="display:none;">From<input type="date" id="fr-from"></label>
         <label class="frc" style="display:none;">To<input type="date" id="fr-to"></label>
         <label>Royalty %<input type="number" id="fr-roy" min="0" max="50" step="0.25" inputmode="decimal" style="min-width:90px;width:90px;"></label>
@@ -645,11 +645,20 @@ function frInit(){
 function frFillRates(){const S=(X&&X.settings)||{},l=$('fr-store').value;$('fr-roy').value=(S.royalty||{})[l]??'';$('fr-ad').value=(S.adFund||{})[l]??'';}
 function frRates(){if(!$('fr-store').options.length||[$('fr-roy'),$('fr-ad')].includes(document.activeElement))return;frFillRates();if(FR.rep)frRender();}
 async function saveRoyalty(){const l=$('fr-store').value;try{await api('/api/command/settings',{royalty:{[l]:$('fr-roy').value},adFund:{[l]:$('fr-ad').value}});$('fr-msg').textContent='Saved ✓';await loadExtras(true);frRender();}catch(e){$('fr-msg').textContent=e.message;}}
-async function frLoad(){
+async function frLoad(keep){
   const p=$('fr-period').value;let from,to;
-  if(p==='custom'){from=$('fr-from').value;to=$('fr-to').value;if(!from||!to)return;if(from>to)[from,to]=[to,from];}else[from,to]=periodRange(p);
-  $('fr-kpis').innerHTML='<div class="empty">Loading…</div>';
-  try{FR.rep=await api('/api/insights/report',{store:$('fr-store').value,from,to});frRender();}catch(e){$('fr-kpis').innerHTML=`<div class="empty">${esc(e.message)}</div>`;}
+  const t=D.businessDay,m1=t.slice(0,8)+'01';
+  if(p==='custom'){from=$('fr-from').value;to=$('fr-to').value;if(!from||!to)return;if(from>to)[from,to]=[to,from];}
+  else if(p==='last12'){to=keyAdd(m1,-1);from=(Number(m1.slice(0,4))-1)+m1.slice(4);}   // e.g. 2025-12-01 → 2026-11-30
+  else if(p==='thisyear'){from=t.slice(0,4)+'-01-01';to=t;}
+  else[from,to]=periodRange(p);
+  if(!keep){clearTimeout(FR.retry);$('fr-kpis').innerHTML='<div class="empty">Loading…</div>';}
+  FR.q=$('fr-store').value+'|'+from+'|'+to;
+  const q=FR.q;
+  try{const r=await api('/api/insights/report',{store:$('fr-store').value,from,to});if(q!==FR.q)return;FR.rep=r;frRender();
+    // a long period: Clover keeps loading older days in the background, so check again every 20 seconds until it's all in
+    clearTimeout(FR.retry);if(r.allSales&&r.allSales.missing&&r.allSales.missing.length)FR.retry=setTimeout(()=>{if(q===FR.q)frLoad(true);},20000);
+  }catch(e){if(!keep)$('fr-kpis').innerHTML=`<div class="empty">${esc(e.message)}</div>`;}
 }
 function frRender(){
   const R=FR.rep;if(!R)return;const A=R.allSales||{},C=A.cur,W=R.web.cur,l=$('fr-store').value,S=(X&&X.settings)||{};
@@ -663,7 +672,7 @@ function frRender(){
     kpi('Ad fund due',ad?money2(net*ad/100):'—','p',ad?`${ad}% of ${money(net)}`:'Set the ad fund % if you charge one')+
     kpi('Website orders',num(W.orders),'t',`${money2(W.sales)} before tax`)+
     kpi('Refunds',C?money2(C.refunds):'—','r',C?`${C.orders?Math.round(C.refunds/Math.max(1,C.gross)*1000)/10:0}% of sales`:'');
-  if(A.missing&&A.missing.length)$('fr-kpis').insertAdjacentHTML('afterbegin',`<div class="alert warn" style="grid-column:1/-1;"><span>⏳</span><span>Clover is still loading ${A.missing.length} day${A.missing.length>1?'s':''} of this period. The numbers fill in within a few minutes.</span></div>`);
+  if(A.missing&&A.missing.length){const got=Math.max(0,R.days-A.missing.length);$('fr-kpis').insertAdjacentHTML('afterbegin',`<div class="alert warn" style="grid-column:1/-1;"><span>⏳</span><span>Loading this period from Clover: <b>${num(got)} of ${num(R.days)} days</b> in so far. These totals are <b>not final</b> yet. The page updates by itself every 20 seconds; a full year takes a few minutes the first time, then it's instant.</span></div>`);}
   $('fr-tender').innerHTML=C?mixBars(C.tender,TENDER_NAME,TENDER_COLOR):'<div class="empty">This store has no Clover connection yet.</div>';
   $('fr-channel').innerHTML=C?mixBars(C.channel,CH_NAME,CH_COLOR,C.channelOrders):'<div class="empty">—</div>';
   const days=(A.daily||[]);

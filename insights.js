@@ -229,7 +229,8 @@ module.exports = function setupInsights(ctx) {
     // all sales (Clover)
     let allS = { enabled: false };
     if (cloverSales && cloverSales.range) {
-      const R2 = await cloverSales.range(prevFrom, to, stores);
+      // While the background fill runs, answer from what's saved; a long period reads only a few days now so the page answers quickly
+      const R2 = await cloverSales.range(prevFrom, to, stores, rangeFill ? 0 : (n > 92 ? 15 : 90));
       if (R2.enabled && R2.enabled.length) {
         const pick = (a, b) => { const acc = allBlank(); for (const l of stores) for (let k = a; k <= b; k = addDays(k, 1)) allAdd(acc, (R2.byDay[l] || {})[k]); return allFin(acc); };
         allS = { enabled: true, status: R2.status, cur: pick(from, to), prev: pick(prevFrom, prevTo), byStore: {}, daily: [], missing: R2.missing.filter(m => m.day >= from), prevMissing: R2.missing.filter(m => m.day < from).length };
@@ -241,7 +242,8 @@ module.exports = function setupInsights(ctx) {
           allS.daily.push(row);
         }
         // keep filling any days Clover hasn't given us yet, in the background, so the next look is complete
-        if (R2.missing.length && !rangeFill) { rangeFill = cloverSales.range(prevFrom, to, stores, 1000).catch(() => {}).finally(() => { rangeFill = null; }); }
+        // (the asked-for period first, then the period before it that the comparison uses)
+        if (R2.missing.length && !rangeFill) { rangeFill = cloverSales.range(from, to, stores, 1200).then(() => cloverSales.range(prevFrom, prevTo, stores, 1200)).catch(() => {}).finally(() => { rangeFill = null; }); }
       } else allS = { enabled: false, status: R2.status || {} };
     }
     return { success: true, store: store || 'all', storeName: store && store !== 'all' ? shortName(store) : 'All stores', stores: stores.map(l => ({ id: l, name: shortName(l) })),
