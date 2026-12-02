@@ -3393,6 +3393,25 @@ require('./command-extras')({
   emailsSentLast24h, EMAIL_DAILY_LIMIT, phone: (...a) => TVLIVE.phone(...a), fetch, tvlive: TVLIVE,
 });
 
+// ── PRINTED QR SHORT LINKS (table tents, bag cards). Each scan is counted in `qr_scans`. ──
+//   /review/albert  → that store's Google review page      /go/bag → the ordering page, tagged so orders can be traced
+const QR_STORE = { albert: 'albert-st', 'albert-st': 'albert-st', east: 'east-regina', 'east-regina': 'east-regina',
+  beach: 'regina-beach', 'regina-beach': 'regina-beach', wpg: 'winnipeg', winnipeg: 'winnipeg' };
+function countScan(kind, tag) {
+  connectDB().then(db => db && db.collection('qr_scans').insertOne({ kind, tag, at: new Date() })).catch(() => {});
+}
+app.get('/review/:store', (req, res) => {
+  const loc = QR_STORE[String(req.params.store).toLowerCase()];
+  if (!loc) return res.redirect(302, '/');
+  countScan('review', loc);
+  res.redirect(302, reviewUrlFor(loc));
+});
+app.get('/go/:tag', (req, res) => {
+  const tag = String(req.params.tag).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30) || 'qr';
+  countScan('order', tag);
+  res.redirect(302, `/order?utm_source=print&utm_medium=qr&utm_campaign=${encodeURIComponent(tag)}${tag === 'stamps' ? '#stamps' : ''}`);   // /go/stamps opens the stamp card
+});
+
 // ── SPA FALLBACK ───────────────────────────────────────────────
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api/')) return next();
