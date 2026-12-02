@@ -117,6 +117,7 @@ module.exports = function setupCloverSales(ctx) {
       tender: Object.fromEntries(TENDERS.map(k => [k, 0])), channel: Object.fromEntries(CHANNELS.map(k => [k, 0])),
       channelOrders: Object.fromEntries(CHANNELS.map(k => [k, 0])), otherLabels: {}, hours: Array(24).fill(0) };
     const orderSeen = new Map();   // order id -> channel
+    const tix = new Map();         // order id -> one ticket (for the franchise view's order list)
     s.refundsBy = {}; s.firstAt = null; s.lastAt = null;
     for (const p of pays) {
       if (String(p.result || 'SUCCESS').toUpperCase() !== 'SUCCESS') continue;
@@ -132,6 +133,9 @@ module.exports = function setupCloverSales(ctx) {
         orderSeen.set(oid, ch); s.orders++; s.channelOrders[ch]++;
       }
       s.payments++; s.gross += amt; s.tax += tax; s.tips += tip; s.refunds += ref; s.net += net;
+      { const k = tix.get(oid) || (tix.set(oid, { id: oid, num: o.title || null, at: Number(p.createdTime) || null, channel: ch, gross: 0, net: 0, tax: 0, tip: 0, refunded: 0, tenders: {}, staff: (p.employee && p.employee.name) || null, items: [] }), tix.get(oid));
+        k.gross += amt; k.net += net; k.tax += tax; k.tip += tip; k.refunded += ref; k.tenders[t.kind] = (k.tenders[t.kind] || 0) + amt - ref;
+        if (Number(p.createdTime) && (!k.at || Number(p.createdTime) < k.at)) k.at = Number(p.createdTime); }
       const ct = Number(p.createdTime); if (ct) { if (!s.firstAt || ct < s.firstAt) s.firstAt = ct; if (!s.lastAt || ct > s.lastAt) s.lastAt = ct; }
       for (const r of ((p.refunds && p.refunds.elements) || [])) {
         const who = (r.employee && r.employee.name) || (p.employee && p.employee.name) || 'Unknown';
@@ -150,10 +154,29 @@ module.exports = function setupCloverSales(ctx) {
     for (const k in s.otherLabels) s.otherLabels[k] = d2(s.otherLabels[k]);
     s.hours = s.hours.map(d2);
     for (const k in s.refundsBy) s.refundsBy[k].amount = d2(s.refundsBy[k].amount);
-    try { s.items = itemsOf(await ordersBetween(loc, from, to)); s.itemsV = 1; } catch (e) { s.itemsError = e.message; s.itemsV = 1; }   // don't re-read a day forever if Orders: read is missing
+    try {
+      const ords = await ordersBetween(loc, from, to);
+      s.items = itemsOf(ords); s.itemsV = 1;
+      for (const o of ords) {   // what was on each ticket
+        const k = tix.get(o.id); if (!k) continue;
+        const c = {};
+        for (const li of ((o.lineItems && o.lineItems.elements) || [])) { const n = String(li.name || '').trim(); if (n && !TAX_LINE.test(n)) c[n] = (c[n] || 0) + 1; }
+        k.items = Object.entries(c).map(([n, q]) => (q > 1 ? `${q} × ${n}` : n));
+        if (!k.num && o.title) k.num = o.title;
+      }
+    } catch (e) { s.itemsError = e.message; s.itemsV = 1; }   // don't re-read a day forever if Orders: read is missing
+    // Tickets go in their own collection (clover_tickets), not in clover_daily, so the daily totals stay small
+    const tickets = [...tix.values()].sort((a, b) => (b.at || 0) - (a.at || 0)).map(k => ({ ...k, gross: d2(k.gross), net: d2(k.net), tax: d2(k.tax), tip: d2(k.tip), refunded: d2(k.refunded),
+      tenders: Object.fromEntries(Object.entries(k.tenders).map(([a, v]) => [a, d2(v)])) }));
+    Object.defineProperty(s, 'tickets', { value: tickets, enumerable: false });
     s.final = Date.now() > dayStart(addDays(key, 1), tz) + 3600e3;   // an hour after close, the day is done
     s.at = new Date();
     return s;
+  }
+
+  async function saveTickets(database, s) {
+    if (!database || !s || !s.tickets) return;
+    try { await database.collection('clover_tickets').updateOne({ _id: `${s.loc}|${s.day}` }, { $set: { loc: s.loc, day: s.day, tickets: s.tickets, at: new Date() } }, { upsert: true }); } catch (e) {}
   }
 
   async function websiteIdsFor(database, loc, key) {
@@ -176,6 +199,7 @@ module.exports = function setupCloverSales(ctx) {
         try {
           const tz = tzOf(loc), key = bizKey(Date.now(), tz);
           today[loc] = await summarize(loc, key, await websiteIdsFor(database, loc, key));
+          await saveTickets(database, today[loc]);
           // yesterday until it is final, then backfill up to 5 missing days per run
           const have = new Set((await col.find({ loc, final: true, itemsV: 1, day: { $gte: addDays(key, -62) } }, { projection: { day: 1 } }).toArray()).map(r => r.day));
           let filled = 0;
@@ -183,6 +207,7 @@ module.exports = function setupCloverSales(ctx) {
             const k = addDays(key, -i); if (have.has(k)) continue;
             const s = await summarize(loc, k, await websiteIdsFor(database, loc, k));
             await col.updateOne({ _id: `${loc}|${k}` }, { $set: s }, { upsert: true });
+            await saveTickets(database, s);
             filled++; await sleep(300);
           }
           status[loc] = { ok: true, error: null, at: new Date() };
@@ -232,6 +257,7 @@ module.exports = function setupCloverSales(ctx) {
         try {
           const s = await summarize(l, k, await websiteIdsFor(database, l, k));
           await database.collection('clover_daily').updateOne({ _id: `${l}|${k}` }, { $set: s }, { upsert: true });
+          await saveTickets(database, s);
           (out.byDay[l] || (out.byDay[l] = {}))[k] = s; fetched++;
         } catch (e) { out.missing.push({ loc: l, day: k, error: e.message }); }
       }
@@ -308,5 +334,44 @@ module.exports = function setupCloverSales(ctx) {
     return out;
   }
 
-  return { summary, refresh, range, labour, _test: { tenderOf, dayStart, bizKey, summarize } };
+  // Every ticket of one store's business day, newest first, plus website orders that never reached Clover.
+  async function tickets(loc, day) {
+    if (!LOCATIONS[loc]) throw new Error('Unknown store');
+    const database = await connectDB(); if (!database) throw new Error('Database unavailable');
+    const tz = tzOf(loc), todayK = bizKey(Date.now(), tz);
+    let list = null, source = 'clover';
+    if (!hasClover(loc)) source = 'website';
+    else if (day === todayK && today[loc] && today[loc].tickets) list = today[loc].tickets;
+    else {
+      const doc = await database.collection('clover_tickets').findOne({ _id: `${loc}|${day}` });
+      if (doc && Array.isArray(doc.tickets) && (doc.at && new Date(doc.at).getTime() > dayStart(addDays(day, 1), tz) + 3600e3 || day === todayK)) list = doc.tickets;
+      else if (day <= todayK) {
+        const s = await summarize(loc, day, await websiteIdsFor(database, loc, day));
+        list = s.tickets; await saveTickets(database, s);
+        if (s.final) await database.collection('clover_daily').updateOne({ _id: `${loc}|${day}` }, { $set: s }, { upsert: true });
+      }
+    }
+    // website orders of that day: the ones not in Clover show as their own tickets
+    const from = new Date(dayStart(day, tz)), to = new Date(dayStart(addDays(day, 1), tz));
+    const web = await database.collection('orders').find({ locationId: loc, createdAt: { $gte: from, $lt: to } },
+      { projection: { orderNum: 1, cloverId: 1, total: 1, subtotal: 1, tax: 1, items: 1, createdAt: 1, paidOnline: 1, payment: 1, kitchenStatus: 1, customer: 1, orderType: 1 } }).toArray();
+    const inClover = new Set((list || []).map(t => t.id));
+    const webOnly = web.filter(o => !o.cloverId || !inClover.has(o.cloverId)).map(o => ({ id: 'web-' + o.orderNum, num: o.orderNum, at: new Date(o.createdAt).getTime(), channel: 'website',
+      gross: Number(o.total) || 0, net: Number(o.subtotal) || 0, tax: Number(o.tax) || 0, tip: 0, refunded: 0,
+      tenders: { [o.paidOnline || (o.payment && o.payment.status === 'paid') ? 'online' : 'unpaid']: Number(o.total) || 0 }, staff: null,
+      items: (o.items || []).map(i => ((Number(i.qty) || 1) > 1 ? `${i.qty} × ${i.name}` : i.name)), notInClover: source === 'clover', status: o.kitchenStatus || null }));
+    // label website tickets that did reach Clover with their WO number
+    const byClover = new Map(web.filter(o => o.cloverId).map(o => [o.cloverId, o.orderNum]));
+    const all = [...(list || []).map(t => (byClover.has(t.id) ? { ...t, num: byClover.get(t.id), channel: 'website' } : t)), ...webOnly].sort((a, b) => (b.at || 0) - (a.at || 0));
+    return { store: loc, day, source, status: status[loc] || null, tickets: all, cloverMissing: source === 'clover' && !list };
+  }
+  app.post('/api/clover-sales/tickets', async (req, res) => {
+    const b = req.body || {};
+    if (!isAdmin(b.password)) return res.status(401).json({ success: false, error: 'Wrong password' });
+    if (!/^\d{4}-\d\d-\d\d$/.test(String(b.day || ''))) return res.status(400).json({ success: false, error: 'Pick a day' });
+    try { res.json({ success: true, ...(await tickets(String(b.store), String(b.day))) }); }
+    catch (e) { res.status(500).json({ success: false, error: e.message }); }
+  });
+
+  return { summary, refresh, range, labour, tickets, _test: { tenderOf, dayStart, bizKey, summarize } };
 };

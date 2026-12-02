@@ -69,7 +69,7 @@ module.exports = function setupCommandExtras(ctx) {
   async function settings() {
     const db = await connectDB();
     const d = db ? await db.collection('settings').findOne({ key: 'command_center' }) : null;
-    return { goals: (d && d.goals) || {}, costs: { ...DEFAULT_COSTS, ...((d && d.costs) || {}) }, wages: (d && d.wages) || {}, fixed: (d && d.fixed) || {} };
+    return { goals: (d && d.goals) || {}, costs: { ...DEFAULT_COSTS, ...((d && d.costs) || {}) }, wages: (d && d.wages) || {}, fixed: (d && d.fixed) || {}, royalty: (d && d.royalty) || {}, adFund: (d && d.adFund) || {} };
   }
   const num = (v, lo, hi) => { if (v === '' || v === null || v === undefined) return null; const n = Number(v); return isFinite(n) && n >= lo && n <= hi ? n : null; };
 
@@ -598,6 +598,8 @@ module.exports = function setupCommandExtras(ctx) {
     }
     if (b.costs) { const c = { ...cur.costs }; for (const [k, lo, hi] of [['wingLb', 0, 50], ['wingsPerLb', 1, 30], ['foodPct', 0, 100], ['packPerOrder', 0, 20], ['appFeePct', 0, 60]]) if (k in b.costs) c[k] = num(b.costs[k], lo, hi); set.costs = c; }
     if (b.wages) { const w = { ...cur.wages }; for (const l of STORES()) if (l in b.wages) w[l] = num(b.wages[l], 0, 200); set.wages = w; }
+    if (b.royalty) { const r = { ...cur.royalty }; for (const l of STORES()) if (l in b.royalty) r[l] = num(b.royalty[l], 0, 50); set.royalty = r; }
+    if (b.adFund) { const r = { ...cur.adFund }; for (const l of STORES()) if (l in b.adFund) r[l] = num(b.adFund[l], 0, 50); set.adFund = r; }
     if (b.fixed) { const f = { ...cur.fixed }; for (const l of STORES()) if (l in b.fixed) f[l] = num(b.fixed[l], 0, 1e6); set.fixed = f; }
     const db = await connectDB(); if (!db) return res.status(503).json({ error: 'Database unavailable' });
     await db.collection('settings').updateOne({ key: 'command_center' }, { $set: { key: 'command_center', ...set, updatedAt: new Date() } }, { upsert: true });
