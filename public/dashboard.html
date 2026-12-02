@@ -483,7 +483,7 @@ body.report #alerts{display:none;}
       <div class="row r3">
         <div class="panel"><div class="ph"><div class="pt">BEST SELLERS</div><div class="ps" id="r-items-s">Website</div></div><div class="pb" id="r-items"></div></div>
         <div class="panel"><div class="ph"><div class="pt">DEALS</div><div class="ps" id="r-deals-s">Website</div></div><div class="pb" id="r-deals"></div></div>
-        <div class="panel"><div class="ph"><div class="pt">TOP FLAVOURS</div><div class="ps">Website</div></div><div class="pb" id="r-flav"></div></div>
+        <div class="panel"><div class="ph"><div class="pt">TOP FLAVOURS</div><div class="ps" id="r-flav-s">Website</div></div><div class="pb" id="r-flav"></div></div>
       </div>
       <div class="panel"><div class="ph"><div class="pt">TOP CUSTOMERS</div><div class="ps" id="r-cust-s">Website</div></div><div class="pb" id="r-cust"></div></div>
     </section>
@@ -891,7 +891,7 @@ const SRC_ITEMS={clover:'Every sale: in store, website & apps (Clover)',website:
 const srcNote=k=>`<div class="ps" style="margin-top:.6rem;">${esc(SRC_ITEMS[(D.itemsSource||{})[k]]||'Website orders only')}</div>`;
 function renderItems(){$('items').innerHTML=rankList(D.items[seg.items],r=>r.sales,r=>`${money(r.sales)}<small>${num(r.qty)} sold</small>`)+srcNote(seg.items);}
 function renderDeals(){$('deals').innerHTML=rankList(D.deals[seg.deals],r=>r.sales,r=>`${money(r.sales)}<small>${num(r.orders)} sold</small>`)+srcNote(seg.deals);}
-function renderFlavours(){$('flavours').innerHTML=rankList(D.flavours[seg.flavours],r=>r.count,r=>`${num(r.count)}<small>orders</small>`);}
+function renderFlavours(){$('flavours').innerHTML=rankList(D.flavours[seg.flavours],r=>r.count,r=>`${num(r.count)}<small>orders</small>`)+`<div class="ps" style="margin-top:.6rem;">${esc(SRC_ITEMS[(D.flavoursSource||{})[seg.flavours]]||'Website orders only')}</div>`;}
 function renderMoney(){
   const T=D.today;
   $('money').innerHTML=`<div class="tiles">
@@ -1068,7 +1068,7 @@ function renderReport(){
   $('r-dow').innerHTML=R.days<7?'<div class="empty">Pick 7 days or more to compare weekdays.</div>':'<div class="rank">'+[1,2,3,4,5,6,0].map(d=>`<div class="rk"><span class="i">${nm[d].slice(0,2)}</span><div class="nm"><div>${nm[d]}${d===best?' 🏆':''}</div><div class="tr"><span style="width:${avg[d]/am*100}%;background:${d===best?'var(--green)':'var(--yellow)'}"></span></div></div><div class="vv">${money(avg[d])}</div></div>`).join('')+'</div>';
   $('r-items').innerHTML=rankList(W.items,r=>r.sales,r=>`${money(r.sales)}<small>${r.qty} sold</small>`);$('r-items-s').textContent=$('r-deals-s').textContent=SRC_ITEMS[W.itemsSource]||'Website';
   $('r-deals').innerHTML=rankList(W.deals,r=>r.sales,r=>`${money(r.sales)}<small>${r.orders} orders</small>`);
-  $('r-flav').innerHTML=rankList(W.flavours,r=>r.count,r=>`${num(r.count)}<small>orders</small>`);
+  $('r-flav').innerHTML=rankList(W.flavours,r=>r.count,r=>`${num(r.count)}<small>orders</small>`);$('r-flav-s').textContent=SRC_ITEMS[W.flavoursSource]||'Website';
   $('r-cust').innerHTML=W.customers.top.length?`<table class="tbl"><tr><th>Customer</th><th>Orders</th><th>Spend</th></tr>`+W.customers.top.map(c=>`<tr><td class="nm">${esc(c.name)} <span class="flat" style="font-weight:400;font-size:.74rem;">${esc(c.store)}</span></td><td>${c.orders}</td><td class="y">${money2(c.spend)}</td></tr>`).join('')+'</table>':'<div class="empty">No website customers in this period.</div>';
 }
 function downloadReport(){

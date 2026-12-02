@@ -74,7 +74,7 @@ module.exports = function setupCloverSales(ctx) {
   async function ordersBetween(loc, from, to) {
     const out = [];
     for (let page = 0; page < 30; page++) {
-      const q = `filter=${encodeURIComponent('createdTime>=' + from)}&filter=${encodeURIComponent('createdTime<' + to)}&expand=lineItems&limit=1000&offset=${page * 1000}`;
+      const q = `filter=${encodeURIComponent('createdTime>=' + from)}&filter=${encodeURIComponent('createdTime<' + to)}&expand=${encodeURIComponent('lineItems,lineItems.modifications')}&limit=1000&offset=${page * 1000}`;
       const d = await get(loc, `/orders?${q}`);
       const el = Array.isArray(d.elements) ? d.elements : [];
       out.push(...el);
@@ -156,7 +156,18 @@ module.exports = function setupCloverSales(ctx) {
     for (const k in s.refundsBy) s.refundsBy[k].amount = d2(s.refundsBy[k].amount);
     try {
       const ords = await ordersBetween(loc, from, to);
-      s.items = itemsOf(ords); s.itemsV = 1;
+      s.items = itemsOf(ords); s.itemsV = 2;
+      // flavours: Clover rings the sauce/rub as a modifier on the wing button (counted once per line item)
+      s.mods = {};
+      for (const o of ords) {
+        if (/deleted|void/i.test(String(o.state || '')) || !(o.state === 'locked' || /paid/i.test(String(o.paymentState || '')))) continue;
+        for (const li of ((o.lineItems && o.lineItems.elements) || [])) {
+          if (li.refunded) continue;
+          const names = new Set(((li.modifications && li.modifications.elements) || []).map(m => String(m.name || '').trim()).filter(Boolean));
+          if (li.note) names.add(String(li.note).trim().slice(0, 80));
+          for (const n of names) s.mods[n] = (s.mods[n] || 0) + 1;
+        }
+      }
       for (const o of ords) {   // what was on each ticket
         const k = tix.get(o.id); if (!k) continue;
         const c = {};
@@ -164,7 +175,7 @@ module.exports = function setupCloverSales(ctx) {
         k.items = Object.entries(c).map(([n, q]) => (q > 1 ? `${q} × ${n}` : n));
         if (!k.num && o.title) k.num = o.title;
       }
-    } catch (e) { s.itemsError = e.message; s.itemsV = 1; }   // don't re-read a day forever if Orders: read is missing
+    } catch (e) { s.itemsError = e.message; s.itemsV = 2; }   // don't re-read a day forever if Orders: read is missing
     // Tickets go in their own collection (clover_tickets), not in clover_daily, so the daily totals stay small
     const tickets = [...tix.values()].sort((a, b) => (b.at || 0) - (a.at || 0)).map(k => ({ ...k, gross: d2(k.gross), net: d2(k.net), tax: d2(k.tax), tip: d2(k.tip), refunded: d2(k.refunded),
       tenders: Object.fromEntries(Object.entries(k.tenders).map(([a, v]) => [a, d2(v)])) }));
@@ -201,7 +212,7 @@ module.exports = function setupCloverSales(ctx) {
           today[loc] = await summarize(loc, key, await websiteIdsFor(database, loc, key));
           await saveTickets(database, today[loc]);
           // yesterday until it is final, then backfill up to 5 missing days per run
-          const have = new Set((await col.find({ loc, final: true, itemsV: 1, day: { $gte: addDays(key, -62) } }, { projection: { day: 1 } }).toArray()).map(r => r.day));
+          const have = new Set((await col.find({ loc, final: true, itemsV: 2, day: { $gte: addDays(key, -62) } }, { projection: { day: 1 } }).toArray()).map(r => r.day));
           let filled = 0;
           for (let i = 1; i <= 62 && filled < 6; i++) {
             const k = addDays(key, -i); if (have.has(k)) continue;
