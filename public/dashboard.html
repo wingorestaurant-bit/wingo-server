@@ -413,6 +413,9 @@ body.report #alerts{display:none;}
 
     <!-- MARKETING -->
     <section class="view" id="v-marketing">
+      <div class="panel" style="margin-bottom:1rem;"><div class="ph"><div><div class="pt">IS IT WORKING?</div><div class="ps">What each idea cost you and what it brought in</div></div>
+        <select id="w-days" onchange="loadWorking()" style="font:inherit;padding:.3rem .5rem;"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></div>
+        <div class="pb" id="x-working"></div></div>
       <div class="panel" style="margin-bottom:1rem;"><div class="ph"><div><div class="pt">CAMPAIGN RESULTS</div><div class="ps">48 hours after each post, email or ad vs the same 48 hours a week before</div></div></div>
         <div class="scroll" id="x-camps"></div>
         <div class="pb" style="border-top:1px solid var(--border);">
@@ -568,7 +571,7 @@ const pc=v=>v===null||v===undefined?'—':`<span class="${v>=0?'up':'down'}">${v
 function xsafe(f){try{f();}catch(e){console.warn(e);}}
 function renderExtras(){
   if(REPORT_ON)return;
-  [renderKB,renderGoalMini,renderMenuMargins,renderProfit,frRates,renderLabour,renderRefunds,renderSoldOut,renderStoreCheck,renderDealCard,renderMargin,renderAttach,renderCamps,renderReviews,renderWinback,renderImpact,renderForecast,renderGoals,renderSwift,fillForms].forEach(xsafe);
+  [renderKB,renderGoalMini,renderMenuMargins,renderProfit,frRates,renderLabour,renderRefunds,renderSoldOut,renderStoreCheck,renderDealCard,renderMargin,renderAttach,renderCamps,renderReviews,renderWorking,renderWinback,renderImpact,renderForecast,renderGoals,renderSwift,fillForms].forEach(xsafe);
 }
 function renderKB(){
   const K=X.kitchen||{},C={};(X.storeCheck||[]).forEach(s=>C[s.loc]=s);
@@ -747,6 +750,25 @@ function renderReviews(){const R=X.reviews;if(!R)return;
   if(R.configured===false){$('x-reviews').innerHTML='<div class="empty">Needs a Google Places API key on the server (GOOGLE_PLACES_API_KEY in Railway). Once it\'s there, ratings and the newest reviews show here and 1★/2★ reviews go to your phone.</div>';return;}
   $('x-reviews').innerHTML=R.stores.map(s=>`<div style="margin-bottom:.8rem;"><div class="dr"><span>${sw(s.store)}<b>${esc(s.store)}</b> ${s.rating?`${s.rating.toFixed(1)} ${stars(s.rating)}`:''}</span><span class="ps">${num(s.total)} reviews${s.newThisWeek?` · <span class="up">+${s.newThisWeek} this week</span>`:''}</span></div>
     ${s.error?`<div class="ps y">${esc(s.error)}</div>`:''}${(s.reviews||[]).slice(0,3).map(v=>`<div class="rv">${stars(v.rating)} <b>${esc(v.author)}</b> <span class="ps">${esc(v.ago||'')}</span><div>${esc(v.text||'')}</div></div>`).join('')}</div>`).join('');}
+// ── Is it working? ──
+let WK=null;
+async function loadWorking(){try{WK=await api('/api/command/working',{days:Number($('w-days').value)});renderWorking();}catch(e){$('x-working').innerHTML='<div class="empty">'+esc(e.message)+'</div>';}}
+function renderWorking(){const W=(WK&&WK.days==Number($('w-days').value))?WK:X.working;if(!W||W.error){$('x-working').innerHTML='<div class="empty">—</div>';return;}
+  const vc={good:'g',ok:'y',bad:'r',wait:'ps',off:'ps'};
+  const badge=v=>`<div class="${vc[v.tag]||''}" style="font-weight:600;margin-top:.15rem;">${v.tag==='good'?'✅ ':v.tag==='bad'?'⚠️ ':v.tag==='ok'?'🟡 ':'⏳ '}${esc(v.text)}</div>`;
+  const big=(v,c)=>`<span style="font-family:var(--fd);font-size:1.35rem;" class="${c||''}">${v}</span>`;
+  const row=(icon,name,sub,cells,v)=>`<div style="padding:.7rem 0;border-bottom:1px solid var(--border);"><div class="dr"><span><b>${icon} ${name}</b> <span class="ps">${sub}</span></span></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.5rem;margin-top:.35rem;">${cells.map(c=>`<div><div class="ps">${c[0]}</div>${big(c[1],c[2])}</div>`).join('')}</div>${badge(v)}</div>`;
+  const wb=W.winback,bd=W.birthday,pr=W.print,ru=W.rule;
+  let h=row('💌','Win-back emails','10% → free side → last call',[['Sent',num(wb.sent)],['Came back',num(wb.back)+` <span class="ps">${wb.rate}%</span>`,'g'],['Discounts given',money2(wb.cost),'r'],['Their orders',money2(wb.sales),'g']],wb.verdict);
+  if(wb.steps&&wb.steps.some(x=>x.sent))h+='<div class="ps" style="padding:.35rem 0 .2rem;">By email: '+wb.steps.map(x=>`${['','① 10%','② free side','③ last call'][x.step]} ${x.back}/${x.sent} back`).join(' · ')+'</div>';
+  h+=row('🎂','Birthday wings + cookie dough',`${num(bd.members)} member${bd.members===1?'':'s'} gave a birthday`,[['Sent',num(bd.sent)],['Used it',num(bd.back),'g'],['Free food given',money2(bd.cost),'r'],['Their orders',money2(bd.sales),'g']],bd.verdict);
+  h+=row('🖨️','Printed QR codes','bag cards, stickers, table tents',[['Scans',num(pr.scans)],['Review scans',num(pr.reviewScans)],['Orders from QR',num(pr.orders),'g'],['Their sales',money2(pr.sales),'g']],pr.verdict);
+  if(pr.tags.length)h+='<div class="ps" style="padding:.35rem 0 .2rem;">'+pr.tags.map(t=>`${esc(t.tag)}: ${t.scans} scan${t.scans===1?'':'s'}${t.orders?` → ${t.orders} order${t.orders===1?'':'s'} (${money(t.sales)})`:''}`).join(' · ')+'</div>';
+  h+=row('✂️','Discounts on full-price items only','late night 10% and first order 15% skip daily deals',[['Orders trimmed',num(ru.orders)],['Discounts still given',money2(ru.given)],['Money kept',money2(ru.kept),'g']],ru.verdict);
+  const est=(wb.estimated||0)+(bd.estimated||0);
+  h+=`<div class="ps" style="margin-top:.6rem;">Sales are before tax, after discounts. Some people who came back might have ordered anyway, so a high number here is the best sign. ${est?est+' older offer'+(est===1?'':'s')+' estimated from the order total. ':''}QR orders count from today on.</div>`;
+  $('x-working').innerHTML=h;}
 function renderWinback(){const W=X.winback;if(!W||W.error){$('x-winback').innerHTML='<div class="empty">—</div>';return;}
   const T=W.today||{sent:0,back:0,revenue:0,byStore:[]};
   $('x-winback').innerHTML=`<div class="tiles" style="margin-bottom:.7rem;"><div class="tile"><div class="ps">Sent today</div><div style="font-family:var(--fd);font-size:1.6rem;" class="y">${num(T.sent)}</div><div class="ps">${T.byStore.length?T.byStore.map(b=>esc(b.store)+' '+b.sent).join(' · '):(T.lastSentAt?'last sent '+when(T.lastSentAt):'none sent yet')}</div></div>

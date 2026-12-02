@@ -1273,6 +1273,9 @@ app.post('/api/orders', async (req, res) => {
           ? ('🏆 FREE WINGS WINNER · ' + contestRedemption.label + ' · ' + (notes || ''))
           : (notes || '')),
         subtotal: Number(subtotal), tax: finalTax, total: finalTotal, discounts,
+        // where the visit came from (utm_source / utm_campaign, e.g. print + bag for the bag-card QR), for "Is it working?"
+        source: req.body.source && typeof req.body.source === 'object' && req.body.source.s
+          ? { s: String(req.body.source.s).toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30), c: String(req.body.source.c || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40) } : null,
         preOrder: !!preOrder, openTime: openTime || null, cloverId, cloverSuccess,
         paidOnline: !!payment, payment,
         giftCard: gift ? { code: gift.code, amount: gift.amount, due: gift.due } : null,

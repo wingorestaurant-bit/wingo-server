@@ -373,7 +373,7 @@ module.exports = function setupCommandExtras(ctx) {
   async function winback() {
     const db = await connectDB(); if (!db) return null;
     const since = new Date(Date.now() - 90 * DAY);
-    const rows = await db.collection('winbacks').find({ sentAt: { $gte: since } }, { projection: { store: 1, status: 1, sentAt: 1, redeemedAt: 1, orderTotal: 1, name: 1, orderNum: 1 } }).toArray();
+    const rows = await db.collection('winbacks').find({ sentAt: { $gte: since }, kind: { $ne: 'birthday' } }, { projection: { store: 1, status: 1, sentAt: 1, redeemedAt: 1, orderTotal: 1, name: 1, orderNum: 1 } }).toArray();
     const sum = days => {
       const a = Date.now() - days * DAY, r = rows.filter(x => new Date(x.sentAt).getTime() >= a), red = r.filter(x => x.status === 'redeemed');
       return { sent: r.length, back: red.length, rate: r.length ? round2(red.length / r.length * 100) : 0, revenue: round2(red.reduce((s, x) => s + (Number(x.orderTotal) || 0), 0)) };
@@ -390,6 +390,77 @@ module.exports = function setupCommandExtras(ctx) {
     const today = { sent: sentToday.length, back: backToday.length, revenue: round2(backToday.reduce((t, x) => t + (Number(x.orderTotal) || 0), 0)), lastSentAt: lastSent ? new Date(lastSent) : null,
       byStore: Object.entries(sentToday.reduce((m, x) => (m[x.store] = (m[x.store] || 0) + 1, m), {})).map(([l, n]) => ({ store: shortName(l), sent: n })) };
     return { today, d30: sum(30), d90: sum(90), byStore: Object.values(byStore).map(e => ({ ...e, revenue: round2(e.revenue), rate: e.sent ? round2(e.back / e.sent * 100) : 0 })), recent };
+  }
+
+  // ── IS IT WORKING? What each money-making idea cost and brought in, last N days ──
+  //   offers:   win-back emails and birthday wings (exact discount from the order itself)
+  //   print:    QR scans (/go/..., /review/...) and website orders that came from a printed QR
+  //   rule:     money kept because late-night 10% / first-order 15% now skip daily deals
+  async function working(days = 30) {
+    const db = await connectDB(); if (!db) return null;
+    const since = new Date(Date.now() - days * DAY);
+    const orders = await db.collection('orders').find({ createdAt: { $gte: since } },
+      { projection: { orderNum: 1, subtotal: 1, discounts: 1, source: 1, total: 1, createdAt: 1, locationId: 1 } }).toArray();
+    const byNum = new Map(orders.map(o => [o.orderNum, o]));
+    const net = o => Math.max(0, (Number(o.subtotal) || 0) - (o.discounts || []).reduce((t, d) => t + (Number(d.amount) || 0), 0));
+    const verdict = (back, kept, cost, sent) => {
+      if (!sent) return { tag: 'off', text: 'Nothing sent yet' };
+      if (!back) return { tag: 'wait', text: 'No orders from it yet' };
+      const r = cost > 0 ? kept / cost : Infinity;
+      return r >= 5 ? { tag: 'good', text: cost > 0 ? `Working: $${r.toFixed(0)} in sales for every $1 off` : 'Working' }
+        : r >= 2 ? { tag: 'ok', text: `OK: $${r.toFixed(1)} in sales for every $1 off` } : { tag: 'bad', text: `Not paying off yet: $${r.toFixed(1)} per $1 off` };
+    };
+
+    // 1+2. offers (win-back steps and birthday)
+    const offers = await db.collection('winbacks').find({ sentAt: { $gte: since } },
+      { projection: { kind: 1, step: 1, status: 1, orderNum: 1, orderTotal: 1, pct: 1, amount: 1 } }).toArray();
+    const offerRow = list => {
+      const back = list.filter(x => x.status === 'redeemed'); let sales = 0, cost = 0, estimated = 0;
+      for (const x of back) {
+        const o = byNum.get(x.orderNum);
+        const d = o && (o.discounts || []).find(d => /welcome back|last call|birthday/i.test(d.name || ''));
+        if (o && d) { sales += net(o); cost += Number(d.amount) || 0; }
+        else {   // order outside the window or not found: estimate from the total
+          const pre = (Number(x.orderTotal) || 0) / 1.11; estimated++;
+          const off = x.amount ? Number(x.amount) : pre * (Number(x.pct) || 10) / (100 - (Number(x.pct) || 10));
+          sales += pre; cost += off;
+        }
+      }
+      return { sent: list.length, back: back.length, rate: list.length ? round2(back.length / list.length * 100) : 0, sales: round2(sales), cost: round2(cost), estimated,
+        verdict: verdict(back.length, sales, cost, list.length) };
+    };
+    const wb = offers.filter(x => x.kind !== 'birthday'), bd = offers.filter(x => x.kind === 'birthday');
+    const winback = { ...offerRow(wb), steps: [1, 2, 3].map(n => ({ step: n, ...offerRow(wb.filter(x => (x.step || 1) === n)) })) };
+    const birthday = { ...offerRow(bd), members: await db.collection('loyalty').countDocuments({ 'birthday.m': { $exists: true } }) };
+    // a gift, so it's judged on how many use it and how big their order is, not sales per $1 off
+    if (birthday.back) birthday.verdict = { tag: birthday.rate >= 10 ? 'good' : 'ok',
+      text: `${birthday.rate}% used it · average order $${((birthday.sales + birthday.cost) / birthday.back).toFixed(2)} before the gift` };
+
+    // 3. print QR codes
+    const scans = await db.collection('qr_scans').find({ at: { $gte: since } }, { projection: { kind: 1, tag: 1 } }).toArray();
+    const tags = {};
+    for (const x of scans) { const k = x.kind === 'review' ? 'review · ' + shortName(x.tag) : x.tag; tags[k] = (tags[k] || 0) + 1; }
+    const printOrders = orders.filter(o => o.source && o.source.s === 'print'), byTag = {};
+    for (const o of printOrders) { const e = byTag[o.source.c || 'qr'] || (byTag[o.source.c || 'qr'] = { orders: 0, sales: 0 }); e.orders++; e.sales += net(o); }
+    const print = { scans: scans.length, orderScans: scans.filter(x => x.kind === 'order').length, reviewScans: scans.filter(x => x.kind === 'review').length,
+      orders: printOrders.length, sales: round2(printOrders.reduce((t, o) => t + net(o), 0)),
+      tags: Object.entries(tags).sort((a, b) => b[1] - a[1]).map(([tag, n]) => ({ tag, scans: n, orders: (byTag[tag] || {}).orders || 0, sales: round2((byTag[tag] || {}).sales || 0) })) };
+    print.verdict = !scans.length ? { tag: 'off', text: 'No scans yet' } : print.orders ? { tag: 'good', text: `${print.orders} order${print.orders === 1 ? '' : 's'} from QR codes` }
+      : { tag: 'wait', text: 'Scans, but no orders from them yet' };
+
+    // 4. late-night / first-order now on full-price items only
+    const RULE = { 'Late Night 10% Off': 0.10, 'First Order 15% Off': 0.15 };
+    let kept = 0, touched = 0, given = 0;
+    for (const o of orders) for (const d of (o.discounts || [])) {
+      const p = RULE[d.name]; if (!p) continue;
+      given += Number(d.amount) || 0;
+      const k = round2(p * (Number(o.subtotal) || 0) - (Number(d.amount) || 0));
+      if (k > 0.01) { kept += k; touched++; }
+    }
+    const rule = { kept: round2(kept), orders: touched, given: round2(given),
+      verdict: kept > 0 ? { tag: 'good', text: `Kept $${round2(kept).toFixed(2)} you'd have given away before` } : { tag: 'wait', text: 'No mixed deal + discount orders yet' } };
+
+    return { days, winback, birthday, print, rule };
   }
 
   // ── Google reviews (needs GOOGLE_PLACES_API_KEY on the server, with "Places API (New)" turned on) ──
@@ -579,6 +650,7 @@ module.exports = function setupCommandExtras(ctx) {
       campaigns: await safe(() => campaigns(ser), []),
       reviews: await safe(() => reviews()),
       winback: await safe(() => winback()),
+      working: await safe(() => working(30)),
       impact: { rows: imp.rows },
       forecast: await safe(() => forecast(ser, imp, cfg.costs), []),
       goals: goals(ser, cfg.goals),
@@ -594,6 +666,12 @@ module.exports = function setupCommandExtras(ctx) {
   app.post('/api/command/extras', async (req, res) => {
     if (!auth(req, res)) return;
     try { res.json(await extras()); } catch (e) { console.warn('Command extras:', e); res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/command/working', async (req, res) => {
+    if (!auth(req, res)) return;
+    const days = [7, 30, 90].includes(Number((req.body || {}).days)) ? Number(req.body.days) : 30;
+    try { res.json(await working(days)); } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
   app.post('/api/command/settings', async (req, res) => {
