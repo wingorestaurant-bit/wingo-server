@@ -382,7 +382,14 @@ module.exports = function setupCommandExtras(ctx) {
     for (const x of rows) { const e = byStore[x.store] || (byStore[x.store] = { store: shortName(x.store), sent: 0, back: 0, revenue: 0 }); e.sent++; if (x.status === 'redeemed') { e.back++; e.revenue += Number(x.orderTotal) || 0; } }
     const recent = rows.filter(x => x.status === 'redeemed').sort((a, b) => new Date(b.redeemedAt) - new Date(a.redeemedAt)).slice(0, 8)
       .map(x => ({ name: String(x.name || 'Customer').split(' ')[0], store: shortName(x.store), at: x.redeemedAt, total: round2(x.orderTotal), orderNum: x.orderNum }));
-    return { d30: sum(30), d90: sum(90), byStore: Object.values(byStore).map(e => ({ ...e, revenue: round2(e.revenue), rate: e.sent ? round2(e.back / e.sent * 100) : 0 })), recent };
+    // today = since 5 AM Regina (the business day), plus who came back today from any earlier email
+    const tz = tzOf('albert-st'), dayFrom = Date.now() - bizMins(Date.now(), tz) * 60e3;
+    const sentToday = rows.filter(x => new Date(x.sentAt).getTime() >= dayFrom);
+    const backToday = rows.filter(x => x.status === 'redeemed' && x.redeemedAt && new Date(x.redeemedAt).getTime() >= dayFrom);
+    const lastSent = rows.reduce((m, x) => Math.max(m, new Date(x.sentAt).getTime() || 0), 0);
+    const today = { sent: sentToday.length, back: backToday.length, revenue: round2(backToday.reduce((t, x) => t + (Number(x.orderTotal) || 0), 0)), lastSentAt: lastSent ? new Date(lastSent) : null,
+      byStore: Object.entries(sentToday.reduce((m, x) => (m[x.store] = (m[x.store] || 0) + 1, m), {})).map(([l, n]) => ({ store: shortName(l), sent: n })) };
+    return { today, d30: sum(30), d90: sum(90), byStore: Object.values(byStore).map(e => ({ ...e, revenue: round2(e.revenue), rate: e.sent ? round2(e.back / e.sent * 100) : 0 })), recent };
   }
 
   // ── Google reviews (needs GOOGLE_PLACES_API_KEY on the server, with "Places API (New)" turned on) ──
