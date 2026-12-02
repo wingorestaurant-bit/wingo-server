@@ -171,6 +171,46 @@ module.exports = function setupInsights(ctx) {
     }
     return Object.values(m).sort((a, b) => b.sales - a.sales).map(e => ({ ...e, sales: round2(e.sales) }));
   }
+  // ── items sold, from EVERY sale ──
+  // A store-day that Clover has read counts every ticket's line items (in store, website and delivery apps:
+  // "WING NIGHT", "AYCE", "3 for $30"...). A store without Clover, or a day Clover hasn't read, counts website orders.
+  // Clover and the website name things differently ("One Order Wings" / "One Order — Wings"), so names are grouped by plain words.
+  const cleanLine = n => String(n || '').trim().replace(/^\?\s*/, '').replace(/\s*\[[^\]]*\]\s*$/, '').replace(/\s*[—-]\s*Order\s*#\d+\s*(\(\d+%\s*OFF\))?\s*$/i, '').trim();
+  const lineKey = n => baseName(cleanLine(n)).toLowerCase().replace(/[^a-z0-9¢]+/g, ' ').trim();
+  function itemLines(S, orders, stores, keysFor) {
+    const lines = []; let clover = 0, website = 0;
+    for (const l of stores) for (const k of keysFor(l)) {
+      const d = S && S.byDay && S.byDay[l] && S.byDay[l][k];
+      if (d && d.itemsV && d.items && Object.keys(d.items).length) {
+        clover++; for (const [name, v] of Object.entries(d.items)) lines.push({ name, qty: Number(v.qty) || 0, sales: Number(v.sales) || 0, clover: true });
+      } else {
+        const os = orders.filter(r => r.loc === l && r.key === k); if (os.length) website++;
+        for (const r of os) for (const it of (r.o.items || [])) { const q = Number(it.qty) || 1; lines.push({ name: it.name, qty: q, sales: (Number(it.price) || 0) * q, clover: false }); }
+      }
+    }
+    return { lines, source: clover && website ? 'mixed' : clover ? 'clover' : 'website' };
+  }
+  function lineItems(lines, n = 10) {
+    const m = {};
+    for (const L of lines) {
+      const k = lineKey(L.name); if (!k || /^(gst|pst|hst|tax)\b/.test(k)) continue;
+      const e = m[k] || (m[k] = { name: baseName(cleanLine(L.name)), qty: 0, sales: 0, names: {} });
+      e.qty += L.qty; e.sales += L.sales; e.names[e.name] = 1;
+    }
+    return Object.values(m).sort((a, b) => b.sales - a.sales).slice(0, n).map(e => ({ name: e.name, qty: Math.round(e.qty * 10) / 10, sales: round2(e.sales) }));
+  }
+  function lineDeals(lines) {
+    const m = {};
+    for (const L of lines) {
+      const d = dealOf(L.name) || (/\b(ayce|all you can eat)\b/i.test(L.name) ? 'All You Can Eat' : null); if (!d) continue;
+      const e = m[d] || (m[d] = { name: d, orders: 0, items: 0, sales: 0 });
+      // a BOGO is two lines (#1 full price, #2 half off): count the deal once
+      const second = /order\s*#\s*[2-9]/i.test(L.name);
+      e.items += L.qty; e.sales += L.sales; if (!second) e.orders += L.qty;
+    }
+    return Object.values(m).sort((a, b) => b.sales - a.sales).map(e => ({ ...e, orders: Math.round(e.orders), items: Math.round(e.items), sales: round2(e.sales) }));
+  }
+
   // ── all-sales (Clover) totals ──
   const ALL_TEN = ['cash', 'debit', 'credit', 'giftcard', 'uber', 'skip', 'doordash', 'other'], ALL_CH = ['instore', 'website', 'uber', 'skip', 'doordash'];
   const allBlank = () => ({ net: 0, gross: 0, tax: 0, tips: 0, refunds: 0, orders: 0, tender: Object.fromEntries(ALL_TEN.map(k => [k, 0])), channel: Object.fromEntries(ALL_CH.map(k => [k, 0])), channelOrders: Object.fromEntries(ALL_CH.map(k => [k, 0])) });
@@ -241,6 +281,9 @@ module.exports = function setupInsights(ctx) {
           row.net = round2(row.net); row.apps = round2(row.apps); row.website = round2(row.website);
           allS.daily.push(row);
         }
+        // items and deals sold: every Clover ticket where Clover has the day, website orders otherwise
+        { const keys = Array.from({ length: n }, (_, i) => addDays(from, i)), IL = itemLines({ byDay: R2.byDay }, cur, stores, () => keys);
+          web.items = lineItems(IL.lines, 15); web.deals = lineDeals(IL.lines); web.itemsSource = IL.source; }
         // keep filling any days Clover hasn't given us yet, in the background, so the next look is complete
         // (the asked-for period first, then the period before it that the comparison uses)
         if (R2.missing.length && !rangeFill) { rangeFill = cloverSales.range(from, to, stores, 1200).then(() => cloverSales.range(prevFrom, prevTo, stores, 1200)).catch(() => {}).finally(() => { rangeFill = null; }); }
@@ -357,7 +400,10 @@ module.exports = function setupInsights(ctx) {
     const dowAvg = Array(7).fill(0).map((_, d) => { const days = daily.filter(x => x.dow === d && x.key !== refKey); return days.length ? round2(days.reduce((s, x) => s + x.sales, 0) / days.length) : 0; });
 
     // items, flavours, deals (last 7 days and today)
-    const itemsAgg = f => aggItems(orders.filter(f)), flavourAgg = f => aggFlavours(orders.filter(f)), dealAgg = f => aggDeals(orders.filter(f));
+    const flavourAgg = f => aggFlavours(orders.filter(f));
+    let CS = null; try { CS = cloverSales ? await cloverSales.summary() : null; } catch (e) {}
+    const lastDays = n => l => Array.from({ length: n }, (_, i) => addDays(todayKey[l], -i));
+    const IL = { today: itemLines(CS, orders, stores, lastDays(1)), week: itemLines(CS, orders, stores, lastDays(7)) };
 
     // customers (website orders, last 60 days)
     const byCust = {};
@@ -451,9 +497,10 @@ module.exports = function setupInsights(ctx) {
         top30, atRisk: { count: atRisk.length, list: atRisk.slice(0, 8).map(c => ({ name: c.name, orders: c.orders, spend: round2(c.spend), lastDays: Math.floor((now - c.last) / DAY), store: shortName(c.store) })) } },
       periods: { wtd, lastWtd, wtdVs: pct(wtd.sales, lastWtd.sales), mtd, lastMtd, mtdVs: pct(mtd.sales, lastMtd.sales), mtdProjected, d7, p7, d7Vs: pct(d7.sales, p7.sales), d30, p30, d30Vs: pct(d30.sales, p30.sales), daysInMonth, dom },
       hourly, daily, dowAvg, monthSales,
-      items: { today: itemsAgg(r => r.ago === 0), week: itemsAgg(r => r.ago >= 0 && r.ago < 7) },
+      items: { today: lineItems(IL.today.lines), week: lineItems(IL.week.lines) },
+      itemsSource: { today: IL.today.source, week: IL.week.source },
       flavours: { week: flavourAgg(r => r.ago >= 0 && r.ago < 7), month: flavourAgg(r => r.ago >= 0 && r.ago < 30) },
-      deals: { today: dealAgg(r => r.ago === 0), week: dealAgg(r => r.ago >= 0 && r.ago < 7) },
+      deals: { today: lineDeals(IL.today.lines), week: lineDeals(IL.week.lines) },
       ops: { late, upcoming },
       extras, alerts, allSales,
     };
