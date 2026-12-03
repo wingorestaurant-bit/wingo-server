@@ -765,6 +765,10 @@ function renderWorking(){const W=(WK&&WK.days==Number($('w-days').value))?WK:X.w
   h+=row('🎂','Birthday wings + cookie dough',`${num(bd.members)} member${bd.members===1?'':'s'} gave a birthday`,[['Sent',num(bd.sent)],['Used it',num(bd.back),'g'],['Free food given',money2(bd.cost),'r'],['Their orders',money2(bd.sales),'g']],bd.verdict);
   h+=row('🖨️','Printed QR codes','bag cards, stickers, table tents',[['Scans',num(pr.scans)],['Review scans',num(pr.reviewScans)],['Orders from QR',num(pr.orders),'g'],['Their sales',money2(pr.sales),'g']],pr.verdict);
   if(pr.tags.length)h+='<div class="ps" style="padding:.35rem 0 .2rem;">'+pr.tags.map(t=>`${esc(t.tag)}: ${t.scans} scan${t.scans===1?'':'s'}${t.orders?` → ${t.orders} order${t.orders===1?'':'s'} (${money(t.sales)})`:''}`).join(' · ')+'</div>';
+  const re=W.reviewEmails;
+  if(re){const nm={confirm:'order confirmation',ready:'ready / on the way',followup:'2-hour follow-up'};
+    h+=`<div style="padding:.7rem 0;border-bottom:1px solid var(--border);"><div class="dr"><span><b>⭐ Google review buttons in emails</b> <span class="ps">clicks that went to your Google review page</span></span><span style="font-family:var(--fd);font-size:1.35rem;" class="g">${num(re.clicks)}</span></div>
+    <div class="ps" style="margin-top:.3rem;">${re.byEmail.map(x=>`${nm[x.via]}: ${x.clicks}`).join(' · ')}${re.byStore.length?' &nbsp;|&nbsp; '+re.byStore.map(x=>`${esc(x.store)} ${x.clicks}`).join(' · '):''}</div></div>`;}
   h+=row('✂️','Discounts on full-price items only','late night 10% and first order 15% skip daily deals',[['Orders trimmed',num(ru.orders)],['Discounts still given',money2(ru.given)],['Money kept',money2(ru.kept),'g']],ru.verdict);
   const est=(wb.estimated||0)+(bd.estimated||0);
   h+=`<div class="ps" style="margin-top:.6rem;">Sales are before tax, after discounts. Some people who came back might have ordered anyway, so a high number here is the best sign. ${est?est+' older offer'+(est===1?'':'s')+' estimated from the order total. ':''}QR orders count from today on.</div>`;

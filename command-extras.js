@@ -437,7 +437,12 @@ module.exports = function setupCommandExtras(ctx) {
       text: `${birthday.rate}% used it · average order $${((birthday.sales + birthday.cost) / birthday.back).toFixed(2)} before the gift` };
 
     // 3. print QR codes
-    const scans = await db.collection('qr_scans').find({ at: { $gte: since } }, { projection: { kind: 1, tag: 1 } }).toArray();
+    const allScans = await db.collection('qr_scans').find({ at: { $gte: since } }, { projection: { kind: 1, tag: 1, via: 1 } }).toArray();
+    const scans = allScans.filter(x => x.kind !== 'review-email');   // printed QR codes only
+    // Google review button clicks from our own emails (order confirmation, ready, follow-up 2 hours later)
+    const mail = allScans.filter(x => x.kind === 'review-email');
+    const reviewEmails = { clicks: mail.length, byEmail: ['confirm', 'ready', 'followup'].map(v => ({ via: v, clicks: mail.filter(x => x.via === v).length })),
+      byStore: Object.entries(mail.reduce((m, x) => (m[x.tag] = (m[x.tag] || 0) + 1, m), {})).map(([l, n]) => ({ store: shortName(l), clicks: n })) };
     const tags = {};
     for (const x of scans) { const k = x.kind === 'review' ? 'review · ' + shortName(x.tag) : x.tag; tags[k] = (tags[k] || 0) + 1; }
     const printOrders = orders.filter(o => o.source && o.source.s === 'print'), byTag = {};
@@ -460,7 +465,7 @@ module.exports = function setupCommandExtras(ctx) {
     const rule = { kept: round2(kept), orders: touched, given: round2(given),
       verdict: kept > 0 ? { tag: 'good', text: `Kept $${round2(kept).toFixed(2)} you'd have given away before` } : { tag: 'wait', text: 'No mixed deal + discount orders yet' } };
 
-    return { days, winback, birthday, print, rule };
+    return { days, winback, birthday, print, rule, reviewEmails };
   }
 
   // ── Google reviews (needs GOOGLE_PLACES_API_KEY on the server, with "Places API (New)" turned on) ──
