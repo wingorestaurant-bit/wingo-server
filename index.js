@@ -1397,6 +1397,12 @@ app.post('/api/orders', async (req, res) => {
 
           ${notes ? `<div style="background:#FFF8EE;border-left:4px solid #F5A800;border-radius:6px;padding:12px 14px;margin-bottom:16px;font-size:13px;color:#555;"><strong style="color:#1A1208;">Your note to kitchen:</strong> ${notes}</div>` : ''}
 
+          <div style="background:white;border:2px dashed #C8B89A;border-radius:8px;padding:16px 18px;margin-bottom:16px;text-align:center;">
+            <div style="font-size:15px;color:#1A1208;font-weight:bold;margin-bottom:4px;">Enjoy your wings! ⭐⭐⭐⭐⭐</div>
+            <div style="font-size:13px;color:#555;line-height:1.5;margin-bottom:12px;">Once you've eaten, a quick Google review helps a local wing spot more than you'd think.</div>
+            <a href="${reviewLink(locationId, 'confirm')}" style="display:inline-block;background:#E8190A;color:white;text-decoration:none;font-weight:bold;font-size:14px;letter-spacing:1px;padding:11px 22px;border-radius:6px;">⭐ Leave a Google review</a>
+          </div>
+
           <div style="text-align:center;padding:12px 0 20px;font-size:13px;color:#666;line-height:1.7;">
             Questions or need to change something?<br>
             <a href="tel:${loc.phone.replace(/\D/g, '')}" style="color:#E8190A;text-decoration:none;font-weight:bold;">📞 ${loc.phone}</a>
@@ -1714,6 +1720,9 @@ app.post('/api/kitchen/order/:id/notify-ready', async (req, res) => {
           <div style="background:white;border:1px solid #C8B89A;border-radius:8px;padding:14px 18px;margin-bottom:16px;text-align:center;">
             <div style="font-size:10px;color:#888;letter-spacing:1.5px;margin-bottom:4px;">ORDER #</div>
             <div style="font-size:24px;color:#E8190A;font-weight:900;letter-spacing:2px;">${order.orderNum}</div>
+          </div>
+          <div style="text-align:center;margin:0 0 16px;font-size:13px;color:#555;line-height:1.6;">
+            Loved it? <a href="${reviewLink(order.locationId || loc, 'ready')}" style="color:#E8190A;font-weight:bold;">⭐ Leave us a Google review</a>. It really helps.
           </div>
           <div style="text-align:center;padding:12px 0 4px;font-size:13px;color:#666;line-height:1.7;">
             ${isDelivery ? 'Delivery running late or something wrong?' : 'Any issues with your order?'}<br>
@@ -2841,7 +2850,7 @@ async function sendDueReviewRequests() {
 
       const token = require('crypto').randomBytes(16).toString('hex');
       const locName = String(LOCATIONS[order.locationId]?.name || order.locationName || '').replace(/\s*\(.*\)\s*$/, '');  // 'East Regina (Wing-O East)' → 'East Regina'
-      const reviewUrl = reviewUrlFor(order.locationId);
+      const reviewUrl = reviewLink(order.locationId, 'followup');   // forwards to the store's Google review page, counted
       const unsubUrl = `https://wingorestaurants.com/api/email/unsubscribe?t=${token}`;
       const first = escHtml(order.customer?.firstName || '');
       await database.collection('review_requests').insertOne({ email_normalized: emailNorm, orderNum: order.orderNum, locationId: order.locationId, token, sent_at: new Date() });
@@ -2853,7 +2862,7 @@ async function sendDueReviewRequests() {
           <div style="background:#0D0D0D;padding:22px;text-align:center;border-bottom:3px double #F5A800;"><h1 style="color:#E8190A;margin:0;letter-spacing:2px;">WING<span style="color:white;">-O</span></h1></div>
           <div style="padding:26px 24px;color:#1A1208;font-size:15px;line-height:1.6;text-align:center;">
             <p style="font-size:19px;font-weight:bold;margin:0 0 10px;">Hey${first ? ' ' + first : ''}! How was everything? 👋</p>
-            <p style="margin:0 0 20px;">Thanks for ordering from <strong>Wing-O ${escHtml(locName)}</strong> (order ${escHtml(order.orderNum)}). We're a local Regina business, and a quick Google review helps more people find us.</p>
+            <p style="margin:0 0 20px;">Thanks for ordering from <strong>Wing-O ${escHtml(locName)}</strong> (order ${escHtml(order.orderNum)}). We're a local prairie business, and a quick Google review helps more people find us.</p>
             <a href="${escHtml(reviewUrl)}" style="display:inline-block;background:#E8190A;color:white;text-decoration:none;font-weight:bold;font-size:17px;letter-spacing:1px;padding:15px 28px;border-radius:6px;">⭐ Leave a Google review</a>
             <p style="margin:22px 0 0;font-size:14px;color:#555;">Something not right? Just reply to this email — it goes straight to the Sauce Boss and we'll make it right.</p>
           </div>
@@ -3400,13 +3409,17 @@ require('./command-extras')({
 //   /review/albert  → that store's Google review page      /go/bag → the ordering page, tagged so orders can be traced
 const QR_STORE = { albert: 'albert-st', 'albert-st': 'albert-st', east: 'east-regina', 'east-regina': 'east-regina',
   beach: 'regina-beach', 'regina-beach': 'regina-beach', wpg: 'winnipeg', winnipeg: 'winnipeg' };
-function countScan(kind, tag) {
-  connectDB().then(db => db && db.collection('qr_scans').insertOne({ kind, tag, at: new Date() })).catch(() => {});
+function countScan(kind, tag, via) {
+  connectDB().then(db => db && db.collection('qr_scans').insertOne({ kind, tag, ...(via ? { via } : {}), at: new Date() })).catch(() => {});
 }
+// Review links in our emails add ?via=confirm|ready|followup; those are counted apart from printed QR codes
+const REVIEW_VIA = ['confirm', 'ready', 'followup'];
+const reviewLink = (locationId, via) => `https://wingorestaurants.com/review/${encodeURIComponent(locationId || 'albert-st')}?via=${via}`;
 app.get('/review/:store', (req, res) => {
   const loc = QR_STORE[String(req.params.store).toLowerCase()];
   if (!loc) return res.redirect(302, '/');
-  countScan('review', loc);
+  const via = REVIEW_VIA.includes(String(req.query.via)) ? String(req.query.via) : null;
+  countScan(via ? 'review-email' : 'review', loc, via);
   res.redirect(302, reviewUrlFor(loc));
 });
 app.get('/go/:tag', (req, res) => {
