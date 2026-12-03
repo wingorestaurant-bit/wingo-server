@@ -11,7 +11,10 @@ import json, html, urllib.parse, os, re, subprocess
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'public')
 SITE = 'https://wingorestaurants.com'
-UPDATED = '2026-11-03'
+UPDATED = '2026-12-03'
+# first published (kept when a page is updated)
+PUBLISHED = {s: '2026-11-03' for s in ('best-wings-regina', 'best-wing-night-deals-regina', 'late-night-food-regina', 'fried-chicken-regina',
+             'best-wings-winnipeg', 'best-wing-night-deals-winnipeg', 'late-night-food-winnipeg', 'fried-chicken-winnipeg')}
 
 CITY_HOURS = [
     (['Monday', 'Tuesday', 'Wednesday'], '11:00', '01:00', 'Mon–Wed', '11 AM – 1 AM'),
@@ -157,6 +160,25 @@ MENU_ITEMS = [('Half order of wings', '$7.99'), ('Full order of wings', '$13.99'
               ('Combo for 1 (wings, fries, pop)', '$17.45'), ('Combo for 4', '$67.99')]
 
 
+GA_TAG = """<!-- Google Analytics (GA4), same property as the ordering page -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-X6MRXWNCSQ"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-X6MRXWNCSQ');</script>"""
+
+# Every guide links to every other guide (Google follows these links; the Winnipeg guides had almost none)
+GUIDES = [('Regina', [('/best-wings-regina', 'Best wings in Regina'), ('/best-wing-night-deals-regina', 'Wing night deals in Regina'),
+                      ('/late-night-food-regina', 'Late night food in Regina'), ('/fried-chicken-regina', 'Fried chicken in Regina')]),
+          ('Winnipeg', [('/best-wings-winnipeg', 'Best wings in Winnipeg'), ('/best-wing-night-deals-winnipeg', 'Wing night deals in Winnipeg'),
+                        ('/late-night-food-winnipeg', 'Late night food in Winnipeg'), ('/fried-chicken-winnipeg', 'Fried chicken in Winnipeg')]),
+          ('Everywhere', [('/all-you-can-eat-wings', 'All-you-can-eat wings (Tuesdays)'), ('/menu', 'Menu & prices'), ('/flavours', 'Every flavour'),
+                          ('/gift-cards', 'Gift cards')])]
+
+
+def guides_block(slug):
+    rows = ''.join(f'<h3>{e(city)}</h3><div class="others">' + ''.join(f'<a href="{h}">{e(t)}</a>' for h, t in links if h != '/' + slug) + '</div>'
+                   for city, links in GUIDES)
+    return f'<article class="post"><h2>Wing-O guides</h2>{rows}</article>'
+
+
 def e(s):
     return html.escape(s, quote=True)
 
@@ -183,6 +205,7 @@ def page(slug, title, desc, h1_html, hero_p, body, ld, crumbs, btns=None, og_typ
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+{GA_TAG}
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>{e(title)}</title>
 <meta name="description" content="{e(desc)}">
@@ -210,6 +233,7 @@ def page(slug, title, desc, h1_html, hero_p, body, ld, crumbs, btns=None, og_typ
 <div class="crumbs">{crumb_html}</div>
 <div class="container">
 {body}
+{guides_block(slug)}
 </div>
 {FOOTER}
 </body>
@@ -229,7 +253,7 @@ def restaurant_ld(L):
         "name": L['name'], "url": f"{SITE}/{L['slug']}",
         # How people actually search for us (Search Console): Wingo, Wingos, Wing O, Wing Os
         "alternateName": [f"Wingo {L['short']}", f"Wingos {L['short']}", f"Wing O {L['short']}"],
-        "image": f"{SITE}/images/logo.jpg", "logo": f"{SITE}/images/logo.jpg",
+        "image": [f"{SITE}/images/email-wings-wide.jpg", f"{SITE}/images/logo.jpg"], "logo": f"{SITE}/images/logo.jpg",
         "telephone": '+1-' + L['phone'],
         "priceRange": "$$",
         "servesCuisine": ["Chicken Wings", "Fried Chicken", "Chicken Fingers", "Burgers"],
@@ -335,7 +359,7 @@ def location_page(L):
 
 def article_ld(slug, headline, desc):
     return {"@context": "https://schema.org", "@type": "BlogPosting", "headline": headline, "description": desc,
-            "datePublished": UPDATED, "dateModified": UPDATED, "mainEntityOfPage": f"{SITE}/{slug}",
+            "datePublished": PUBLISHED.get(slug, UPDATED), "dateModified": UPDATED, "mainEntityOfPage": f"{SITE}/{slug}",
             "image": f"{SITE}/images/logo.jpg",
             "author": {"@type": "Organization", "name": "Wing-O Restaurants", "url": SITE},
             "publisher": {"@type": "Organization", "name": "Wing-O Restaurants", "logo": {"@type": "ImageObject", "url": f"{SITE}/images/logo.jpg"}}}
@@ -380,9 +404,9 @@ def deals_post():
 {rows}
 <h3>Every day — the $10 lunch deal</h3>
 <p>Wings plus small fries, any flavour, for $10. Available 11 AM to 3:30 PM every day, pickup only.</p>
-<h3>Late night — 10% off</h3>
-<p>Ordering after 11 PM? Online orders placed between 11 PM and close get 10% off automatically at checkout.</p>
-<div class="callout"><div class="label">New here?</div>Your first online order gets <strong>15% off automatically</strong> on orders of $25 or more — no code needed.</div>
+<h3>Late night — 10% off full-price items</h3>
+<p>Ordering after 11 PM? Online orders placed between 11 PM and close get 10% off full-price items automatically at checkout (not on daily deals).</p>
+<div class="callout"><div class="label">New here?</div>Your first online order gets <strong>15% off full-price items automatically</strong> on orders of $25 or more — no code needed (not on daily deals).</div>
 <p>Deals can vary by location, so give your nearest Wing-O a call if you want to double-check before you head over.</p>
 <a class="btn" href="/">Order Online</a>
 </article>
@@ -649,7 +673,7 @@ def guide(slug, title, desc, headline, h1, hero, tag, sections, faqs, crumb, loc
     body = f"""<article class="post">
 <span class="post-tag">{tag}</span>
 <h2>{e(headline)}</h2>
-<div class="meta">📅 Updated October 2026</div>
+<div class="meta">📅 Updated December 2026</div>
 {rows}
 <a class="btn" href="/">Order Online</a>
 </article>
@@ -711,7 +735,7 @@ def best_wings_post():
         ('Does Wing-O have dry rubs?', f'Yes. The Rub It list has dry seasonings like Salt & Pepper, Lemon Pepper, Dill Pickle and Cajun, shaken on with no sauce. All {n} sauces and rubs are on the flavours page.'),
         ('Does Wing-O have Honey Dill wings?', 'Yes. Honey Dill is on the menu, along with Creamy Dill Pickle and the Dill Pickle dry rub.'),
         ('Where are Wing-O locations in Regina?', 'Wing-O is at #3 – 155 Albert St N and 534 University Park Drive in Regina, plus a summer location at 110 Centre St in Regina Beach.'),
-        ('Is Wing-O open late?', 'Yes. Regina locations are open until 1 AM Monday to Wednesday and 3 AM Thursday to Sunday. Online orders after 11 PM get 10% off.'),
+        ('Is Wing-O open late?', 'Yes. Regina locations are open until 1 AM Monday to Wednesday and 3 AM Thursday to Sunday. Online orders after 11 PM get 10% off full-price items.'),
         ('Does Wing-O deliver in Regina?', 'Yes. Order at wingorestaurants.com for delivery anywhere in Regina for a flat $5.50, or pickup in about 20 minutes.'),
         ('Is there a wing night in Regina?', 'Thursday is wing night at Wing-O: buy an order of wings and get the second 50% off. Tuesday is all-you-can-eat wings for $28.99 (dine-in, 5–10 PM).'),
     ]
@@ -751,7 +775,7 @@ Want the families instead? <a href="/flavours">Browse by flavour family →</a><
 {img('wings-flying.jpg', 'Wing-O wings mid-toss above a checkered basket', 'Thursday is wing night: second order 50% off.')}
 <h3>Late-night wings in Regina</h3>
 <p>Both Regina stores are open until <strong>1 AM Monday to Wednesday</strong> and <strong>3 AM Thursday to Sunday</strong>.
-Online orders after 11 PM get <strong>10% off</strong> automatically. <a href="/late-night-food-regina">Late-night guide →</a></p>
+Online orders after 11 PM get <strong>10% off full-price items</strong> automatically (not on daily deals). <a href="/late-night-food-regina">Late-night guide →</a></p>
 <h3>Pickup, delivery or dine-in</h3>
 <p>Order at <a href="/order">wingorestaurants.com</a> for pickup in about 20 minutes, or delivery anywhere in Regina for a flat $5.50.
 Feeding a crowd? <a href="/catering.html">Catering trays</a> mix wings, apps and salads.</p>
@@ -769,26 +793,26 @@ Feeding a crowd? <a href="/catering.html">Catering trays</a> mix wings, apps and
 
 def late_night_post():
     return guide('late-night-food-regina', 'Late Night Food in Regina: Wings Open Until 3 AM | Wing-O',
-        'Hungry after midnight in Regina? Wing-O is open until 1 AM Mon–Wed and 3 AM Thu–Sun for wings, burgers and poutine, with 10% off online orders after 11 PM.',
+        'Hungry after midnight in Regina? Wing-O is open until 1 AM Mon–Wed and 3 AM Thu–Sun for wings, burgers and poutine, with 10% off full-price items on online orders after 11 PM.',
         'Late Night Food in Regina: Where to Eat After Midnight', 'Late Night <span>Food</span> in Regina', 'Wings until 3 AM, Thursday to Sunday.', '🌙 Late Night Guide',
         [('Open late, every night', 'Wing-O Albert Street and Wing-O East Regina are open until <strong>1 AM Monday to Wednesday</strong> and until <strong>3 AM Thursday to Sunday</strong>.'),
          ('What to order after midnight', 'Crispy wings in any of our 135+ flavours, fried chicken burgers, loaded poutine, mozza sticks and deep-fried desserts like deep-fried Oreos and Mars bars. <a href="/menu">Full menu →</a>'),
-         ('10% off late-night orders', 'Online orders placed after 11 PM get <strong>10% off automatically</strong> at checkout.'),
+         ('10% off late-night orders', 'Online orders placed after 11 PM get <strong>10% off full-price items automatically</strong> at checkout (not on daily deals).'),
          ('Pickup or delivery', 'Order at wingorestaurants.com for pickup in about 20 minutes, or delivery anywhere in Regina for a flat $5.50.')],
         [('What food is open late in Regina?', 'Wing-O is open until 1 AM Monday to Wednesday and 3 AM Thursday to Sunday at 155 Albert St N and 534 University Park Drive, serving wings, burgers and poutine.'),
-         ('Is there late-night delivery in Regina?', 'Yes. Wing-O delivers anywhere in Regina until close for a flat $5.50, and online orders after 11 PM get 10% off.'),
+         ('Is there late-night delivery in Regina?', 'Yes. Wing-O delivers anywhere in Regina until close for a flat $5.50, and online orders after 11 PM get 10% off full-price items.'),
          ('Where can I get wings at 2 AM in Regina?', 'Wing-O Albert Street and Wing-O East Regina are open until 3 AM Thursday to Sunday.')],
         'Late Night Food in Regina')
 
 
 # ── Winnipeg guides: written for Winnipeg, not copies of the Regina pages ──
-WPG_DEALS = [('Sunday', '89¢ wings', 'Minimum 10. The cheapest way to feed a Jets game crowd.'),
-             ('Monday', 'Boneless wings, second order 50% off', 'Two orders, two flavours, half price on the second.'),
-             ('Tuesday', 'All-you-can-eat wings, $28.99', '5 PM to 10 PM, dine-in only.'),
-             ('Wednesday', 'Ribs, second order 50% off', 'Sticky, saucy and tossed in any flavour.'),
-             ('Thursday', 'Wing night: second order 50% off', 'Buy an order of wings and get the second half price. Same deal at our Winnipeg store on Dakota St.'),
-             ('Friday', '3 orders of wings for $30', 'Three full orders, three flavours.'),
-             ('Saturday', '2 burgers for $20', 'Including our hand-breaded fried chicken burgers.')]
+WPG_DEALS = [('Sunday', '89¢ wings', '89¢ a wing, minimum 10 per flavour, up to 3 flavours: 10 wings are $8.90. The cheapest way to feed a Jets game crowd.'),
+             ('Monday', 'Boneless wings, second order 50% off', 'Order #1 $13.99, order #2 $7.00: $20.99 for two orders of boneless, two flavours.'),
+             ('Tuesday', 'All-you-can-eat wings, $28.99', '5 PM to 10 PM, dine-in only. The Winnipeg record is 52 wings. <a href="/all-you-can-eat-wings">How AYCE works →</a>'),
+             ('Wednesday', 'Ribs, second order 50% off', 'Order #1 $13.99, order #2 $7.00: $20.99 for two orders of ribs, tossed in any flavour.'),
+             ('Thursday', 'Wing night: second order 50% off', 'Order #1 $13.99, order #2 $7.00: $20.99 for two orders of wings, two flavours.'),
+             ('Friday', '3 orders of wings for $30', '27 wings, 3 flavours, $30. Pickup and dine-in.'),
+             ('Saturday', '2 burgers for $20', 'Two burgers, including our hand-breaded fried chicken burgers, each with fries and a drink.')]
 
 
 def wpg_best_wings():
@@ -800,26 +824,38 @@ def wpg_best_wings():
          ('More flavours than anyone', f'135+ flavours, with {n} sauces and dry rubs on the current menu, all made from scratch. Honey Dill fans: we have it, plus Creamy Dill Pickle and a Honey Dill burger. <a href="/flavours">See every flavour →</a>'),
          ('The wings', 'Crispy <strong>bone-in</strong> and <strong>boneless wings</strong>: half order $7.99, full order $13.99. Order two to five and pick a different flavour for each. Ribs, chicken fingers and cauliflower wings take every flavour too.'),
          ('The deals', '89¢ wing Sunday, all-you-can-eat Tuesday ($28.99, dine-in) and Thursday Wing Night with the second order 50% off. <a href="/best-wing-night-deals-winnipeg">All Winnipeg deals →</a>'),
-         ('Open late', 'Open until <strong>1 AM Monday to Wednesday</strong> and <strong>3 AM Thursday to Sunday</strong>, with pickup and delivery.')],
+         ('Open late', 'Open until <strong>1 AM Monday to Wednesday</strong> and <strong>3 AM Thursday to Sunday</strong>, with pickup and delivery.'),
+         ('What to order on your first visit', 'Start with a <strong>full order of wings</strong> ($13.99) in Honey Garlic or Honey Dill. Two of you? <strong>Two orders</strong> are $25.99 with a different flavour on each. Not a wing person? <strong>The Dillinator</strong> is a crispy chicken burger with honey dill sauce, pickle chips and Swiss ($18.99 with fries and a drink).'),
+         ('How hot can you go?', f'The {n} flavours run from no heat at all to the Hot As Hell list. The top of the scale is <strong>Dead Angel</strong>, made with Carolina Reaper. Feeling brave? Take on the <a href="/order#lord-of-flames">Lord of Flames challenge</a>: $18.99, and free if you finish.'),
+         ('All-you-can-eat Tuesdays', 'Every Tuesday from 5 PM to 10 PM, all-you-can-eat wings are $28.99 (dine-in). The Winnipeg record so far is <strong>52 wings</strong>. <a href="/all-you-can-eat-wings">How AYCE works →</a>'),
+         ('Game nights and big groups', 'Watching the Jets with the crew? The <strong>Too Much Platter</strong> is 4 orders of wings or ribs with 2 curly fries ($56.99), and the <strong>Combo for 4</strong> ($67.99) adds large fries, gravy, Caesar salad and a 2L pop. <a href="/catering.html">Catering →</a>'),
+         ('In St. Vital, close to south Winnipeg', 'We\'re at 1530 Dakota St in St. Vital, a short drive from nearby neighbourhoods like Meadowood, Dakota Crossing, Southdale, Royalwood and Island Lakes. Order ahead online and it\'s ready when you get here.'),
+         ('Free wings for regulars', 'Join <strong>Saucy Stamps</strong>, our free loyalty card: every order earns a stamp, and 10 stamps get you a free half order of wings.')],
         [('Where can I get good wings in Winnipeg?', 'Wing-O at 1530 Dakota St, Unit 4001 (St. Vital) has 135+ wing flavours, bone-in and boneless wings from $7.99, and stays open until 3 AM Thursday to Sunday.'),
          ('When is Wing-O Winnipeg open?', 'Every day from 11 AM: until 1 AM Monday to Wednesday and until 3 AM Thursday to Sunday.'),
          ('How much are wings at Wing-O Winnipeg?', 'A half order is $7.99 and a full order is $13.99, bone-in or boneless. Same prices as our Regina locations.'),
-         ('What is the phone number for Wing-O Winnipeg?', 'Call 204-255-4055.')],
+         ('What is the phone number for Wing-O Winnipeg?', 'Call 204-255-4055.'),
+         ('Where is Wing-O in Winnipeg?', 'At 1530 Dakota St, Unit 4001, in St. Vital.'),
+         ('Does Wing-O Winnipeg have Honey Dill wings?', 'Yes. Honey Dill is on the menu, plus Creamy Dill Pickle, the Dill Pickle dry rub and The Dillinator burger with honey dill sauce.'),
+         ('What is the hottest wing at Wing-O Winnipeg?', 'Dead Angel, made with Carolina Reaper.'),
+         ('Is there all-you-can-eat wings in Winnipeg?', 'Yes. Every Tuesday from 5 PM to 10 PM for $28.99, dine-in only, at 1530 Dakota St.')],
         'Best Wings in Winnipeg', loc_block=WPG_BOX)
 
 
 def wpg_deals():
     rows = [(d + ' — ' + t, x) for d, t, x in WPG_DEALS] + [
         ('Every day — the $10 lunch', 'Wings plus small fries, any flavour, for $10. 11 AM to 3:30 PM, pickup only.'),
-        ('After 11 PM — 10% off', 'Online orders placed after 11 PM get 10% off automatically.'),
-        ('First online order — 15% off', 'Your first order at wingorestaurants.com gets 15% off automatically on orders of $25 or more.')]
+        ('After 11 PM — 10% off full-price items', 'Online orders placed after 11 PM get 10% off full-price items automatically (not on daily deals).'),
+        ('First online order — 15% off full-price items', 'Your first order at wingorestaurants.com gets 15% off full-price items automatically on orders of $25 or more.')]
     return guide('best-wing-night-deals-winnipeg', 'Wing Night Deals in Winnipeg: 89¢ Wings, AYCE Tuesday & More | Wing-O',
         'Wing-O deals in Winnipeg, day by day: 89¢ wing Sunday, all-you-can-eat Tuesday, Thursday wing night and the $10 lunch at 1530 Dakota St.',
         'Wing Night Deals in Winnipeg, Every Day of the Week', 'Wing Night <span>Deals</span> in Winnipeg', 'Seven days, seven deals at 1530 Dakota St.', '💸 Winnipeg Deals Guide',
         rows,
         [('What night is wing night in Winnipeg at Wing-O?', 'Thursday: buy an order of wings and get the second 50% off. Sunday is 89¢ wings (minimum 10) and Tuesday is all-you-can-eat wings for $28.99, dine-in, 5–10 PM.'),
          ('Where can I get cheap wings in Winnipeg?', 'Wing-O at 1530 Dakota St: 89¢ wings on Sunday (minimum 10) and the $10 lunch (wings and small fries), 11 AM to 3:30 PM daily, pickup.'),
-         ('Is there all-you-can-eat wings in Winnipeg?', 'Yes. Wing-O Winnipeg runs all-you-can-eat wings every Tuesday from 5 PM to 10 PM for $28.99, dine-in only.')],
+         ('Is there all-you-can-eat wings in Winnipeg?', 'Yes. Wing-O Winnipeg runs all-you-can-eat wings every Tuesday from 5 PM to 10 PM for $28.99, dine-in only. The Winnipeg record is 52 wings.'),
+         ('How much is Thursday wing night at Wing-O Winnipeg?', '$13.99 for the first order of wings and $7.00 for the second: $20.99 for two orders, with a different flavour on each.'),
+         ('Where can I get cheap wings on Sunday in Winnipeg?', 'Wing-O at 1530 Dakota St: 89¢ wings every Sunday, minimum 10 per flavour, so 10 wings are $8.90.')],
         'Wing Night Deals in Winnipeg', loc_block=WPG_BOX)
 
 
@@ -829,10 +865,15 @@ def wpg_late_night():
         'Late Night Food in Winnipeg: Wings Until 3 AM', 'Late Night <span>Food</span> in Winnipeg', 'St. Vital wings until 3 AM, Thursday to Sunday.', '🌙 Winnipeg Late Night Guide',
         [('Open until 3 AM', 'Wing-O Winnipeg at <strong>1530 Dakota St, Unit 4001</strong> is open until <strong>1 AM Monday to Wednesday</strong> and <strong>3 AM Thursday to Sunday</strong>.'),
          ('What to order after midnight', 'Wings in any of our 135+ flavours, fried chicken burgers, loaded poutine, mozza sticks and deep-fried Oreos and Mars bars. <a href="/menu">Full menu →</a>'),
-         ('10% off late-night orders', 'Online orders placed after 11 PM get <strong>10% off automatically</strong>.'),
-         ('Pickup or delivery', 'Order at wingorestaurants.com for pickup in about 20 minutes, or delivery for a flat $5.50.')],
+         ('10% off late-night orders', 'Online orders placed after 11 PM get <strong>10% off full-price items automatically</strong> (not on daily deals).'),
+         ('Pickup or delivery', 'Order at wingorestaurants.com for pickup in about 20 minutes, or delivery for a flat $5.50.'),
+         ('Late-night deals', 'Pair the late hours with the deal of the day: Thursday is wing night (second order 50% off), Friday is 3 orders of wings for $30 and Saturday is 2 burgers for $20. <a href="/best-wing-night-deals-winnipeg">All Winnipeg deals →</a>'),
+         ('Something sweet after midnight', 'Deep-fried Oreos (from 99¢), deep-fried cookie dough ($3.50) and deep-fried Mars bars.'),
+         ('Weekend nights', 'Thursday, Friday, Saturday and Sunday we\'re open until <strong>3 AM</strong>, the latest wings in St. Vital. Order ahead online so it\'s hot when you pull up.')],
         [('What food is open late in Winnipeg?', 'Wing-O at 1530 Dakota St is open until 1 AM Monday to Wednesday and 3 AM Thursday to Sunday, serving wings, burgers and poutine.'),
-         ('Where can I get wings at 2 AM in Winnipeg?', 'Wing-O Winnipeg on Dakota St is open until 3 AM Thursday to Sunday.')],
+         ('Where can I get wings at 2 AM in Winnipeg?', 'Wing-O Winnipeg on Dakota St is open until 3 AM Thursday to Sunday.'),
+         ('Is there late-night delivery in Winnipeg?', 'Yes. Order at wingorestaurants.com for delivery for a flat $5.50, and online orders after 11 PM get 10% off full-price items.'),
+         ('What is open late in St. Vital?', 'Wing-O at 1530 Dakota St: wings, fried chicken burgers and poutine until 1 AM Monday to Wednesday and 3 AM Thursday to Sunday.')],
         'Late Night Food in Winnipeg', loc_block=WPG_BOX)
 
 
@@ -843,10 +884,35 @@ def wpg_fried_chicken():
         [('Fried chicken burgers', 'Hand-breaded chicken breast on a toasted bun with fries and a drink: the <strong>Korean Fried Chicken</strong> ($16.49), <strong>The Tough Guy</strong> in Carolina Reaper sauce ($18.99), <strong>The Dillinator</strong> with honey dill ($18.99), <strong>The Buffalo Stampede</strong> ($18.99) and <strong>The Sunset Crunch</strong> ($15.99).'),
          ('Wings and boneless', 'Crispy bone-in and boneless wings in 135+ flavours. Half order $7.99, full $13.99.'),
          ('Chicken fingers', 'Crispy chicken fingers with your choice of dip, $7.99 half or $13.99 full. A safe bet for kids.'),
-         ('Feeding a group', 'Combos run from $17.45 for one to $67.99 for four, and platters mix wings, fingers and sides. <a href="/catering.html">Catering →</a>')],
+         ('Feeding a group', 'Combos run from $17.45 for one to $67.99 for four, and platters mix wings, fingers and sides. <a href="/catering.html">Catering →</a>'),
+         ('The Korean Fried Chicken', 'A 6 oz hand-breaded chicken breast in scratch-made Korean BBQ sauce, with crunchy coleslaw and tangy pickles. $16.49 with fries and a drink.'),
+         ('For the brave: The Tough Guy', 'A crispy 6 oz chicken breast, double-crunched and coated in our blazing Carolina Reaper sauce, with pickles, tomatoes, red onions, romaine and melted Swiss. $18.99 with fries and a drink.'),
+         ('The Manitoba favourite: The Dillinator', 'Double-crunched chicken with honey dill sauce, crunchy pickle chips, romaine and melted Swiss. $18.99 with fries and a drink.'),
+         ('Saturday: 2 burgers for $20', 'Every Saturday, two burgers are $20. <a href="/best-wing-night-deals-winnipeg">All Winnipeg deals →</a>'),
+         ('Not eating chicken?', 'Cauliflower wings take every one of our flavours ($12.99), and saucy ribs are $7.99 for a half order.')],
         [('Where can I get fried chicken burgers in Winnipeg?', 'Wing-O at 1530 Dakota St, Unit 4001 serves five hand-breaded fried chicken burgers, from $15.99, with fries and a drink.'),
-         ('Does Wing-O Winnipeg deliver?', 'Yes. Order at wingorestaurants.com for delivery for a flat $5.50, or pickup in about 20 minutes.')],
+         ('Does Wing-O Winnipeg deliver?', 'Yes. Order at wingorestaurants.com for delivery for a flat $5.50, or pickup in about 20 minutes.'),
+         ('What is the best fried chicken burger at Wing-O?', 'It depends on your heat level: The Dillinator (honey dill) for a prairie classic, The Tough Guy (Carolina Reaper) for the brave, and the Korean Fried Chicken for sweet and savoury.'),
+         ('Where can I get fried chicken in St. Vital?', 'Wing-O at 1530 Dakota St, Unit 4001: wings, boneless wings, chicken fingers and five fried chicken burgers, open until 3 AM Thursday to Sunday.')],
         'Fried Chicken in Winnipeg', loc_block=WPG_BOX)
+
+
+def ayce_page():
+    return guide('all-you-can-eat-wings', 'All You Can Eat Wings in Regina & Winnipeg: $28.99 Tuesdays | Wing-O',
+        'All-you-can-eat wings every Tuesday, 5–10 PM, $28.99 at Wing-O in Regina and Winnipeg. Unlimited wings in 135+ flavours, dine-in. Records: 96 wings (Regina), 52 (Winnipeg).',
+        'All-You-Can-Eat Wings Every Tuesday: How It Works', 'All You Can Eat <span>Wings</span>', 'Tuesdays, 5–10 PM. $28.99. Unlimited wings.', '🍗 Tuesday Deal',
+        [('When and how much', 'Every <strong>Tuesday from 5 PM to 10 PM</strong>, all-you-can-eat wings are <strong>$28.99 per person</strong>, dine-in only.'),
+         ('How it works', 'Pick your starting flavour from our 135+ sauces and dry rubs, and refills come to your table as you go. One person per ticket, no sharing.'),
+         ('The records to beat', 'The Regina record is <strong>96 wings</strong>. The Winnipeg record is <strong>52 wings</strong>. Think you can beat them?'),
+         ('Where', 'All-you-can-eat Tuesday runs at Wing-O in Regina and at 1530 Dakota St in Winnipeg (St. Vital).'),
+         ('Coming with a group?', 'Reserve your all-you-can-eat spot on our website on Tuesdays, and we\'ll have your table ready.'),
+         ('Not a Tuesday?', 'Sunday is 89¢ wings, Thursday is wing night (second order 50% off) and Friday is 3 orders for $30. <a href="/best-wing-night-deals-regina">Regina deals →</a> · <a href="/best-wing-night-deals-winnipeg">Winnipeg deals →</a>')],
+        [('How much is all-you-can-eat wings at Wing-O?', '$28.99 per person, every Tuesday from 5 PM to 10 PM, dine-in only.'),
+         ('Is there all-you-can-eat wings in Regina?', 'Yes. Wing-O runs all-you-can-eat wings every Tuesday from 5 PM to 10 PM for $28.99, dine-in.'),
+         ('Is there all-you-can-eat wings in Winnipeg?', 'Yes. Wing-O at 1530 Dakota St runs all-you-can-eat wings every Tuesday from 5 PM to 10 PM for $28.99, dine-in.'),
+         ('Can I share all-you-can-eat wings?', 'No. All-you-can-eat is one person per ticket, no sharing.'),
+         ('What is the all-you-can-eat wing record at Wing-O?', '96 wings in Regina and 52 wings in Winnipeg.')],
+        'All You Can Eat Wings', loc_block=LOC_BLOCK_ALL)
 
 
 def llms_txt():
@@ -866,13 +932,13 @@ def llms_txt():
 - Bone-in or boneless wings: half order $7.99, full order $13.99. Ribs and chicken fingers the same.
 - Fried chicken burgers $15.99-$18.99 (The Tough Guy with Carolina Reaper, The Dillinator, The Buffalo Stampede, Korean Fried Chicken, The Sunset Crunch), served with fries and a drink.
 - Combos from $17.45 (for 1) to $67.99 (for 4). Platters $29.99-$56.99. Poutine from $8.99.
-- Delivery: $5.50 flat (anywhere in Regina; Winnipeg from 1530 Dakota St). First online order: 15% off orders of $25+. Online orders after 11 PM: 10% off.
+- Delivery: $5.50 flat (anywhere in Regina; Winnipeg from 1530 Dakota St). First online order: 15% off full-price items on orders of $25+. Online orders after 11 PM: 10% off full-price items. Daily deals are not discounted further.
 - Full menu: https://wingorestaurants.com/menu
 
 ## Weekly deals
 - Sunday: 89 cent wings (minimum 10)
 - Monday: boneless wings, second order 50% off
-- Tuesday: all-you-can-eat wings $28.99, 5-10 PM, dine-in
+- Tuesday: all-you-can-eat wings $28.99, 5-10 PM, dine-in (records: 96 wings Regina, 52 Winnipeg). https://wingorestaurants.com/all-you-can-eat-wings
 - Wednesday: ribs, second order 50% off
 - Thursday: wing night, second order of wings 50% off
 - Friday: 3 orders of wings for $30
@@ -908,7 +974,8 @@ SITEMAP_PAGES = [('/', 'daily', '1.0'), ('/order', 'daily', '0.9'), ('/menu', 'w
                  ('/winnipeg', 'weekly', '0.8'), ('/best-wings-regina', 'monthly', '0.7'), ('/best-wing-night-deals-regina', 'weekly', '0.7'),
                  ('/late-night-food-regina', 'monthly', '0.7'), ('/fried-chicken-regina', 'monthly', '0.6'),
                  ('/best-wings-winnipeg', 'monthly', '0.7'), ('/best-wing-night-deals-winnipeg', 'weekly', '0.7'),
-                 ('/late-night-food-winnipeg', 'monthly', '0.7'), ('/fried-chicken-winnipeg', 'monthly', '0.6'), ('/catering.html', 'monthly', '0.6'),
+                 ('/late-night-food-winnipeg', 'monthly', '0.7'), ('/fried-chicken-winnipeg', 'monthly', '0.6'), ('/all-you-can-eat-wings', 'weekly', '0.7'),
+                 ('/gift-cards', 'weekly', '0.8'), ('/catering.html', 'monthly', '0.6'),
                  ('/careers.html', 'monthly', '0.5'), ('/blog.html', 'weekly', '0.5'), ('/faq.html', 'monthly', '0.5')]
 
 
@@ -923,7 +990,7 @@ if __name__ == '__main__':
         open(os.path.join(OUT, L['slug'] + '.html'), 'w').write(location_page(L))
         print('wrote', L['slug'])
     for fn in (deals_post, fried_chicken_post, menu_page, flavours_page, best_wings_post, late_night_post,
-               wpg_best_wings, wpg_deals, wpg_late_night, wpg_fried_chicken, rochdale_page, moose_jaw_page):
+               wpg_best_wings, wpg_deals, wpg_late_night, wpg_fried_chicken, ayce_page, rochdale_page, moose_jaw_page):
         slug, h = fn()
         open(os.path.join(OUT, slug + '.html'), 'w').write(h)
         print('wrote', slug)
