@@ -21,7 +21,7 @@ module.exports = function setupMerch(ctx) {
     { id: 'sauce_boss', name: 'Sauce Boss', blurb: 'The signature. Boss of all sauces.' },
     { id: 'honey_dill', name: 'Honey Dill Is Not A Dip', blurb: "It's a personality. Prairie folk know." },
     { id: 'lord_of_flames', name: 'I Survived The Lord Of Flames', blurb: 'Earned, not bought. (Okay, also bought.)' },
-    { id: 'love_language', name: 'Wing Night Is My Love Language', blurb: 'Thursday, 2nd order 50% off. Romance.' },
+    { id: 'love_language', name: 'Wing Night Is My Love Language', blurb: 'Some people send flowers. We send flats and drums.' },
     { id: 'sauced', name: 'Sauced. Not Sorry.', blurb: 'Says it all.' },
     { id: 'prairie_raised', name: 'Prairie Raised, Sauce Approved', blurb: 'Regina and Winnipeg, represent.' },
   ];
@@ -51,7 +51,8 @@ module.exports = function setupMerch(ctx) {
       if (!d || !GARMENTS[it.garment] || !COLORS[it.color] || !SIZES.includes(it.size) || !(qty >= 1 && qty <= 20)) return { error: 'Something in your cart is no longer available. Please refresh.' };
       const unit = unitPrice(it.garment, it.size);
       lines.push({ design: d.id, designName: d.name, garment: it.garment, garmentName: GARMENTS[it.garment].name, color: it.color, size: it.size, qty, unit, total: unit * qty,
-        printFile: `merch_${d.id}_for-${it.color === 'black' ? 'dark' : 'light'}-shirts.png` });
+        printFront: `merch_chest-logo_for-${it.color === 'black' ? 'dark' : 'light'}-shirts.png`,  // small logo, left chest, ~4 in wide
+        printFile: `merch_${d.id}_for-${it.color === 'black' ? 'dark' : 'light'}-shirts.png` });  // big design on the back
     }
     return { lines, subtotal: lines.reduce((s, l) => s + l.total, 0) };
   }
@@ -153,7 +154,7 @@ module.exports = function setupMerch(ctx) {
     sendEmail({ to: ownerEmail, subject: `👕 Merch order ${ref}: ${money(total)} (${cart.lines.reduce((s, l) => s + l.qty, 0)} item${cart.lines.length > 1 || cart.lines[0].qty > 1 ? 's' : ''})`,
       html: `<div style="font-family:Arial,sans-serif;">
         <p><b>${escHtml(customer.name)}</b> (${escHtml(customer.email)}${customer.phone ? ', ' + escHtml(customer.phone) : ''}) paid ${money(total)}.</p>
-        <p><b>Order at the print shop:</b></p><ul>${cart.lines.map(l => `<li>${lineHtml(l)} · print file <code>${l.printFile}</code></li>`).join('')}</ul>
+        <p><b>Order at the print shop:</b></p><ul>${cart.lines.map(l => `<li>${lineHtml(l)} <br>Front (left chest, ~4 in): <code>${l.printFront}</code> · Back (full size): <code>${l.printFile}</code></li>`).join('')}</ul>
         <p>${deliveryText(order)}.</p><p>Track it at wingorestaurants.com/merch-admin</p></div>` });
     console.log(`👕 Merch order ${ref} ${money(total)}`);
     res.json({ success: true, ref, total, delivery: delivery.type });

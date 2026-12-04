@@ -57,7 +57,7 @@ function render(){
     return '<div class="o '+(o.status==='new'?'new':'')+'"><div class="top"><div><span class="ref">'+esc(o.ref)+'</span> · <b>'+money(o.total)+'</b> <span class="muted">'+new Date(o.createdAt).toLocaleString('en-CA',{ dateStyle:'medium', timeStyle:'short' })+'</span></div>'+
       '<select onchange="setStatus(\''+esc(o.ref)+'\',this.value)">'+ST.statuses.map(function(s){ return '<option'+(o.status===s?' selected':'')+'>'+s+'</option>'; }).join('')+'</select></div>'+
       '<div class="muted">'+esc(o.customer.name)+' · '+esc(o.customer.email)+(o.customer.phone?' · '+esc(o.customer.phone):'')+'</div><div style="font-size:14px;margin-top:4px;">'+where+'</div>'+
-      '<ul>'+o.items.map(function(l){ return '<li>'+l.qty+' × <b>'+esc(l.designName)+'</b> · '+esc(l.garmentName)+' · '+esc(l.color)+' · '+esc(l.size)+' · print file <code>'+esc(l.printFile)+'</code></li>'; }).join('')+'</ul></div>';
+      '<ul>'+o.items.map(function(l){ return '<li>'+l.qty+' × <b>'+esc(l.designName)+'</b> · '+esc(l.garmentName)+' · '+esc(l.color)+' · '+esc(l.size)+'<br>Front (left chest): <code>'+esc(l.printFront||'merch_chest-logo')+'</code> · Back: <code>'+esc(l.printFile)+'</code></li>'; }).join('')+'</ul></div>';
   }).join('') : '<p class="muted">No orders yet.</p>';
 }
 function setStatus(ref, s){ api('/api/merch/admin/status', { ref:ref, status:s }).then(load).catch(function(e){ alert(e.message); }); }
