@@ -3235,6 +3235,11 @@ async function syncCustomerList(database) {
   const wpgCol = database.collection('winnipeg_signups');
   const signups = await wpgCol.find({ unsubscribed: { $ne: true } }, { projection: { email: 1, name: 1, created_at: 1 } }).toArray();
   signups.forEach(s => add(s.email, s.name, s.created_at, 'winnipeg'));
+  // gift card and merch buyers are paying customers too (same 2-year implied consent)
+  (await database.collection('giftcards').find({ 'buyer.email': { $regex: '@' }, createdAt: { $gte: since } }, { projection: { 'buyer.email': 1, 'buyer.name': 1, createdAt: 1 } }).toArray())
+    .forEach(c => c.buyer && add(c.buyer.email, c.buyer.name, c.createdAt, 'giftcard'));
+  (await database.collection('merch_orders').find({ 'customer.email': { $regex: '@' }, createdAt: { $gte: since } }, { projection: { 'customer.email': 1, 'customer.name': 1, createdAt: 1 } }).toArray())
+    .forEach(o => o.customer && add(o.customer.email, o.customer.name, o.createdAt, 'merch'));
 
   // Everyone who unsubscribed from anything Wing-O sends
   const out = new Set((await database.collection('email_optouts').find({}, { projection: { email_normalized: 1 } }).toArray()).map(x => x.email_normalized));
@@ -3370,6 +3375,9 @@ app.get('/api/customers/unsubscribe', async (req, res) => {
   }
 });
 
+
+// ── ONESIGNAL: add new customers to the OneSignal email list every morning (see onesignal-sync.js) ──
+require('./onesignal-sync')({ app, connectDB, customerListCol, isAdmin, fetch });
 
 // ── AUTOMATIONS (staffing guide, win-back emails, auto wait, Clover sold-out sync) ──
 AUTO = require('./automations')({
