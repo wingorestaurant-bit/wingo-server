@@ -151,7 +151,7 @@ FOOTER = """<footer>
 <div><img src="/images/wingo-logo-wide.png" alt="Wing-O" width="480" height="253" style="height:56px;width:auto;display:block;margin:0 auto .5rem;"></div>
 <div>© Wing-O Restaurants · Born in Regina, SK · Now in Winnipeg, MB · More Than Wings</div>
 <div><a href="/regina-albert-st">Albert Street</a> · <a href="/regina-east">East Regina</a> · <a href="/regina-beach">Regina Beach</a> · <a href="/winnipeg">Winnipeg</a></div>
-<div><a href="/">Order Online</a> · <a href="/menu">Menu</a> · <a href="/flavours">Flavours</a> · <a href="/blog.html">Blog</a> · <a href="/faq.html">FAQ</a> · <a href="/catering.html">Catering</a></div>
+<div><a href="/">Order Online</a> · <a href="/menu">Menu</a> · <a href="/flavours">Flavours</a> · <a href="/blog.html">Blog</a> · <a href="/faq.html">FAQ</a> · <a href="/catering.html">Catering</a> · <a href="/merch">Merch</a></div>
 </footer>"""
 
 MENU_ITEMS = [('Half order of wings', '$7.99'), ('Full order of wings', '$13.99'),
@@ -975,7 +975,7 @@ SITEMAP_PAGES = [('/', 'daily', '1.0'), ('/order', 'daily', '0.9'), ('/menu', 'w
                  ('/late-night-food-regina', 'monthly', '0.7'), ('/fried-chicken-regina', 'monthly', '0.6'),
                  ('/best-wings-winnipeg', 'monthly', '0.7'), ('/best-wing-night-deals-winnipeg', 'weekly', '0.7'),
                  ('/late-night-food-winnipeg', 'monthly', '0.7'), ('/fried-chicken-winnipeg', 'monthly', '0.6'), ('/all-you-can-eat-wings', 'weekly', '0.7'),
-                 ('/gift-cards', 'weekly', '0.8'), ('/catering.html', 'monthly', '0.6'),
+                 ('/gift-cards', 'weekly', '0.8'), ('/merch', 'weekly', '0.7'), ('/catering.html', 'monthly', '0.6'),
                  ('/careers.html', 'monthly', '0.5'), ('/blog.html', 'weekly', '0.5'), ('/faq.html', 'monthly', '0.5')]
 
 
