@@ -50,12 +50,23 @@ module.exports = function setupMerch(ctx) {
   };
   // small logo on the wearer's left chest, inside the 12 x 16 in front print area (150 dpi units)
   const CHEST = { area_width: 1800, area_height: 2400, width: 480, height: 248, top: 180, left: 1040, limit_to_print_area: true };
-  const pfHeaders = () => ({ authorization: `Bearer ${PF.key}`, 'content-type': 'application/json', ...(PF.store ? { 'x-pf-store-id': PF.store } : {}) });
+  // An account-wide token must name the store on every call: use PRINTFUL_STORE_ID, or look it up once (/stores).
+  let pfStore = PF.store;
+  async function pfStoreId() {
+    if (pfStore) return pfStore;
+    const r = await fetch(`${PF.api}/stores`, { headers: { authorization: `Bearer ${PF.key}` } });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !Array.isArray(d.result)) return '';            // a single-store token: no store ID needed
+    if (d.result.length > 1) throw new Error(`Your Printful account has ${d.result.length} stores (${d.result.map(x => `${x.name} = ${x.id}`).join(', ')}). Set PRINTFUL_STORE_ID in Railway to the one to use.`);
+    pfStore = d.result[0] ? String(d.result[0].id) : '';
+    return pfStore;
+  }
+  const pfHeaders = async () => { const id = await pfStoreId(); return { authorization: `Bearer ${PF.key}`, 'content-type': 'application/json', ...(id ? { 'x-pf-store-id': id } : {}) }; };
   const variantCache = {};
   async function pfVariant(garment, color, size) {
     const pid = PF.products[garment];
     if (!variantCache[pid]) {
-      const r = await fetch(`${PF.api}/products/${pid}`, { headers: pfHeaders() });
+      const r = await fetch(`${PF.api}/products/${pid}`, { headers: await pfHeaders() });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.result) throw new Error(`Printful catalog ${pid}: ${(d.error && d.error.message) || r.status}`);
       variantCache[pid] = d.result.variants;
@@ -87,7 +98,7 @@ module.exports = function setupMerch(ctx) {
       items.push({ variant_id: await pfVariant(l.garment, l.color, l.size), quantity: l.qty, name: `${l.designName} ${l.garmentName}`, retail_price: (l.unit / 100).toFixed(2),
         files: [{ type: 'front', url: `${PF.base}/merch-print/${l.printFront}`, position: CHEST }, { type: 'back', url: `${PF.base}/merch-print/${l.printFile}` }] });
     }
-    const r = await fetch(`${PF.api}/orders?confirm=${PF.confirm ? 1 : 0}`, { method: 'POST', headers: pfHeaders(),
+    const r = await fetch(`${PF.api}/orders?confirm=${PF.confirm ? 1 : 0}`, { method: 'POST', headers: await pfHeaders(),
       body: JSON.stringify({ external_id: order.ref, shipping: 'STANDARD', recipient, items }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.result) throw new Error((d.error && d.error.message) || d.result || `Printful answered ${r.status}`);
@@ -240,7 +251,7 @@ module.exports = function setupMerch(ctx) {
     const b = req.body || {}; const ext = b.data && b.data.order && b.data.order.external_id;
     if (b.type !== 'package_shipped' || !ext || !/^MERCH-[0-9A-F]{6}$/.test(ext)) return;
     try {
-      const r = await fetch(`${PF.api}/orders/@${ext}`, { headers: pfHeaders() }); const d = await r.json();
+      const r = await fetch(`${PF.api}/orders/@${ext}`, { headers: await pfHeaders() }); const d = await r.json();
       const shipments = (d.result && d.result.shipments) || []; if (!shipments.length) return;
       const db = await connectDB(); const o = await db.collection('merch_orders').findOne({ ref: ext }); if (!o || o.shippedEmailAt) return;
       const t = shipments[shipments.length - 1];
@@ -281,7 +292,7 @@ module.exports = function setupMerch(ctx) {
   app.post('/api/merch/admin/printful-hook', async (req, res) => {
     if (!guard(req, res)) return;
     if (!PF.key) return res.status(400).json({ error: 'Printful is not connected yet (PRINTFUL_API_KEY in Railway).' });
-    const r = await fetch(`${PF.api}/webhooks`, { method: 'POST', headers: pfHeaders(),
+    const r = await fetch(`${PF.api}/webhooks`, { method: 'POST', headers: await pfHeaders(),
       body: JSON.stringify({ url: `${PF.base}/api/merch/printful-hook?k=${hookToken()}`, types: ['package_shipped'] }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) return res.status(400).json({ error: (d.error && d.error.message) || `Printful answered ${r.status}` });
