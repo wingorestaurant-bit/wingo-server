@@ -11,7 +11,7 @@
 <link rel="canonical" href="https://wingorestaurants.com/merch">
 <meta property="og:title" content="Wing-O Merch: wear the sauce">
 <meta property="og:description" content="Napkins Are For Quitters. Wet or Dry? Honey Dill Is Not A Dip. Made to order, ships across Canada.">
-<meta property="og:image" content="https://wingorestaurants.com/images/merch/napkins-black-tee.jpg">
+<meta property="og:image" content="https://wingorestaurants.com/images/merch/napkins-black-tee.jpg?v=prairie1">
 <meta property="og:url" content="https://wingorestaurants.com/merch">
 <link rel="icon" href="/images/wingo-logo-wide.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -152,9 +152,9 @@
       <a class="btn cta" href="#shop">SHOP THE DROP ↓</a>
     </div>
     <div class="stack" aria-hidden="true">
-      <img src="/images/merch/front-black-tee.jpg" alt="">
-      <img src="/images/merch/lord_of_flames-white-hoodie.jpg" alt="">
-      <img src="/images/merch/napkins-black-tee.jpg" alt="">
+      <img src="/images/merch/front-black-tee.jpg?v=prairie1" alt="">
+      <img src="/images/merch/lord_of_flames-white-hoodie.jpg?v=prairie1" alt="">
+      <img src="/images/merch/napkins-black-tee.jpg?v=prairie1" alt="">
       <div class="sticker">MADE TO ORDER · JUST FOR YOU</div>
     </div>
   </div>
@@ -214,7 +214,8 @@ function money(c){ return '$' + (c/100).toFixed(2); }
 try{ CART = JSON.parse(localStorage.getItem('wingo_merch_cart') || '[]') || []; }catch(e){ CART = []; }
 function save(){ try{ localStorage.setItem('wingo_merch_cart', JSON.stringify(CART)); }catch(e){} }
 function unit(g, s){ return CFG.garments[g].price + (CFG.big[s] || 0); }
-function img(d, c, g, side){ return '/images/merch/' + (side === 'front' ? 'front' : d) + '-' + c + '-' + g + '.jpg'; }
+var IMG_V = 'prairie1';   // bump when the photos change (the service worker caches images by URL)
+function img(d, c, g, side){ return '/images/merch/' + (side === 'front' ? 'front' : d) + '-' + c + '-' + g + '.jpg?v=' + IMG_V; }
 
 fetch('/api/merch/config', { cache:'no-store' }).then(function(r){ return r.json(); }).then(function(c){
   CFG = c;
