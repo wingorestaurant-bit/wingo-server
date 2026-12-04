@@ -3381,6 +3381,10 @@ AUTO = require('./automations')({
 GIFT = require('./giftcards')({
   app, connectDB, LOCATIONS, isAdmin, checkKitchenAuth, sendEmail, alertOwner, escHtml, payReady, CLOVER_ECOMM, clientIp, fetch, ownerEmail: ALERT_TO,
 });
+// ── MERCH STORE (/merch, /merch-admin): shirts and hoodies, paid by card like gift cards ──
+require('./merch')({
+  app, connectDB, LOCATIONS, isAdmin, sendEmail, alertOwner, escHtml, payReady, CLOVER_ECOMM, clientIp, fetch, ownerEmail: ALERT_TO,
+});
 
 // ── LORD OF FLAMES CHALLENGE (sign-up with a signed waiver) ──
 require('./challenge')({ app, connectDB, sendEmail, escHtml, clientIp, ownerEmail: ALERT_TO });

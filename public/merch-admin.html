@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Merch Orders | Wing-O</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Playfair+Display:wght@900&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:#F4EBD7;color:#1A1208;font-family:Arial,sans-serif;padding:20px 16px 60px;}
+  .wrap{max-width:1000px;margin:0 auto;}
+  h1{font:900 36px "Playfair Display";color:#E8190A;}
+  .sub{color:#6B5A45;margin-bottom:16px;}
+  input,select{font:16px Arial;padding:9px;border:1.5px solid #C8B89A;background:#fff;}
+  button{font:700 14px Oswald;letter-spacing:1px;padding:9px 14px;background:#1A1208;color:#fff;border:0;cursor:pointer;}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0;}
+  .tile{background:#fff;border:2px solid #1A1208;padding:12px;} .tile b{display:block;font:700 26px Oswald;} .tile span{font-size:12px;color:#6B5A45;letter-spacing:1px;text-transform:uppercase;}
+  .o{background:#fff;border:2px solid #1A1208;padding:12px;margin-bottom:10px;}
+  .o.new{border-color:#E8190A;box-shadow:4px 4px 0 #E8190A;}
+  .top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;}
+  .ref{font:700 16px Oswald;letter-spacing:1px;}
+  .muted{color:#6B5A45;font-size:13px;}
+  ul{margin:8px 0 6px 18px;font-size:14px;} code{background:#F4EBD7;padding:1px 4px;font-size:12px;}
+  .hidden{display:none !important;} .err{color:#C41408;font-weight:700;margin-top:6px;}
+  .toggle{display:flex;gap:8px;align-items:center;margin:6px 0 14px;font-weight:700;}
+  @media (max-width:600px){ .tiles{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>👕 Merch Orders</h1>
+  <p class="sub">Orders from wingorestaurants.com/merch. Order each one at your print shop with the print file shown, then update the status. The customer gets an email when it's marked <b>ready</b> (pickup) or <b>shipped</b>.</p>
+  <div id="login"><input id="pw" type="password" placeholder="Admin password"> <button onclick="login()">OPEN</button><div class="err" id="lerr"></div></div>
+  <div id="app" class="hidden">
+    <label class="toggle"><input type="checkbox" id="on" onchange="toggle()"> Store open (people can order)</label>
+    <div class="tiles" id="tiles"></div>
+    <div id="orders"></div>
+  </div>
+</div>
+<script>
+var PW = '', ST = null;
+function $(id){ return document.getElementById(id); }
+function esc(s){ var d=document.createElement('div'); d.textContent = s==null ? '' : String(s); return d.innerHTML; }
+function money(c){ return '$' + (c/100).toFixed(2); }
+function api(p, b){ return fetch(p, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(Object.assign({ password:PW }, b||{})) })
+  .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error || 'Error'); return d; }); }); }
+function login(){ PW = $('pw').value; load().then(function(){ $('login').classList.add('hidden'); $('app').classList.remove('hidden'); try{ sessionStorage.setItem('wingo_merch_pw', PW); }catch(e){} }).catch(function(e){ $('lerr').textContent = e.message; }); }
+$('pw').addEventListener('keydown', function(e){ if(e.key==='Enter') login(); });
+try{ var s = sessionStorage.getItem('wingo_merch_pw'); if(s){ $('pw').value = s; login(); } }catch(e){}
+function load(){ return api('/api/merch/admin/state').then(function(d){ ST = d; render(); }); }
+function render(){
+  $('on').checked = ST.settings.enabled;
+  $('tiles').innerHTML = '<div class="tile"><b>'+ST.totals.orders+'</b><span>Orders</span></div><div class="tile"><b>'+money(ST.totals.revenue)+'</b><span>Sales (taxes incl.)</span></div><div class="tile"><b>'+ST.totals.open+'</b><span>Still to finish</span></div>';
+  $('orders').innerHTML = ST.orders.length ? ST.orders.map(function(o){
+    var where = o.delivery.type === 'ship' ? '📦 Ship to ' + esc(o.delivery.address.line1) + ', ' + esc(o.delivery.address.city) + ', ' + esc(o.delivery.address.province) + ' ' + esc(o.delivery.address.postal) : '📍 Pick up at ' + esc(o.storeName);
+    return '<div class="o '+(o.status==='new'?'new':'')+'"><div class="top"><div><span class="ref">'+esc(o.ref)+'</span> · <b>'+money(o.total)+'</b> <span class="muted">'+new Date(o.createdAt).toLocaleString('en-CA',{ dateStyle:'medium', timeStyle:'short' })+'</span></div>'+
+      '<select onchange="setStatus(\''+esc(o.ref)+'\',this.value)">'+ST.statuses.map(function(s){ return '<option'+(o.status===s?' selected':'')+'>'+s+'</option>'; }).join('')+'</select></div>'+
+      '<div class="muted">'+esc(o.customer.name)+' · '+esc(o.customer.email)+(o.customer.phone?' · '+esc(o.customer.phone):'')+'</div><div style="font-size:14px;margin-top:4px;">'+where+'</div>'+
+      '<ul>'+o.items.map(function(l){ return '<li>'+l.qty+' × <b>'+esc(l.designName)+'</b> · '+esc(l.garmentName)+' · '+esc(l.color)+' · '+esc(l.size)+'<br>Front (left chest): <code>'+esc(l.printFront||'merch_chest-logo')+'</code> · Back: <code>'+esc(l.printFile)+'</code></li>'; }).join('')+'</ul></div>';
+  }).join('') : '<p class="muted">No orders yet.</p>';
+}
+function setStatus(ref, s){ api('/api/merch/admin/status', { ref:ref, status:s }).then(load).catch(function(e){ alert(e.message); }); }
+function toggle(){ api('/api/merch/admin/settings', { enabled:$('on').checked }).then(function(d){ ST.settings = d.settings; }).catch(function(e){ alert(e.message); }); }
+</script>
+</body>
+</html>
