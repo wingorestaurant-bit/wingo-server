@@ -26,6 +26,26 @@ module.exports = function setupMerch(ctx) {
     { id: 'prairie_raised', name: 'Prairie Raised, Sauce Approved', blurb: 'Regina and Winnipeg, represent.' },
   ];
   const GARMENTS = { tee: { name: 'T-shirt', price: 3499 }, hoodie: { name: 'Hoodie', price: 6499 } };
+  // 🎄 Christmas price on hoodies through Dec 31 (Regina time), then back to the regular price by itself
+  const XMAS = { garment: 'hoodie', price: 5999, until: new Date('2027-01-01T00:00:00-06:00') };
+  const garmentPrice = g => (g === XMAS.garment && Date.now() < XMAS.until.getTime() ? XMAS.price : GARMENTS[g].price);
+  const garmentsNow = () => Object.fromEntries(Object.entries(GARMENTS).map(([k, g]) => [k, { ...g, price: garmentPrice(k), was: garmentPrice(k) < g.price ? g.price : null }]));
+  // Prairie gifts: one-size items sent to Printful as they are. addOn = only sold with a tee or hoodie
+  // (they ship in the same box, so they don't cost a shipping of their own).
+  const ACCESSORIES = [
+    { id: 'trucker', name: 'Prairie Raised Trucker Hat', blurb: 'Leather-look patch, mesh back, snap closure.', price: 3499, addOn: false,
+      pf: { variant: 4811, files: [{ type: 'front_dtf_hat', file: 'merch_acc_trucker_patch.png' }] } },
+    { id: 'beanie', name: 'Prairie Raised Beanie', blurb: 'Embroidered wheat badge. Regina winters, handled.', price: 2499, addOn: false,
+      pf: { variant: 8936, files: [{ type: 'embroidery_front', file: 'merch_acc_beanie_embroidery.png' }], options: [{ id: 'thread_colors', value: ['#A67843', '#CC3333'] }] } },
+    { id: 'enamel_mug', name: 'Sauced. Not Sorry. Camp Mug', blurb: 'Enamel campfire mug, 12 oz.', price: 2499, addOn: false,
+      pf: { variant: 11189, files: [{ type: 'default', file: 'merch_acc_enamel_mug.png' }] } },
+    { id: 'coffee_mug', name: 'Honey Dill Coffee Mug', blurb: '11 oz ceramic. It\'s a personality.', price: 1699, addOn: true,
+      pf: { variant: 1320, files: [{ type: 'default', file: 'merch_acc_coffee_mug.png' }] } },
+    { id: 'ornament', name: 'Prairie Christmas Ornament', blurb: 'Round metal ornament, printed both sides.', price: 1199, addOn: true,
+      pf: { variant: 23136, files: [{ type: 'front', file: 'merch_acc_ornament.png' }, { type: 'back', file: 'merch_acc_ornament.png' }] } },
+    { id: 'koozie', name: 'Prairie Raised Koozie', blurb: 'Keeps the drink cold, the wings hot.', price: 999, addOn: true,
+      pf: { variant: 19461, files: [{ type: 'front', file: 'merch_acc_koozie.png' }, { type: 'back', file: 'merch_acc_koozie.png' }] } },
+  ];
   const COLORS = { black: 'Black', white: 'White' };
   const SIZES = ['S', 'M', 'L', 'XL', '2XL', '3XL'];
   const BIG = { '2XL': 300, '3XL': 500 };          // bigger sizes cost the print shop more
@@ -95,6 +115,12 @@ module.exports = function setupMerch(ctx) {
     }
     const items = [];
     for (const l of order.items) {
+      const acc = l.product && ACCESSORIES.find(a => a.id === l.product);
+      if (acc) {
+        items.push({ variant_id: acc.pf.variant, quantity: l.qty, name: acc.name, retail_price: (l.unit / 100).toFixed(2),
+          files: acc.pf.files.map(f => ({ type: f.type, url: `${PF.base}/merch-print/${f.file}` })), ...(acc.pf.options ? { options: acc.pf.options } : {}) });
+        continue;
+      }
       items.push({ variant_id: await pfVariant(l.garment, l.color, l.size), quantity: l.qty, name: `${l.designName} ${l.garmentName}`, retail_price: (l.unit / 100).toFixed(2),
         files: [{ type: 'front', url: `${PF.base}/merch-print/${l.printFront}`, position: CHEST }, { type: 'back', url: `${PF.base}/merch-print/${l.printFile}` }] });
     }
@@ -121,13 +147,20 @@ module.exports = function setupMerch(ctx) {
       return { error: e.message };
     }
   }
-  const unitPrice = (garment, size) => GARMENTS[garment].price + (BIG[size] || 0);
+  const unitPrice = (garment, size) => garmentPrice(garment) + (BIG[size] || 0);
 
   // the browser's picks → priced lines (anything unknown is rejected)
   function priceCart(items) {
     if (!Array.isArray(items) || !items.length || items.length > 20) return { error: 'Your cart is empty.' };
     const lines = [];
     for (const it of items) {
+      if (it && it.product) {
+        const a = ACCESSORIES.find(x => x.id === it.product); const qty = Math.round(Number(it.qty));
+        if (!a || !(qty >= 1 && qty <= 20)) return { error: 'Something in your cart is no longer available. Please refresh.' };
+        lines.push({ product: a.id, designName: a.name, garmentName: 'Gift', color: '', size: 'One size', qty, unit: a.price, total: a.price * qty, addOn: a.addOn,
+          printFile: a.pf.files.map(f => f.file).join(' + ') });
+        continue;
+      }
       const d = DESIGNS.find(x => x.id === it.design);
       const qty = Math.round(Number(it.qty));
       if (!d || !GARMENTS[it.garment] || !COLORS[it.color] || !SIZES.includes(it.size) || !(qty >= 1 && qty <= 20)) return { error: 'Something in your cart is no longer available. Please refresh.' };
@@ -136,6 +169,7 @@ module.exports = function setupMerch(ctx) {
         printFront: `merch_chest-logo_for-${it.color === 'black' ? 'dark' : 'light'}-shirts.png`,  // small logo, left chest, ~4 in wide
         printFile: `merch_${d.id}_for-${it.color === 'black' ? 'dark' : 'light'}-shirts.png` });  // big design on the back
     }
+    if (lines.some(l => l.addOn) && !lines.some(l => l.garment)) return { error: 'The koozie, ornament and coffee mug are add-ons: add a tee or hoodie to your cart to get them.' };
     return { lines, subtotal: lines.reduce((s, l) => s + l.total, 0) };
   }
 
@@ -161,7 +195,7 @@ module.exports = function setupMerch(ctx) {
     return arr.length > max;
   }
 
-  const lineHtml = l => `${l.qty} × ${escHtml(l.designName)} · ${l.garmentName} · ${COLORS[l.color]} · ${l.size}`;
+  const lineHtml = l => l.product ? `${l.qty} × ${escHtml(l.designName)}` : `${l.qty} × ${escHtml(l.designName)} · ${l.garmentName} · ${COLORS[l.color]} · ${l.size}`;
   function deliveryText(o) {
     return o.delivery.type === 'ship'
       ? `Ship to ${escHtml(o.customer.name)}, ${escHtml(o.delivery.address.line1)}, ${escHtml(o.delivery.address.city)}, ${o.delivery.address.province} ${escHtml(o.delivery.address.postal)}`
@@ -178,7 +212,7 @@ module.exports = function setupMerch(ctx) {
     res.set('Cache-Control', 'no-store').json({
       open: s.enabled && payReady(loc),
       pay: payReady(loc) ? { publicKey: loc.cloverPublicKey, merchantId: loc.merchantId, sdk: CLOVER_ECOMM.sdk } : null,
-      designs: DESIGNS, garments: GARMENTS, colors: COLORS, sizes: SIZES, big: BIG, ship: SHIP,
+      designs: DESIGNS, garments: garmentsNow(), accessories: ACCESSORIES.map(({ pf, ...a }) => a), colors: COLORS, sizes: SIZES, big: BIG, ship: SHIP,
       pickup: PICKUP.filter(l => LOCATIONS[l]).map(l => ({ id: l, name: LOCATIONS[l].name, address: LOCATIONS[l].address })), provinces: PROVINCES,
     });
   });
@@ -236,7 +270,7 @@ module.exports = function setupMerch(ctx) {
     sendEmail({ to: ownerEmail, subject: `👕 Merch order ${ref}: ${money(total)} (${cart.lines.reduce((s, l) => s + l.qty, 0)} item${cart.lines.length > 1 || cart.lines[0].qty > 1 ? 's' : ''})`,
       html: `<div style="font-family:Arial,sans-serif;">
         <p><b>${escHtml(customer.name)}</b> (${escHtml(customer.email)}${customer.phone ? ', ' + escHtml(customer.phone) : ''}) paid ${money(total)}.</p>
-        <p><b>Order at the print shop:</b></p><ul>${cart.lines.map(l => `<li>${lineHtml(l)} <br>Front (left chest, ~4 in): <code>${l.printFront}</code> · Back (full size): <code>${l.printFile}</code></li>`).join('')}</ul>
+        <p><b>Order at the print shop:</b></p><ul>${cart.lines.map(l => `<li>${lineHtml(l)} <br>${l.product ? `Print file: <code>${l.printFile}</code>` : `Front (left chest, ~4 in): <code>${l.printFront}</code> · Back (full size): <code>${l.printFile}</code>`}</li>`).join('')}</ul>
         <p>${deliveryText(order)}.</p><p>Track it at wingorestaurants.com/merch-admin</p></div>` });
     console.log(`👕 Merch order ${ref} ${money(total)}`);
     res.json({ success: true, ref, total, delivery: delivery.type });
@@ -333,5 +367,5 @@ module.exports = function setupMerch(ctx) {
     res.json({ settings: await settings() });
   });
 
-  return { DESIGNS, priceCart };
+  return { DESIGNS, ACCESSORIES, priceCart };
 };

@@ -97,6 +97,10 @@
   .price{font:400 34px/1 Anton;color:var(--red);letter-spacing:.5px;}
   .add{flex:1;white-space:nowrap;font:400 18px Anton;letter-spacing:1.5px;padding:11px 8px;background:var(--ink);color:#fff;border:0;box-shadow:0 4px 0 var(--red);cursor:pointer;}
   .add:active{transform:translateY(2px);box-shadow:0 2px 0 var(--red);}
+  .p .was{font:700 15px Oswald;color:var(--muted);text-decoration:line-through;margin-left:6px;}
+  .p .xm{display:inline-block;background:#1f6b3a;color:#fff;font:700 11px Oswald;letter-spacing:1.5px;padding:3px 8px;margin-bottom:2px;}
+  .addon{font:700 11px Oswald;letter-spacing:1.5px;color:var(--red);text-transform:uppercase;}
+  .add:disabled{background:#9b9188;box-shadow:none;cursor:not-allowed;}
   .add.ok{background:#2D8A3E;box-shadow:0 4px 0 #1d5e29;}
 
   /* checkout */
@@ -148,7 +152,7 @@
       <div class="kick">🌾 The Prairie Collection · Wing-O merch</div>
       <h1>Wear the <em>sauce.</em></h1>
       <p class="lead">Small Wing-O logo on the chest. <b>The loud part on the back.</b> For people who lick their fingers in public and want everyone behind them in line to know.</p>
-      <div class="chips"><span>👕 Tees $34.99</span><span>🧥 Hoodies $64.99</span><span class="g">📍 Free pickup</span><span class="g">📦 Ships across Canada</span></div>
+      <div class="chips"><span>👕 Tees $34.99</span><span id="hoodie-chip">🧥 Hoodies $64.99</span><span class="g">📍 Free pickup</span><span class="g">📦 Ships across Canada</span></div>
       <a class="btn cta" href="#shop">SHOP THE DROP ↓</a>
     </div>
     <div class="stack" aria-hidden="true">
@@ -171,6 +175,10 @@
   <p class="sub">8 prairie-made designs · black or white · tee or hoodie · S to 3XL</p>
   <div id="closed" class="hidden" style="text-align:center;margin:30px 0;font-size:18px;">The merch store is closed for a moment. Please check back soon.</div>
   <div class="grid" id="grid"></div>
+
+  <h2 class="sec" id="gifts">Prairie <span>gifts</span></h2>
+  <p class="sub">🎄 Hats, mugs &amp; stocking stuffers · most under $25</p>
+  <div class="grid" id="gift-grid"></div>
 
   <div id="checkout">
     <div id="form">
@@ -214,16 +222,20 @@ function money(c){ return '$' + (c/100).toFixed(2); }
 try{ CART = JSON.parse(localStorage.getItem('wingo_merch_cart') || '[]') || []; }catch(e){ CART = []; }
 function save(){ try{ localStorage.setItem('wingo_merch_cart', JSON.stringify(CART)); }catch(e){} }
 function unit(g, s){ return CFG.garments[g].price + (CFG.big[s] || 0); }
+function acc(id){ return (CFG.accessories || []).filter(function(a){ return a.id === id; })[0]; }
+function lineUnit(l){ return l.product ? acc(l.product).price : unit(l.garment, l.size); }
+function hasApparel(){ return CART.some(function(l){ return !l.product; }); }
 var IMG_V = 'prairie1';   // bump when the photos change (the service worker caches images by URL)
 function img(d, c, g, side){ return '/images/merch/' + (side === 'front' ? 'front' : d) + '-' + c + '-' + g + '.jpg?v=' + IMG_V; }
 
 fetch('/api/merch/config', { cache:'no-store' }).then(function(r){ return r.json(); }).then(function(c){
   CFG = c;
-  CART = CART.filter(function(l){ return c.designs.some(function(d){ return d.id === l.design; }) && c.garments[l.garment] && c.colors[l.color] && c.sizes.indexOf(l.size) >= 0; });
+  CART = CART.filter(function(l){ return l.product ? !!acc(l.product) : c.designs.some(function(d){ return d.id === l.design; }) && c.garments[l.garment] && c.colors[l.color] && c.sizes.indexOf(l.size) >= 0; });
+  if (c.garments.hoodie) $('hoodie-chip').innerHTML = '🧥 Hoodies ' + money(c.garments.hoodie.price) + (c.garments.hoodie.was ? ' 🎄' : '');
   $('shipfee').textContent = money(c.ship);
   $('store').innerHTML = c.pickup.map(function(s){ return '<option value="'+esc(s.id)+'">Wing-O '+esc(s.name)+' · '+esc(s.address||'')+'</option>'; }).join('');
   $('prov').innerHTML = '<option value="">Province</option>' + c.provinces.map(function(p){ return '<option'+(p==='SK'?' selected':'')+'>'+p+'</option>'; }).join('');
-  renderGrid(); renderCart();
+  renderGrid(); renderGifts(); renderCart();
   if(!c.open){ $('closed').classList.remove('hidden'); $('checkout').classList.add('hidden'); return; }
   loadClover(c.pay);
 }).catch(function(){ $('err').textContent = 'Couldn\'t load. Please refresh the page.'; });
@@ -238,7 +250,8 @@ function card(d){
     '<div class="pills">'+Object.keys(CFG.garments).map(function(g){ return '<button class="'+(p.garment===g?'on':'')+'" onclick="setP('+q+',\'garment\',\''+g+'\')">'+esc(CFG.garments[g].name)+'</button>'; }).join('')+'</div>'+
     '<div class="sw">'+Object.keys(CFG.colors).map(function(c){ return '<button class="'+(p.color===c?'on':'')+'" style="background:'+(SWATCH[c]||c)+'" aria-label="'+esc(CFG.colors[c])+'" title="'+esc(CFG.colors[c])+'" onclick="setP('+q+',\'color\',\''+c+'\')"></button>'; }).join('')+'<small>'+esc(CFG.colors[p.color])+'</small></div>'+
     '<div><div class="lab">Size</div><div class="sizes">'+CFG.sizes.map(function(s){ return '<button class="'+(p.size===s?'on':'')+'" onclick="setP('+q+',\'size\',\''+s+'\')">'+s+'</button>'; }).join('')+'</div></div>'+
-    '<div class="buy"><div class="price">'+money(unit(p.garment,p.size))+'</div><button class="add" id="add-'+d.id+'" onclick="add('+q+')">ADD TO CART</button></div></div>';
+    (CFG.garments[p.garment].was ? '<div><span class="xm">🎄 CHRISTMAS PRICE</span></div>' : '')+
+    '<div class="buy"><div class="price">'+money(unit(p.garment,p.size))+(CFG.garments[p.garment].was ? '<span class="was">'+money(CFG.garments[p.garment].was + (CFG.big[p.size]||0))+'</span>' : '')+'</div><button class="add" id="add-'+d.id+'" onclick="add('+q+')">ADD TO CART</button></div></div>';
 }
 function renderGrid(){ $('grid').innerHTML = CFG.designs.map(function(d){ return '<div class="p" id="p-'+d.id+'">'+card(d)+'</div>'; }).join(''); }
 function setP(id, k, v){ PICK[id][k] = v; var d = CFG.designs.filter(function(x){ return x.id===id; })[0]; $('p-'+id).innerHTML = card(d); }
@@ -249,18 +262,40 @@ function add(id){
   var b = $('add-'+id); b.textContent = 'ADDED ✓'; b.classList.add('ok'); setTimeout(function(){ var x=$('add-'+id); if(x){ x.textContent = 'ADD TO CART'; x.classList.remove('ok'); } }, 1400);
   try{ if(typeof gtag==='function') gtag('event','add_to_cart',{ currency:'CAD', value:unit(p.garment,p.size)/100, items:[{ item_name:id }] }); }catch(e){}
 }
-function qty(i, d){ CART[i].qty += d; if(CART[i].qty <= 0) CART.splice(i, 1); save(); renderCart(); }
-function sub(){ return CART.reduce(function(s, l){ return s + unit(l.garment, l.size) * l.qty; }, 0); }
+function giftCard(a){
+  var blocked = a.addOn && !hasApparel();
+  return '<div class="ph"><img src="/images/merch/acc-'+a.id+'.jpg?v='+IMG_V+'" alt="'+esc(a.name)+'" loading="lazy">'+(a.addOn ? '<span class="tag">ADD-ON</span>' : '')+'</div>'+
+    '<div class="b"><h3>'+esc(a.name)+'</h3><div class="bl">'+esc(a.blurb)+'</div>'+
+    (a.addOn ? '<div class="addon">'+(blocked ? '➕ Add-on: add a tee or hoodie first' : '✓ Ships with your tee or hoodie')+'</div>' : '')+
+    '<div class="buy"><div class="price">'+money(a.price)+'</div><button class="add" id="add-acc-'+a.id+'" onclick="addAcc(\''+a.id+'\')"'+(blocked ? ' disabled' : '')+'>'+(blocked ? 'ADD-ON' : 'ADD TO CART')+'</button></div></div>';
+}
+function renderGifts(){ $('gift-grid').innerHTML = (CFG.accessories || []).map(function(a){ return '<div class="p" id="g-'+a.id+'">'+giftCard(a)+'</div>'; }).join(''); }
+function addAcc(id){
+  var a = acc(id); if (!a || (a.addOn && !hasApparel())) return;
+  var same = CART.filter(function(l){ return l.product === id; })[0];
+  if(same) same.qty = Math.min(20, same.qty + 1); else CART.push({ product:id, qty:1 });
+  save(); renderCart();
+  var b = $('add-acc-'+id); b.textContent = 'ADDED ✓'; b.classList.add('ok'); setTimeout(function(){ var x=$('add-acc-'+id); if(x){ x.textContent = 'ADD TO CART'; x.classList.remove('ok'); } }, 1400);
+  try{ if(typeof gtag==='function') gtag('event','add_to_cart',{ currency:'CAD', value:a.price/100, items:[{ item_name:id }] }); }catch(e){}
+}
+function qty(i, d){ CART[i].qty += d; if(CART[i].qty <= 0) CART.splice(i, 1);
+  if (!hasApparel()) CART = CART.filter(function(l){ var a = l.product && acc(l.product); return !(a && a.addOn); });
+  save(); renderCart(); }
+function sub(){ return CART.reduce(function(s, l){ return s + lineUnit(l) * l.qty; }, 0); }
 function renderCart(){
   var n = CART.reduce(function(s, l){ return s + l.qty; }, 0);
   $('ccount').textContent = n; $('bcount').textContent = n;
   if(!CFG) return;
   var tot = sub() + (DEL === 'ship' && CART.length ? CFG.ship : 0);
   $('btotal').textContent = money(tot); $('bar').classList.toggle('show', n > 0 && CFG.open && !AT_CHECKOUT);
+  if (CFG.accessories) renderGifts();
   $('lines').innerHTML = CART.length ? CART.map(function(l, i){
+    if (l.product) { var a = acc(l.product);
+      return '<div class="line"><span class="l"><img src="/images/merch/acc-'+a.id+'.jpg?v='+IMG_V+'" alt=""><span><b>'+esc(a.name)+'</b><br><small>'+(a.addOn ? 'Add-on · ships with your order' : 'One size')+'</small></span></span>'+
+        '<span style="white-space:nowrap;"><button class="x" onclick="qty('+i+',-1)" aria-label="One less">−</button> '+l.qty+' <button class="x" onclick="qty('+i+',1)" aria-label="One more">+</button> &nbsp;<b>'+money(a.price*l.qty)+'</b></span></div>'; }
     var d = CFG.designs.filter(function(x){ return x.id===l.design; })[0];
     return '<div class="line"><span class="l"><img src="'+img(l.design,l.color,l.garment,'back')+'" alt=""><span><b>'+esc(d.name)+'</b><br><small>'+esc(CFG.garments[l.garment].name)+' · '+esc(CFG.colors[l.color])+' · '+esc(l.size)+'</small></span></span>'+
-      '<span style="white-space:nowrap;"><button class="x" onclick="qty('+i+',-1)" aria-label="One less">−</button> '+l.qty+' <button class="x" onclick="qty('+i+',1)" aria-label="One more">+</button> &nbsp;<b>'+money(unit(l.garment,l.size)*l.qty)+'</b></span></div>';
+      '<span style="white-space:nowrap;"><button class="x" onclick="qty('+i+',-1)" aria-label="One less">−</button> '+l.qty+' <button class="x" onclick="qty('+i+',1)" aria-label="One more">+</button> &nbsp;<b>'+money(lineUnit(l)*l.qty)+'</b></span></div>';
   }).join('') : '<div class="empty">Your cart is empty. Go pick a personality ↑</div>';
   $('total').textContent = money(tot);
 }
@@ -300,7 +335,7 @@ function buy(){
     return fetch('/api/merch/order', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ items:CART, delivery:delivery, name:name, email:email, phone:$('phone').value, token:t.token }) })
       .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error || 'Something went wrong.'); return d; }); });
   }).then(function(d){
-    try{ if(typeof gtag==='function') gtag('event','purchase',{ transaction_id:d.ref, value:d.total/100, currency:'CAD', items:CART.map(function(l){ return { item_name:l.design, quantity:l.qty }; }) }); }catch(e){}
+    try{ if(typeof gtag==='function') gtag('event','purchase',{ transaction_id:d.ref, value:d.total/100, currency:'CAD', items:CART.map(function(l){ return { item_name:l.design || l.product, quantity:l.qty }; }) }); }catch(e){}
     CART = []; save(); renderCart();
     $('form').classList.add('hidden');
     $('done').innerHTML = '<div style="font-size:54px;">👕🔥</div><h2>You\'re officially saucy.</h2><p style="margin:8px 0 14px;">Your merch is being made just for you (order <b>' + esc(d.ref) + '</b>, ' + money(d.total) + '). ' +
