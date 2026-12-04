@@ -19,7 +19,7 @@ module.exports = function setupOneSignalSync({ app, connectDB, customerListCol, 
   const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const hourNow = () => +new Intl.DateTimeFormat('en-CA', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).format(new Date());
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  let running = null;
+  let running = null, progress = null;
 
   async function addOne(row) {
     const first = String(row.name || '').trim().split(/\s+/)[0] || '';
@@ -55,7 +55,9 @@ module.exports = function setupOneSignalSync({ app, connectDB, customerListCol, 
       const rows = await col.find({ unsubscribed: { $ne: true }, 'onesignal.at': { $exists: false } }, { projection: { email: 1, email_normalized: 1, name: 1, sources: 1 } })
         .sort({ created_at: 1 }).limit(MAX_PER_RUN).toArray();
       const res = { added: 0, already: 0, failed: 0, error: null };
+      progress = { total: rows.length, done: 0, res };
       for (const row of rows) {
+        progress.done++;
         try {
           const out = await addOne(row);
           res[out]++;
@@ -72,7 +74,7 @@ module.exports = function setupOneSignalSync({ app, connectDB, customerListCol, 
       await settings.updateOne({ key: 'onesignal_sync' }, { $set: { key: 'onesignal_sync', last, totalAdded: (prev.totalAdded || 0) + res.added } }, { upsert: true });
       console.log(`📬 OneSignal sync (${trigger}): ${res.added} added, ${res.already} already there, ${res.failed} failed${res.error ? ' — ' + res.error : ''}`);
       return last;
-    })().finally(() => { running = null; });
+    })().finally(() => { running = null; progress = null; });
     return running;
   }
 
@@ -92,7 +94,8 @@ module.exports = function setupOneSignalSync({ app, connectDB, customerListCol, 
     const st = (await db.collection('settings').findOne({ key: 'onesignal_sync' })) || {};
     const col = db.collection('customer_list');
     const waiting = st.baselineAt ? await col.countDocuments({ unsubscribed: { $ne: true }, 'onesignal.at': { $exists: false } }) : null;
-    return { connected: !!KEY, last: st.last || null, totalAdded: st.totalAdded || 0, waiting, running: !!running };
+    return { connected: !!KEY, last: st.last || null, totalAdded: st.totalAdded || 0, waiting, running: !!running,
+      progress: progress ? { done: progress.done, total: progress.total, added: progress.res.added } : null };
   }
   app.post('/api/customers/onesignal/status', async (req, res) => {
     if (!isAdmin((req.body || {}).password)) return res.status(401).json({ error: 'Wrong password' });
@@ -100,8 +103,10 @@ module.exports = function setupOneSignalSync({ app, connectDB, customerListCol, 
   });
   app.post('/api/customers/onesignal/run', async (req, res) => {
     if (!isAdmin((req.body || {}).password)) return res.status(401).json({ error: 'Wrong password' });
-    try { const r = await run('manual'); if (r.skipped) return res.status(400).json({ error: r.skipped }); res.json({ ...r, ...(await status()) }); }
-    catch (e) { res.status(500).json({ error: e.message }); }
+    if (!KEY) return res.status(400).json({ error: 'Add ONESIGNAL_REST_API_KEY in Railway to turn this on.' });
+    // the first run can take a few minutes: start it and answer right away; the page polls /status
+    if (!running) run('manual').catch(e => console.warn('📬 OneSignal sync:', e.message));
+    try { res.json({ started: true, ...(await status()) }); } catch (e) { res.status(500).json({ error: e.message }); }
   });
   return { run, status };
 };
