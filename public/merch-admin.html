@@ -24,16 +24,21 @@
   ul{margin:8px 0 6px 18px;font-size:14px;} code{background:#F4EBD7;padding:1px 4px;font-size:12px;}
   .hidden{display:none !important;} .err{color:#C41408;font-weight:700;margin-top:6px;}
   .toggle{display:flex;gap:8px;align-items:center;margin:6px 0 14px;font-weight:700;}
+  .pf{background:#fff;border:2px solid #1A1208;padding:12px;margin-bottom:12px;font-size:14px;}
+  .pf h3{font:700 16px Oswald;letter-spacing:1px;margin-bottom:6px;} .pf .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;}
+  .pf input{width:120px;text-transform:uppercase;} .badge{display:inline-block;font:700 12px Oswald;letter-spacing:1px;padding:3px 8px;margin-top:6px;}
+  .b-ok{background:#D6F0DC;color:#1d5e29;} .b-err{background:#F8D7D3;color:#9b1c10;} .b-wait{background:#FCEFC7;color:#7a5410;}
   @media (max-width:600px){ .tiles{grid-template-columns:1fr;} }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>👕 Merch Orders</h1>
-  <p class="sub">Orders from wingorestaurants.com/merch. Order each one at your print shop with the print file shown, then update the status. The customer gets an email when it's marked <b>ready</b> (pickup) or <b>shipped</b>.</p>
+  <p class="sub">Orders from wingorestaurants.com/merch. With Printful connected they're sent for printing automatically and ship straight to the customer (pickup orders ship to the store: mark them <b>ready</b> when they arrive and the customer gets an email).</p>
   <div id="login"><input id="pw" type="password" placeholder="Admin password"> <button onclick="login()">OPEN</button><div class="err" id="lerr"></div></div>
   <div id="app" class="hidden">
     <label class="toggle"><input type="checkbox" id="on" onchange="toggle()"> Store open (people can order)</label>
+    <div class="pf" id="pf"></div>
     <div class="tiles" id="tiles"></div>
     <div id="orders"></div>
   </div>
@@ -50,15 +55,33 @@ $('pw').addEventListener('keydown', function(e){ if(e.key==='Enter') login(); })
 try{ var s = sessionStorage.getItem('wingo_merch_pw'); if(s){ $('pw').value = s; login(); } }catch(e){}
 function load(){ return api('/api/merch/admin/state').then(function(d){ ST = d; render(); }); }
 function render(){
-  $('on').checked = ST.settings.enabled;
+  $('on').checked = ST.settings.enabled; renderPF();
   $('tiles').innerHTML = '<div class="tile"><b>'+ST.totals.orders+'</b><span>Orders</span></div><div class="tile"><b>'+money(ST.totals.revenue)+'</b><span>Sales (taxes incl.)</span></div><div class="tile"><b>'+ST.totals.open+'</b><span>Still to finish</span></div>';
   $('orders').innerHTML = ST.orders.length ? ST.orders.map(function(o){
     var where = o.delivery.type === 'ship' ? '📦 Ship to ' + esc(o.delivery.address.line1) + ', ' + esc(o.delivery.address.city) + ', ' + esc(o.delivery.address.province) + ' ' + esc(o.delivery.address.postal) : '📍 Pick up at ' + esc(o.storeName);
     return '<div class="o '+(o.status==='new'?'new':'')+'"><div class="top"><div><span class="ref">'+esc(o.ref)+'</span> · <b>'+money(o.total)+'</b> <span class="muted">'+new Date(o.createdAt).toLocaleString('en-CA',{ dateStyle:'medium', timeStyle:'short' })+'</span></div>'+
       '<select onchange="setStatus(\''+esc(o.ref)+'\',this.value)">'+ST.statuses.map(function(s){ return '<option'+(o.status===s?' selected':'')+'>'+s+'</option>'; }).join('')+'</select></div>'+
       '<div class="muted">'+esc(o.customer.name)+' · '+esc(o.customer.email)+(o.customer.phone?' · '+esc(o.customer.phone):'')+'</div><div style="font-size:14px;margin-top:4px;">'+where+'</div>'+
-      '<ul>'+o.items.map(function(l){ return '<li>'+l.qty+' × <b>'+esc(l.designName)+'</b> · '+esc(l.garmentName)+' · '+esc(l.color)+' · '+esc(l.size)+'<br>Front (left chest): <code>'+esc(l.printFront||'merch_chest-logo')+'</code> · Back: <code>'+esc(l.printFile)+'</code></li>'; }).join('')+'</ul></div>';
+      '<div>'+pfBadge(o)+'</div><ul>'+o.items.map(function(l){ return '<li>'+l.qty+' × <b>'+esc(l.designName)+'</b> · '+esc(l.garmentName)+' · '+esc(l.color)+' · '+esc(l.size)+'<br>Front (left chest): <code>'+esc(l.printFront||'merch_chest-logo')+'</code> · Back: <code>'+esc(l.printFile)+'</code></li>'; }).join('')+'</ul></div>';
   }).join('') : '<p class="muted">No orders yet.</p>';
+}
+function renderPF(){
+  var p = ST.printful, pp = ST.settings.pickupPostal || {};
+  $('pf').innerHTML = '<h3>🖨️ PRINTFUL '+(p.connected ? '· CONNECTED' : '· NOT CONNECTED')+'</h3>'+
+    (p.connected ? '<div>Paid orders go to Printful automatically '+(p.autoConfirm ? '<b>and go straight to print</b>.' : 'as <b>drafts</b>: open Printful → Orders and press Confirm. (When you trust it, set PRINTFUL_AUTO_CONFIRM=on in Railway.)')+'</div>'
+      : '<div>Add PRINTFUL_API_KEY in Railway (Variables) to send orders to Printful automatically.</div>')+
+    '<div class="row"><b>Pickup orders ship to the store. Store postal codes:</b></div><div class="row">'+ST.pickupStores.map(function(s){ return '<label>'+esc(s.name)+' <input id="pc-'+s.id+'" value="'+esc(pp[s.id]||'')+'" placeholder="S4R 0A1"></label>'; }).join('')+
+    ' <button onclick="savePostal()">SAVE</button></div>'+
+    (p.connected ? '<div class="row"><button onclick="hook()">TURN ON SHIPPING UPDATES</button> <span class="muted">Do once: customers get a tracking email when Printful ships.</span></div>' : '');
+}
+function savePostal(){ var pp = {}; ST.pickupStores.forEach(function(s){ pp[s.id] = $('pc-'+s.id).value; }); api('/api/merch/admin/settings', { pickupPostal:pp }).then(function(d){ ST.settings = d.settings; renderPF(); alert('Saved'); }).catch(function(e){ alert(e.message); }); }
+function hook(){ api('/api/merch/admin/printful-hook').then(function(){ alert('Shipping updates are on.'); }).catch(function(e){ alert(e.message); }); }
+function sendPF(ref){ api('/api/merch/admin/printful-send', { ref:ref }).then(load).catch(function(e){ alert(e.message); }); }
+function pfBadge(o){
+  var p = o.printful;
+  if(p && p.id) return '<span class="badge b-ok">PRINTFUL #'+esc(p.id)+' · '+esc(p.status||'')+(p.tracking && p.tracking.url ? ' · <a href="'+esc(p.tracking.url)+'" target="_blank">tracking</a>' : '')+'</span>';
+  if(!ST.printful.connected) return '';
+  return '<span class="badge '+(p && p.error ? 'b-err' : 'b-wait')+'">'+(p && p.error ? 'PRINTFUL ERROR: '+esc(p.error) : 'NOT SENT TO PRINTFUL')+'</span> <button onclick="sendPF(\''+esc(o.ref)+'\')">SEND TO PRINTFUL</button>';
 }
 function setStatus(ref, s){ api('/api/merch/admin/status', { ref:ref, status:s }).then(load).catch(function(e){ alert(e.message); }); }
 function toggle(){ api('/api/merch/admin/settings', { enabled:$('on').checked }).then(function(d){ ST.settings = d.settings; }).catch(function(e){ alert(e.message); }); }
