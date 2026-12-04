@@ -37,7 +37,78 @@ module.exports = function setupMerch(ctx) {
 
   async function settings() {
     const db = await connectDB(); const d = db ? await db.collection('settings').findOne({ key: 'merch' }) : null;
-    return { enabled: d && typeof d.enabled === 'boolean' ? d.enabled : true };
+    return { enabled: d && typeof d.enabled === 'boolean' ? d.enabled : true, pickupPostal: (d && d.pickupPostal) || {} };
+  }
+
+  // ── PRINTFUL (print on demand, ships straight to the customer) ──
+  // Set PRINTFUL_API_KEY in Railway to turn it on. Orders go in as drafts (approve them in Printful) until
+  // PRINTFUL_AUTO_CONFIRM=on, then they go straight to print. Print files are served from /merch-print/.
+  const PF = {
+    api: 'https://api.printful.com', key: (process.env.PRINTFUL_API_KEY || '').trim(), store: (process.env.PRINTFUL_STORE_ID || '').trim(),
+    confirm: process.env.PRINTFUL_AUTO_CONFIRM === 'on', base: (process.env.PUBLIC_URL || 'https://wingorestaurants.com').replace(/\/$/, ''),
+    products: { tee: +process.env.PRINTFUL_TEE_PRODUCT || 71, hoodie: +process.env.PRINTFUL_HOODIE_PRODUCT || 146 },  // Bella+Canvas 3001, Gildan 18500
+  };
+  // small logo on the wearer's left chest, inside the 12 x 16 in front print area (150 dpi units)
+  const CHEST = { area_width: 1800, area_height: 2400, width: 480, height: 248, top: 180, left: 1040, limit_to_print_area: true };
+  const pfHeaders = () => ({ authorization: `Bearer ${PF.key}`, 'content-type': 'application/json', ...(PF.store ? { 'x-pf-store-id': PF.store } : {}) });
+  const variantCache = {};
+  async function pfVariant(garment, color, size) {
+    const pid = PF.products[garment];
+    if (!variantCache[pid]) {
+      const r = await fetch(`${PF.api}/products/${pid}`, { headers: pfHeaders() });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.result) throw new Error(`Printful catalog ${pid}: ${(d.error && d.error.message) || r.status}`);
+      variantCache[pid] = d.result.variants;
+    }
+    const v = variantCache[pid].find(x => x.color === COLORS[color] && x.size === size);
+    if (!v) throw new Error(`No Printful ${GARMENTS[garment].name} in ${COLORS[color]} ${size}`);
+    return v.id;
+  }
+  function splitAddress(a) {  // "1530 Dakota St, Unit 4001, Winnipeg, MB" → street, unit, city, province
+    const p = String(a || '').split(',').map(s => s.trim()).filter(Boolean);
+    const province = (p.pop() || '').slice(0, 2).toUpperCase(), city = p.pop() || '';
+    return { line1: p.shift() || '', line2: p.join(', '), city, province };
+  }
+  async function sendToPrintful(order) {
+    if (!PF.key) return { skipped: 'PRINTFUL_API_KEY is not set' };
+    let recipient;
+    const c = order.customer;
+    if (order.delivery.type === 'ship') {
+      const a = order.delivery.address;
+      recipient = { name: c.name, address1: a.line1, city: a.city, state_code: a.province, country_code: 'CA', zip: a.postal, email: c.email, phone: c.phone || undefined };
+    } else {
+      const loc = LOCATIONS[order.delivery.store]; const a = splitAddress(loc.address);
+      const zip = ((await settings()).pickupPostal || {})[order.delivery.store];
+      if (!zip) throw new Error(`no postal code saved for Wing-O ${loc.name} (add it on the merch admin page)`);
+      recipient = { name: c.name, company: `Wing-O ${loc.name}`, address1: a.line1, ...(a.line2 ? { address2: a.line2 } : {}), city: a.city, state_code: a.province, country_code: 'CA', zip, email: c.email, phone: loc.phone || undefined };
+    }
+    const items = [];
+    for (const l of order.items) {
+      items.push({ variant_id: await pfVariant(l.garment, l.color, l.size), quantity: l.qty, name: `${l.designName} ${l.garmentName}`, retail_price: (l.unit / 100).toFixed(2),
+        files: [{ type: 'front', url: `${PF.base}/merch-print/${l.printFront}`, position: CHEST }, { type: 'back', url: `${PF.base}/merch-print/${l.printFile}` }] });
+    }
+    const r = await fetch(`${PF.api}/orders?confirm=${PF.confirm ? 1 : 0}`, { method: 'POST', headers: pfHeaders(),
+      body: JSON.stringify({ external_id: order.ref, shipping: 'STANDARD', recipient, items }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.result) throw new Error((d.error && d.error.message) || d.result || `Printful answered ${r.status}`);
+    return { id: d.result.id, status: d.result.status, costs: d.result.costs ? d.result.costs.total : null, confirmed: PF.confirm };
+  }
+  async function pushToPrintful(ref) {
+    const db = await connectDB(); const o = db && await db.collection('merch_orders').findOne({ ref });
+    if (!o) return { error: 'Order not found' };
+    if (o.printful && o.printful.id) return { ok: true, printful: o.printful };
+    try {
+      const p = await sendToPrintful(o);
+      if (p.skipped) return { error: p.skipped };
+      const printful = { ...p, sentAt: new Date() };
+      await db.collection('merch_orders').updateOne({ ref }, { $set: { printful, status: o.status === 'new' ? 'ordered' : o.status } });
+      console.log(`👕 ${ref} sent to Printful #${p.id} (${p.status})`);
+      return { ok: true, printful };
+    } catch (e) {
+      await db.collection('merch_orders').updateOne({ ref }, { $set: { printful: { error: e.message, at: new Date() } } });
+      alertOwner(`👕 Merch order ${ref} didn't reach Printful`, `<p>The order is paid and saved, but Printful said: <b>${escHtml(e.message)}</b>.</p><p>Fix it, then press <b>Send to Printful</b> on wingorestaurants.com/merch-admin.</p>`);
+      return { error: e.message };
+    }
   }
   const unitPrice = (garment, size) => GARMENTS[garment].price + (BIG[size] || 0);
 
@@ -158,6 +229,32 @@ module.exports = function setupMerch(ctx) {
         <p>${deliveryText(order)}.</p><p>Track it at wingorestaurants.com/merch-admin</p></div>` });
     console.log(`👕 Merch order ${ref} ${money(total)}`);
     res.json({ success: true, ref, total, delivery: delivery.type });
+    if (PF.key) pushToPrintful(ref).catch(e => console.warn('👕 Printful send failed:', e.message));
+  });
+
+  // Printful tells us when a package ships. The body is only a hint: the order is re-read from Printful's API.
+  const hookToken = () => crypto.createHash('sha256').update('merch-hook:' + PF.key).digest('hex').slice(0, 24);
+  app.post('/api/merch/printful-hook', async (req, res) => {
+    res.json({ ok: true });
+    if (!PF.key || req.query.k !== hookToken()) return;
+    const b = req.body || {}; const ext = b.data && b.data.order && b.data.order.external_id;
+    if (b.type !== 'package_shipped' || !ext || !/^MERCH-[0-9A-F]{6}$/.test(ext)) return;
+    try {
+      const r = await fetch(`${PF.api}/orders/@${ext}`, { headers: pfHeaders() }); const d = await r.json();
+      const shipments = (d.result && d.result.shipments) || []; if (!shipments.length) return;
+      const db = await connectDB(); const o = await db.collection('merch_orders').findOne({ ref: ext }); if (!o || o.shippedEmailAt) return;
+      const t = shipments[shipments.length - 1];
+      await db.collection('merch_orders').updateOne({ ref: ext }, { $set: { status: o.delivery.type === 'ship' ? 'shipped' : o.status, shippedEmailAt: new Date(),
+        printful: { ...(o.printful || {}), status: d.result.status, tracking: { carrier: t.carrier, number: t.tracking_number, url: t.tracking_url } } } });
+      if (o.delivery.type === 'ship') {
+        sendEmail({ to: o.customer.email, replyTo: ownerEmail, subject: `👕 Your merch has shipped (${o.ref})`,
+          html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;background:#F4EBD7;padding:24px;color:#1A1208;"><h2 style="margin:0 0 8px;">It's on the way, ${escHtml(o.customer.name.split(' ')[0])}! 📦</h2>
+            <p>Your Wing-O merch has shipped with ${escHtml(t.carrier || 'the carrier')}.</p>${t.tracking_url ? `<p><a href="${escHtml(t.tracking_url)}" style="background:#E8190A;color:#fff;padding:10px 16px;text-decoration:none;font-weight:bold;">Track your package</a></p>` : ''}<p>Wear it saucy. 🍗</p></div>` });
+      } else {
+        sendEmail({ to: ownerEmail, subject: `👕 Merch ${o.ref} shipped to Wing-O ${LOCATIONS[o.delivery.store].name}`,
+          html: `<p>${escHtml(o.customer.name)}'s merch is on its way to the store${t.tracking_url ? ` (<a href="${escHtml(t.tracking_url)}">tracking</a>)` : ''}. When it arrives, mark it <b>ready</b> on the merch admin page and they get an email to come pick it up.</p>` });
+      }
+    } catch (e) { console.warn('👕 Printful hook:', e.message); }
   });
 
   // ══ OWNER ════════════════════════════════════════════════════
@@ -167,10 +264,28 @@ module.exports = function setupMerch(ctx) {
     const db = await connectDB(); if (!db) return res.status(500).json({ error: 'Database unavailable' });
     const orders = await db.collection('merch_orders').find({}).sort({ createdAt: -1 }).limit(300).toArray();
     const paid = orders.filter(o => o.status !== 'refunded');
-    res.json({ settings: await settings(), statuses: STATUSES,
+    res.json({ settings: await settings(), statuses: STATUSES, printful: { connected: !!PF.key, autoConfirm: PF.confirm },
+      pickupStores: PICKUP.filter(l => LOCATIONS[l]).map(l => ({ id: l, name: LOCATIONS[l].name, address: LOCATIONS[l].address })),
       totals: { orders: paid.length, revenue: paid.reduce((s, o) => s + o.total, 0), open: orders.filter(o => ['new', 'ordered', 'ready', 'shipped'].includes(o.status)).length },
       orders: orders.map(o => ({ ref: o.ref, createdAt: o.createdAt, status: o.status, total: o.total, customer: o.customer, delivery: o.delivery,
-        storeName: o.delivery.store ? LOCATIONS[o.delivery.store].name : null, items: o.items })) });
+        storeName: o.delivery.store ? LOCATIONS[o.delivery.store].name : null, items: o.items, printful: o.printful || null })) });
+  });
+  app.post('/api/merch/admin/printful-send', async (req, res) => {
+    if (!guard(req, res)) return;
+    if (!PF.key) return res.status(400).json({ error: 'Printful is not connected yet (PRINTFUL_API_KEY in Railway).' });
+    const r = await pushToPrintful(String((req.body || {}).ref || ''));
+    if (r.error) return res.status(400).json({ error: r.error });
+    res.json(r);
+  });
+  // one click: ask Printful to tell us when packages ship (replaces this store's Printful webhook settings)
+  app.post('/api/merch/admin/printful-hook', async (req, res) => {
+    if (!guard(req, res)) return;
+    if (!PF.key) return res.status(400).json({ error: 'Printful is not connected yet (PRINTFUL_API_KEY in Railway).' });
+    const r = await fetch(`${PF.api}/webhooks`, { method: 'POST', headers: pfHeaders(),
+      body: JSON.stringify({ url: `${PF.base}/api/merch/printful-hook?k=${hookToken()}`, types: ['package_shipped'] }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return res.status(400).json({ error: (d.error && d.error.message) || `Printful answered ${r.status}` });
+    res.json({ ok: true });
   });
   app.post('/api/merch/admin/status', async (req, res) => {
     if (!guard(req, res)) return;
@@ -181,7 +296,7 @@ module.exports = function setupMerch(ctx) {
     if (!o) return res.status(404).json({ error: 'Order not found' });
     await db.collection('merch_orders').updateOne({ ref: o.ref }, { $set: { status, [`at_${status}`]: new Date() } });
     // let the customer know when it's ready or on its way
-    if ((status === 'ready' && o.delivery.type === 'pickup') || (status === 'shipped' && o.delivery.type === 'ship')) {
+    if ((status === 'ready' && o.delivery.type === 'pickup') || (status === 'shipped' && o.delivery.type === 'ship' && !o.shippedEmailAt)) {
       const msg = status === 'ready' ? `Your Wing-O merch is ready to pick up at <b>Wing-O ${escHtml(LOCATIONS[o.delivery.store].name)}</b>. Just give your name or order number ${o.ref} at the counter.`
         : `Your Wing-O merch is on its way to ${escHtml(o.delivery.address.city)}. It should arrive within a week.`;
       sendEmail({ to: o.customer.email, replyTo: ownerEmail, subject: status === 'ready' ? `👕 Your merch is ready to pick up (${o.ref})` : `👕 Your merch has shipped (${o.ref})`,
@@ -191,9 +306,19 @@ module.exports = function setupMerch(ctx) {
   });
   app.post('/api/merch/admin/settings', async (req, res) => {
     if (!guard(req, res)) return;
-    const enabled = !!(req.body || {}).enabled;
+    const b = req.body || {}; const set = { key: 'merch' };
+    if (typeof b.enabled === 'boolean') set.enabled = b.enabled;
+    if (b.pickupPostal && typeof b.pickupPostal === 'object') {
+      const pp = {};
+      for (const id of PICKUP) {
+        const v = String(b.pickupPostal[id] || '').toUpperCase().replace(/\s+/g, '');
+        if (v && !/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(v)) return res.status(400).json({ error: `That postal code for ${LOCATIONS[id].name} doesn't look right.` });
+        if (v) pp[id] = v.slice(0, 3) + ' ' + v.slice(3);
+      }
+      set.pickupPostal = pp;
+    }
     const db = await connectDB();
-    await db.collection('settings').updateOne({ key: 'merch' }, { $set: { key: 'merch', enabled } }, { upsert: true });
+    await db.collection('settings').updateOne({ key: 'merch' }, { $set: set }, { upsert: true });
     res.json({ settings: await settings() });
   });
 

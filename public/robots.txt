@@ -19,6 +19,7 @@ Disallow: /dashboard
 Disallow: /sb-admin
 Disallow: /customers
 Disallow: /merch-admin
+Disallow: /merch-print/
 Disallow: /api/
 
 # Sitemap location — Google and other crawlers use this to discover pages
