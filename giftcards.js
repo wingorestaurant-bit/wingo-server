@@ -264,7 +264,9 @@ module.exports = function setupGiftCards(ctx) {
     const c = await cards.findOne({ code });
     if (!c) return res.status(404).json({ error: 'No gift card with that code.' });
     const history = (await txns.find({ code }).sort({ at: -1 }).limit(8).toArray()).map(t => ({ type: t.type, amount: t.amount, at: t.at, store: t.store, orderNum: t.orderNum }));
-    res.json({ card: publicCard(c), history });
+    // other cards from the same purchase (the Christmas bonus card has its own code)
+    const linked = c.purchaseId ? (await cards.find({ purchaseId: c.purchaseId, code: { $ne: code } }).toArray()).map(publicCard) : [];
+    res.json({ card: publicCard(c), history, linked });
   });
   app.post('/api/giftcards/pos/redeem', async (req, res) => {
     const b = req.body || {}; if (!staffOk(b)) return res.status(401).json({ error: 'Wrong store password' });
