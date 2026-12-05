@@ -25,6 +25,8 @@
   video{width:100%;border-radius:8px;margin-top:10px;background:#000;}
   .hist{font-size:13px;color:#6B5A45;margin-top:10px;line-height:1.6;}
   .hidden{display:none !important;}
+  .linked{margin-top:12px;padding:10px;border:1.5px dashed #C8B89A;border-radius:8px;font-size:15px;line-height:1.45;}
+  .linked button{width:auto;padding:8px 14px;font-size:15px;margin-top:8px;}
 </style>
 </head>
 <body>
@@ -33,7 +35,8 @@
   <div class="sub">Look up a Wing-O gift card and take the amount off. Then ring that amount on Clover as <b>Gift Card</b>.</div>
 
   <div class="card" id="login">
-    <label>Store</label><select id="loc"><option value="albert-st">Albert Street</option><option value="east-regina">East Regina</option><option value="winnipeg">Winnipeg</option><option value="regina-beach">Regina Beach</option></select>
+    <div id="locked" class="hidden" style="font-size:22px;font-weight:700;margin-bottom:6px;"></div>
+    <label id="loc-l">Store</label><select id="loc"><option value="albert-st">Albert Street</option><option value="east-regina">East Regina</option><option value="winnipeg">Winnipeg</option><option value="regina-beach">Regina Beach</option></select>
     <label>Store password (same as the kitchen screen)</label><input id="pw" type="password">
     <button class="red" onclick="saveLogin()">Start</button>
     <div class="err" id="login-err"></div>
@@ -74,7 +77,14 @@ function saveLogin(){
 }
 function start(){ $('login').classList.add('hidden'); $('app').classList.remove('hidden'); $('who').textContent = $('loc').querySelector('option[value="'+LOC+'"]').textContent; $('code').focus(); }
 function logout(){ store('wingo_gc_pw', null); location.reload(); }
-(function(){ var l = store('wingo_gc_loc'), p = store('wingo_gc_pw'); if(l){ $('loc').value = l; } if(l && p){ LOC = l; PW = p; start(); } })();
+// Each store has its own link: /gift-card-pos?store=albert-st (or east-regina, winnipeg, regina-beach).
+// The link fixes the store, so staff only type their password.
+var URL_STORE = (function(){ try{ var s = new URLSearchParams(location.search).get('store'); return s && $('loc').querySelector('option[value="'+s+'"]') ? s : ''; }catch(e){ return ''; } })();
+if(URL_STORE){ $('loc').value = URL_STORE; $('loc').classList.add('hidden'); $('loc-l').classList.add('hidden');
+  $('locked').textContent = '📍 ' + $('loc').querySelector('option[value="'+URL_STORE+'"]').textContent; $('locked').classList.remove('hidden'); }
+(function(){ var l = store('wingo_gc_loc'), p = store('wingo_gc_pw');
+  if(URL_STORE && l !== URL_STORE){ l = URL_STORE; p = null; }   // another store's saved login doesn't carry over
+  if(l){ $('loc').value = l; } if(l && p){ LOC = l; PW = p; start(); } })();
 $('code').addEventListener('keydown', function(e){ if(e.key === 'Enter') lookup(); });
 
 function lookup(){
@@ -83,13 +93,19 @@ function lookup(){
     CARD = d.card;
     var c = d.card;
     $('info').innerHTML = '<div style="font-family:Courier New,monospace;font-weight:700;">' + esc(c.code) + (c.kind === 'bonus' ? ' · BONUS' : '') + '</div><div class="big">' + money(c.balance) + '</div><div>balance' + (c.to ? ' · for ' + esc(c.to) : '') + '</div>' +
-      (c.why ? '<div class="err">' + esc(c.why) + '</div>' : '');
+      (c.why ? '<div class="err">' + esc(c.why) + '</div>' : '') +
+      (d.linked || []).map(function(o){
+        return '<div class="linked">🎁 Same purchase: ' + (o.kind === 'bonus' ? '<b>bonus card</b> ' : '<b>gift card</b> ') + '<span style="font-family:Courier New,monospace;">' + esc(o.code) + '</span> · <b>' + money(o.balance) + '</b>' +
+          (o.usable ? ' · usable now' : '<br>' + esc(o.why || 'Not usable yet.')) + '<br><small>It has its own code, so it\'s taken off separately.</small>' +
+          (o.usable && o.balance > 0 ? '<br><button class="ghost" onclick="useCode(\'' + esc(o.code) + '\')">Use this card</button>' : '') + '</div>';
+      }).join('');
     $('redeem-btn').disabled = !c.usable || c.balance <= 0;
     $('amt').value = ''; $('amt').placeholder = 'up to ' + (c.balance/100).toFixed(2);
     $('hist').innerHTML = d.history.length ? '<b>Recent:</b><br>' + d.history.map(function(h){ return new Date(h.at).toLocaleDateString('en-CA', { month:'short', day:'numeric' }) + ' · ' + h.type.replace('redeem-', 'used ').replace('-issue', ' issued') + ' · ' + (h.amount < 0 ? '−' : '+') + money(Math.abs(h.amount)) + (h.store ? ' · ' + esc(h.store) : '') + (h.orderNum ? ' · ' + esc(h.orderNum) : ''); }).join('<br>') : '';
     $('found').classList.remove('hidden'); $('amt').focus();
   }).catch(function(e){ $('err').textContent = e.message; });
 }
+function useCode(c){ $('code').value = c; lookup(); }
 function redeem(){
   var a = Number($('amt').value); $('err').textContent = '';
   if(!(a > 0)){ $('err').textContent = 'Enter the amount.'; return; }
