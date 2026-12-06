@@ -389,7 +389,7 @@ def deals_post():
         ('Wednesday', 'Rib night', "Buy an order of ribs, get the second 50% off."),
         ('Thursday', 'Wing night BOGO', "Buy an order of wings, get the second 50% off — Regina's favourite wing night."),
         ('Friday', '3 orders of wings for $30', "Three full orders, three flavours, one easy Friday."),
-        ('Saturday', '2 burgers for $20', "Two burgers — including our crispy fried chicken burgers — for $20."),
+        ('Saturday', '2 burgers for $20', "Two burgers — including our crispy fried chicken burgers — each with fries, for $20. Drinks not included."),
     ]
     rows = ''.join(f'<h3>{d} — {e(t)}</h3><p>{e(x)}</p>' for d, t, x in deals)
     faqs = [("What night is wing night in Regina?", "At Wing-O, Thursday is wing night: buy an order of wings and get the second 50% off. Sunday has 89¢ wings (minimum 10) and Tuesday is all-you-can-eat wings for $28.99 (dine-in, 5–10 PM)."),
@@ -717,7 +717,7 @@ def best_wings_post():
              ('Wednesday', 'Ribs: 2nd order 50% off', 'Tossed in any flavour.'),
              ('Thursday', 'Wing night: 2nd order 50% off', "Buy an order of wings, get the second half price."),
              ('Friday', '3 orders for $30', '27 wings, 3 flavours. Pickup and dine-in.'),
-             ('Saturday', '2 burgers for $20', 'Including the fried chicken burgers.'),
+             ('Saturday', '2 burgers for $20', 'Each with fries · drinks not included.'),
              ('Every day', '$10 lunch', 'Wings and small fries, 11 AM to 3:30 PM, pickup.')]
     deal_rows = ''.join(f'<div><span><b>{d}</b> · {e(t)}<small style="display:block;color:#666;">{e(x)}</small></span></div>' for d, t, x in deals)
     picks = [('First time?', 'Honey Garlic', 'The crowd-pleaser. Sweet, sticky, no heat.'),
@@ -812,7 +812,7 @@ WPG_DEALS = [('Sunday', '89¢ wings', '89¢ a wing, minimum 10 per flavour, up t
              ('Wednesday', 'Ribs, second order 50% off', 'Order #1 $13.99, order #2 $7.00: $20.99 for two orders of ribs, tossed in any flavour.'),
              ('Thursday', 'Wing night: second order 50% off', 'Order #1 $13.99, order #2 $7.00: $20.99 for two orders of wings, two flavours.'),
              ('Friday', '3 orders of wings for $30', '27 wings, 3 flavours, $30. Pickup and dine-in.'),
-             ('Saturday', '2 burgers for $20', 'Two burgers, including our hand-breaded fried chicken burgers, each with fries and a drink.')]
+             ('Saturday', '2 burgers for $20', 'Two burgers, including our hand-breaded fried chicken burgers, each with fries. Drinks not included.')]
 
 
 def wpg_best_wings():
@@ -867,7 +867,7 @@ def wpg_late_night():
          ('What to order after midnight', 'Wings in any of our 135+ flavours, fried chicken burgers, loaded poutine, mozza sticks and deep-fried Oreos and Mars bars. <a href="/menu">Full menu →</a>'),
          ('10% off late-night orders', 'Online orders placed after 11 PM get <strong>10% off full-price items automatically</strong> (not on daily deals).'),
          ('Pickup or delivery', 'Order at wingorestaurants.com for pickup in about 20 minutes, or delivery for a flat $5.50.'),
-         ('Late-night deals', 'Pair the late hours with the deal of the day: Thursday is wing night (second order 50% off), Friday is 3 orders of wings for $30 and Saturday is 2 burgers for $20. <a href="/best-wing-night-deals-winnipeg">All Winnipeg deals →</a>'),
+         ('Late-night deals', 'Pair the late hours with the deal of the day: Thursday is wing night (second order 50% off), Friday is 3 orders of wings for $30 and Saturday is 2 burgers with fries for $20. <a href="/best-wing-night-deals-winnipeg">All Winnipeg deals →</a>'),
          ('Something sweet after midnight', 'Deep-fried Oreos (from 99¢), deep-fried cookie dough ($3.50) and deep-fried Mars bars.'),
          ('Weekend nights', 'Thursday, Friday, Saturday and Sunday we\'re open until <strong>3 AM</strong>, the latest wings in St. Vital. Order ahead online so it\'s hot when you pull up.')],
         [('What food is open late in Winnipeg?', 'Wing-O at 1530 Dakota St is open until 1 AM Monday to Wednesday and 3 AM Thursday to Sunday, serving wings, burgers and poutine.'),
@@ -888,7 +888,7 @@ def wpg_fried_chicken():
          ('The Korean Fried Chicken', 'A 6 oz hand-breaded chicken breast in scratch-made Korean BBQ sauce, with crunchy coleslaw and tangy pickles. $16.49 with fries and a drink.'),
          ('For the brave: The Tough Guy', 'A crispy 6 oz chicken breast, double-crunched and coated in our blazing Carolina Reaper sauce, with pickles, tomatoes, red onions, romaine and melted Swiss. $18.99 with fries and a drink.'),
          ('The Manitoba favourite: The Dillinator', 'Double-crunched chicken with honey dill sauce, crunchy pickle chips, romaine and melted Swiss. $18.99 with fries and a drink.'),
-         ('Saturday: 2 burgers for $20', 'Every Saturday, two burgers are $20. <a href="/best-wing-night-deals-winnipeg">All Winnipeg deals →</a>'),
+         ('Saturday: 2 burgers for $20', 'Every Saturday, two burgers with fries are $20 (drinks not included). <a href="/best-wing-night-deals-winnipeg">All Winnipeg deals →</a>'),
          ('Not eating chicken?', 'Cauliflower wings take every one of our flavours ($12.99), and saucy ribs are $7.99 for a half order.')],
         [('Where can I get fried chicken burgers in Winnipeg?', 'Wing-O at 1530 Dakota St, Unit 4001 serves five hand-breaded fried chicken burgers, from $15.99, with fries and a drink.'),
          ('Does Wing-O Winnipeg deliver?', 'Yes. Order at wingorestaurants.com for delivery for a flat $5.50, or pickup in about 20 minutes.'),
@@ -942,7 +942,7 @@ def llms_txt():
 - Wednesday: ribs, second order 50% off
 - Thursday: wing night, second order of wings 50% off
 - Friday: 3 orders of wings for $30
-- Saturday: 2 burgers for $20
+- Saturday: 2 burgers with fries for $20 (drinks not included)
 - Every day: $10 lunch (wings + small fries), 11 AM-3:30 PM, pickup
 - Details: https://wingorestaurants.com/best-wing-night-deals-regina (Regina) and https://wingorestaurants.com/best-wing-night-deals-winnipeg (Winnipeg)
 
