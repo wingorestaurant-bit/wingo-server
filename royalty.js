@@ -10,11 +10,14 @@
 //        • cash share far below the corporate store and the store's own last month (cash not rung in)
 //        • refunds above 3% of sales, and who did them
 //        • days with no sales or far below that weekday, busy-hour gaps with no sales at all
-//        • wings bought from the supplier vs wings sold (the strongest check: food bought must be sold)
+//        • boxes of wings bought from Pratts (1 box = 35 orders) vs wing orders rung in
+//          (the strongest check: food bought must be sold)
 //   Royalty % and ad fund % come from the Command Center settings (Franchises tab).
 // Everything is read-only for the franchise: they never see or edit this page.
 
 module.exports = function setupRoyalty({ app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, cloverSales, locTz }) {
+  const ORDERS_PER_BOX = 35;      // one box of wings from Pratts makes 35 orders (9 wings each)
+  const WINGS_PER_ORDER = 9;
   const APPS = ['uber', 'skip', 'doordash'];
   const APP_NAME = { uber: 'Uber Eats', skip: 'SkipTheDishes', doordash: 'DoorDash' };
   const CH = ['instore', 'website', 'uber', 'skip', 'doordash'];
@@ -48,8 +51,8 @@ module.exports = function setupRoyalty({ app, connectDB, LOCATIONS, SEASON_CLOSE
 
   async function settings(db) {
     const d = await db.collection('settings').findOne({ key: 'command_center' });
-    const costs = { wingsPerLb: 9, ...((d && d.costs) || {}) };
-    return { royalty: (d && d.royalty) || {}, adFund: (d && d.adFund) || {}, wingsPerLb: Number(costs.wingsPerLb) || 9 };
+    const costs = (d && d.costs) || {};
+    return { royalty: (d && d.royalty) || {}, adFund: (d && d.adFund) || {}, ordersPerBox: Number(costs.ordersPerBox) || ORDERS_PER_BOX };
   }
 
   // Sum a store's Clover days for a list of business days
@@ -141,15 +144,15 @@ module.exports = function setupRoyalty({ app, connectDB, LOCATIONS, SEASON_CLOSE
     // wings bought vs sold
     const pur = await db.collection('franchise_purchases').findOne({ _id: `${loc}|${ym}` });
     let wingCheck = null;
-    if (pur && Number(pur.wingLbs) > 0) {
-      const bought = Math.round(Number(pur.wingLbs) * S.wingsPerLb);
-      const sold = Math.round(cur.wings);
+    if (pur && Number(pur.wingBoxes) > 0) {
+      const boxes = Number(pur.wingBoxes);
+      const bought = Math.round(boxes * S.ordersPerBox);                     // wing orders the boxes make
+      const sold = Math.round(cur.wings / WINGS_PER_ORDER);                  // wing orders rung in (half = 5/9, Sunday per piece)
       const unaccounted = bought - sold;
-      const avgPerPiece = cur.wings > 0 ? (cur.channel.instore + cur.channel.website + APPS.reduce((n, a) => n + cur.channel[a], 0)) / Math.max(1, cur.orders) / 9 : 1.5;
-      wingCheck = { lbs: Number(pur.wingLbs), wingsPerLb: S.wingsPerLb, bought, sold, ayceOrders: cur.ayce, pct: bought ? Math.round(sold / bought * 100) : null, unaccounted, note: pur.note || '' };
-      if (bought && sold < bought * 0.8) flag(sold < bought * 0.65 ? 'red' : 'amber', 'Wings bought but not sold', `${bought.toLocaleString('en-CA')} wings bought (${pur.wingLbs} lb) but only ${sold.toLocaleString('en-CA')} rung in (${wingCheck.pct}%). About ${unaccounted.toLocaleString('en-CA')} wings are unaccounted for${cur.ayce ? ` (some went to ${cur.ayce} all-you-can-eat orders, which can't be counted per wing)` : ''}. Some waste is normal; under 80% is not.`);
-      void avgPerPiece;
-    } else flag('info', 'Wing purchases not entered', 'Type in the pounds of wings the store bought this month (from the supplier invoices). It is the best check that every sale is rung in.');
+      const avgOrder = 13.99;                                                 // one order of wings, to put a dollar figure on the gap
+      wingCheck = { boxes, ordersPerBox: S.ordersPerBox, bought, sold, ayceOrders: cur.ayce, pct: bought ? Math.round(sold / bought * 100) : null, unaccounted, unaccountedSales: r2(Math.max(0, unaccounted) * avgOrder), note: pur.note || '' };
+      if (bought && sold < bought * 0.8) flag(sold < bought * 0.65 ? 'red' : 'amber', 'Wings bought but not sold', `${boxes} box${boxes === 1 ? '' : 'es'} of wings bought = ${bought.toLocaleString('en-CA')} orders, but only ${sold.toLocaleString('en-CA')} orders rung in (${wingCheck.pct}%). About ${unaccounted.toLocaleString('en-CA')} orders (~$${Math.round(wingCheck.unaccountedSales).toLocaleString('en-CA')} at $13.99) are unaccounted for${cur.ayce ? ` (some went to ${cur.ayce} all-you-can-eat orders, which can't be counted per order)` : ''}. Some waste is normal; under 80% is not.`);
+    } else flag('info', 'Wing boxes not entered', `Type in how many boxes of wings the store bought from Pratts this month (1 box = ${S.ordersPerBox} orders). It is the best check that every sale is rung in.`);
 
     const order = { red: 0, amber: 1, info: 2 };
     flags.sort((a, b) => order[a.level] - order[b.level]);
@@ -194,14 +197,14 @@ module.exports = function setupRoyalty({ app, connectDB, LOCATIONS, SEASON_CLOSE
       res.json({ ok: true });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
-  app.post('/api/royalty/purchases', async (req, res) => {    // pounds of wings bought in a month
+  app.post('/api/royalty/purchases', async (req, res) => {    // boxes of wings bought from Pratts in a month
     if (!guard(req, res)) return;
     const b = req.body || {};
     if (!LOCATIONS[b.loc] || !okMonth(b.month)) return res.status(400).json({ error: 'Pick a store and month.' });
-    const lbs = Number(b.wingLbs);
-    if (!(lbs >= 0 && lbs < 100000)) return res.status(400).json({ error: 'Enter the pounds of wings.' });
+    const boxes = Number(b.wingBoxes);
+    if (!(boxes >= 0 && boxes < 10000)) return res.status(400).json({ error: 'Enter the number of boxes.' });
     try { const db = await connectDB(); if (!db) throw new Error('Database unavailable');
-      await db.collection('franchise_purchases').updateOne({ _id: `${b.loc}|${b.month}` }, { $set: { loc: b.loc, month: b.month, wingLbs: lbs, note: String(b.note || '').slice(0, 120), at: new Date() } }, { upsert: true });
+      await db.collection('franchise_purchases').updateOne({ _id: `${b.loc}|${b.month}` }, { $set: { loc: b.loc, month: b.month, wingBoxes: boxes, note: String(b.note || '').slice(0, 120), at: new Date() } }, { upsert: true });
       res.json({ ok: true });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });

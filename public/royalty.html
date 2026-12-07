@@ -114,10 +114,13 @@ function render(){
         '<input type="date" id="s-from" value="'+d.month+'-01"> → <input type="date" id="s-to" value="'+lastDay(d.month)+'"></div>'+
         '<div class="row"><input id="s-sales" type="number" step="0.01" placeholder="Sales $" style="width:120px"><input id="s-orders" type="number" placeholder="Orders" style="width:100px"><button onclick="addStmt()">ADD</button></div></div>'+
       '<div class="box"><h2>🍗 Wings bought vs sold</h2>'+
-        (wc ? '<table><tr><td>Bought</td><td class="n">'+wc.lbs+' lb × '+wc.wingsPerLb+' = <b>'+wc.bought.toLocaleString('en-CA')+'</b> wings</td></tr><tr><td>Rung in on Clover</td><td class="n"><b>'+wc.sold.toLocaleString('en-CA')+'</b> wings ('+wc.pct+'%)</td></tr>'+(wc.ayceOrders ? '<tr><td>All-you-can-eat orders</td><td class="n">'+wc.ayceOrders+' (not counted per wing)</td></tr>' : '')+'</table>'
+        (wc ? '<table><tr><td>Bought from Pratts</td><td class="n">'+wc.boxes+' box'+(wc.boxes==1?'':'es')+' × '+wc.ordersPerBox+' = <b>'+wc.bought.toLocaleString('en-CA')+'</b> orders</td></tr>'+
+              '<tr><td>Rung in on Clover</td><td class="n"><b>'+wc.sold.toLocaleString('en-CA')+'</b> orders ('+wc.pct+'%)</td></tr>'+
+              (wc.unaccounted > 0 ? '<tr><td>Not accounted for</td><td class="n"><b style="color:#C41408">'+wc.unaccounted.toLocaleString('en-CA')+'</b> orders (~'+money(wc.unaccountedSales)+')</td></tr>' : '')+
+              (wc.ayceOrders ? '<tr><td>All-you-can-eat orders</td><td class="n">'+wc.ayceOrders+' (not counted per order)</td></tr>' : '')+'</table>'
            : '<p class="muted">Not entered yet.</p>')+
-        '<p class="muted" style="margin-top:8px">Pounds of wings the store bought this month, from the supplier invoices (ask the supplier to email you a copy).</p>'+
-        '<div class="row"><input id="p-lbs" type="number" step="1" placeholder="lb of wings" style="width:130px" value="'+(wc ? wc.lbs : '')+'"><button onclick="savePur()">SAVE</button></div></div>'+
+        '<p class="muted" style="margin-top:8px">Boxes of wings the store bought this month, from the Pratts invoices (1 box = 35 orders). Ask Pratts to email you a copy of their invoices.</p>'+
+        '<div class="row"><input id="p-boxes" type="number" step="0.5" placeholder="Boxes of wings" style="width:150px" value="'+(wc ? wc.boxes : '')+'"><button onclick="savePur()">SAVE</button></div></div>'+
     '</div>'+
     '<div class="box"><h2>Day by day</h2><table><tr><th>Day</th><th class="n">Sales</th><th class="n">Cash</th></tr>'+
       d.daily.map(function(x){ var dt = new Date(x.day+'T12:00:00'); return '<tr><td>'+dt.toLocaleDateString('en-CA',{ weekday:'short', month:'short', day:'numeric' })+'</td><td class="n">'+(x.net==null ? '<span style="color:#C41408">no sales</span>' : money(x.net))+'</td><td class="n">'+(x.cash==null ? '' : money(x.cash))+'</td></tr>'; }).join('')+'</table></div>';
@@ -125,7 +128,7 @@ function render(){
 function lastDay(ym){ var p = ym.split('-'); return ym + '-' + String(new Date(+p[0], +p[1], 0).getDate()).padStart(2,'0'); }
 function addStmt(){ api('/api/royalty/statement', { loc:R.loc, app:$('s-app').value, from:$('s-from').value, to:$('s-to').value, sales:$('s-sales').value, orders:$('s-orders').value }).then(load).catch(function(e){ alert(e.message); }); }
 function delStmt(id){ if(confirm('Delete this statement?')) api('/api/royalty/statement', { delete:id }).then(load).catch(function(e){ alert(e.message); }); }
-function savePur(){ api('/api/royalty/purchases', { loc:R.loc, month:R.month, wingLbs:$('p-lbs').value }).then(load).catch(function(e){ alert(e.message); }); }
+function savePur(){ api('/api/royalty/purchases', { loc:R.loc, month:R.month, wingBoxes:$('p-boxes').value }).then(load).catch(function(e){ alert(e.message); }); }
 </script>
 </body>
 </html>
