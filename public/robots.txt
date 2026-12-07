@@ -19,6 +19,7 @@ Disallow: /dashboard
 Disallow: /sb-admin
 Disallow: /customers
 Disallow: /merch-admin
+Disallow: /royalty
 Disallow: /merch-print/
 Disallow: /api/
 

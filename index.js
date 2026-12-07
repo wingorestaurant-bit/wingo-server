@@ -3405,6 +3405,9 @@ TVLIVE = require('./tvlive')({
 // ── CLOVER SALES (all channels: cash, debit, credit, Uber Eats, Skip, DoorDash, website) ──
 const CLOVER_SALES = require('./clover-sales')({ app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, locTz, fetch });
 
+// ── ROYALTY WATCH (/royalty): franchise statement, delivery-app reconciliation, wings bought vs sold, red flags ──
+require('./royalty')({ app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, cloverSales: CLOVER_SALES, locTz });
+
 // ── INSIGHTS (dashboard numbers, nightly close report, weekly report, live phone alerts) ──
 const INSIGHTS = require('./insights')({
   app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, storeOpenNow, locTz, sendEmail, ownerEmail: ALERT_TO, escHtml, cloverSales: CLOVER_SALES,
