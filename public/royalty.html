@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Royalty Watch | Wing-O</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Playfair+Display:wght@900&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:#F4EBD7;color:#1A1208;font-family:Arial,sans-serif;padding:20px 16px 60px;}
+  .wrap{max-width:1000px;margin:0 auto;}
+  h1{font:900 34px "Playfair Display";color:#E8190A;}
+  h2{font:700 18px Oswald;letter-spacing:1px;margin:0 0 8px;text-transform:uppercase;}
+  .sub{color:#6B5A45;margin-bottom:14px;font-size:14px;line-height:1.5;}
+  input,select{font:16px Arial;padding:9px;border:1.5px solid #C8B89A;background:#fff;border-radius:0;}
+  button{font:700 14px Oswald;letter-spacing:1px;padding:10px 14px;background:#1A1208;color:#fff;border:0;cursor:pointer;}
+  button.ghost{background:#fff;color:#1A1208;border:1.5px solid #1A1208;}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;}
+  .box{background:#fff;border:2px solid #1A1208;padding:14px;margin-bottom:14px;}
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;}
+  .tile{background:#fff;border:2px solid #1A1208;padding:12px;} .tile b{display:block;font:700 26px Oswald;} .tile span{font-size:12px;color:#6B5A45;letter-spacing:1px;text-transform:uppercase;}
+  .tile.due{background:#1A1208;color:#fff;} .tile.due span{color:#E2AE45;}
+  table{width:100%;border-collapse:collapse;font-size:14px;} td,th{padding:7px 6px;border-bottom:1px solid #E6DAC0;text-align:left;} th{font:700 12px Oswald;letter-spacing:1px;color:#6B5A45;text-transform:uppercase;}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;}
+  .flag{padding:10px 12px;margin-bottom:8px;border-left:6px solid;background:#fff;font-size:14px;line-height:1.45;}
+  .flag b{display:block;font:700 15px Oswald;letter-spacing:.5px;margin-bottom:2px;}
+  .red{border-color:#C41408;background:#FDECEA;} .amber{border-color:#D99A0B;background:#FFF6DF;} .info{border-color:#8A9BB0;background:#F2F5F9;}
+  .ok{border-color:#2D8A3E;background:#E7F5EA;}
+  .muted{color:#6B5A45;font-size:13px;} .err{color:#C41408;font-weight:700;margin-top:6px;}
+  .hidden{display:none !important;}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .x{background:none;border:0;color:#C41408;font-size:16px;padding:0 4px;cursor:pointer;}
+  @media (max-width:700px){ .tiles{grid-template-columns:1fr 1fr;} .grid2{grid-template-columns:1fr;} }
+  @media print{ .bar,.noprint,#login{display:none !important;} body{background:#fff;padding:0;} .box,.tile{break-inside:avoid;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>👑 Royalty Watch</h1>
+  <p class="sub">Every sale a franchise makes, straight from its own Clover, checked against the delivery apps' statements, our website orders and the wings it buys. Only you can see this page.</p>
+  <div id="login" class="box"><input id="pw" type="password" placeholder="Admin password"> <button onclick="login()">OPEN</button><div class="err" id="lerr"></div></div>
+
+  <div id="app" class="hidden">
+    <div class="bar">
+      <select id="store"></select>
+      <input type="month" id="month">
+      <button onclick="load()">SHOW</button>
+      <button class="ghost" onclick="window.print()">PRINT / SAVE PDF</button>
+      <span class="muted" id="msg"></span>
+    </div>
+    <div id="out"></div>
+  </div>
+</div>
+<script>
+var PW = '', R = null;
+function $(id){ return document.getElementById(id); }
+function esc(s){ var d=document.createElement('div'); d.textContent = s==null ? '' : String(s); return d.innerHTML; }
+function money(n){ return n==null ? '—' : '$' + Number(n).toLocaleString('en-CA', { minimumFractionDigits:2, maximumFractionDigits:2 }); }
+function pct(x){ return x==null ? '—' : Math.round(x*100) + '%'; }
+function api(p, b){ return fetch(p, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(Object.assign({ password:PW }, b||{})) })
+  .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error || 'Error'); return d; }); }); }
+function login(){ PW = $('pw').value;
+  api('/api/royalty/stores').then(function(d){
+    $('store').innerHTML = d.stores.map(function(s){ return '<option value="'+esc(s.id)+'">'+esc(s.name)+(s.royalty ? ' · '+s.royalty+'% royalty' : '')+'</option>'; }).join('');
+    var fr = d.stores.filter(function(s){ return s.royalty > 0; })[0] || d.stores.filter(function(s){ return /winnipeg/.test(s.id); })[0];
+    if(fr) $('store').value = fr.id;
+    var n = new Date(); $('month').value = n.getFullYear() + '-' + String(n.getMonth()+1).padStart(2,'0');
+    $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+    try{ sessionStorage.setItem('wingo_roy_pw', PW); }catch(e){}
+    load();
+  }).catch(function(e){ $('lerr').textContent = e.message; });
+}
+$('pw').addEventListener('keydown', function(e){ if(e.key==='Enter') login(); });
+try{ var s = sessionStorage.getItem('wingo_roy_pw'); if(s){ $('pw').value = s; login(); } }catch(e){}
+
+function load(){
+  $('msg').textContent = 'Reading Clover… (the first look at a month can take a minute)';
+  api('/api/royalty/report', { loc:$('store').value, month:$('month').value }).then(function(d){ R = d; $('msg').textContent = ''; render(); })
+    .catch(function(e){ $('msg').textContent = e.message; });
+}
+function render(){
+  var d = R, a = d.channels.apps, w = d.channels.website;
+  var flags = d.flags.length ? d.flags.map(function(f){ return '<div class="flag '+f.level+'"><b>'+(f.level==='red'?'🚩 ':f.level==='amber'?'⚠️ ':'ℹ️ ')+esc(f.title)+'</b>'+esc(f.detail)+'</div>'; }).join('')
+    : '<div class="flag ok"><b>✅ Nothing unusual</b>Sales, cash, refunds and the delivery apps all line up this month.</div>';
+  var chRows = [['🏪 In store (Clover)', d.channels.instore, '', d.channels.instore],
+    ['🌐 Website', w.clover, w.orders+' orders · '+money(w.sales)+' in our records', w.counted]]
+    .concat(['uber','skip','doordash'].map(function(k){ var x=a[k]; return ['🛵 '+x.name, x.clover, x.statement==null ? 'statement not entered' : 'statement '+money(x.statement)+(x.gap>0.5 ? ' · <b style="color:#C41408">'+money(x.gap)+' missing from Clover</b>' : ' · matches'), x.counted]; }));
+  var ten = d.tender, tenRows = [['Cash',ten.cash],['Debit',ten.debit],['Credit',ten.credit],['Gift card',ten.giftcard],['Uber Eats (paid in app)',ten.uber],['Skip (paid in app)',ten.skip],['DoorDash (paid in app)',ten.doordash],['Other',ten.other]].filter(function(r){ return r[1]; });
+  var wc = d.wingCheck;
+  $('out').innerHTML =
+    '<div class="tiles">'+
+      '<div class="tile"><b>'+money(d.totals.base)+'</b><span>Sales counted (before tax)</span></div>'+
+      '<div class="tile"><b>'+d.totals.orders+'</b><span>Clover tickets</span></div>'+
+      '<div class="tile"><b>'+(d.royalty.pct ? money(d.royalty.due) : '—')+'</b><span>Royalty '+(d.royalty.pct ? d.royalty.pct+'%' : '(set % in Command Center)')+'</span></div>'+
+      '<div class="tile due"><b>'+money(d.royalty.total)+'</b><span>Total due'+(d.royalty.adPct ? ' incl. '+d.royalty.adPct+'% ad fund' : '')+'</span></div>'+
+    '</div>'+
+    '<div class="box"><h2>Red flags · '+esc(d.store)+' · '+esc(d.month)+'</h2>'+flags+
+      '<p class="muted">'+d.daysWithData+' of '+d.days+' days have Clover data'+(d.missingFetch ? ' · '+d.missingFetch+' days still loading, press SHOW again in a minute' : '')+(d.cloverOk ? '' : ' · ⚠️ this store\'s Clover isn\'t connected')+'</p></div>'+
+    '<div class="grid2">'+
+      '<div class="box"><h2>Sales by channel</h2><table><tr><th>Channel</th><th class="n">Clover</th><th class="n">Counted</th></tr>'+
+        chRows.map(function(r){ return '<tr><td>'+r[0]+(r[2] ? '<br><span class="muted">'+r[2]+'</span>' : '')+'</td><td class="n">'+money(r[1])+'</td><td class="n"><b>'+money(r[3])+'</b></td></tr>'; }).join('')+
+        '<tr><td><b>Total</b></td><td class="n">'+money(d.totals.cloverNet)+'</td><td class="n"><b>'+money(d.totals.base)+'</b></td></tr></table>'+
+        '<p class="muted" style="margin-top:8px">"Counted" uses the higher of Clover and the app statement / our website records.</p></div>'+
+      '<div class="box"><h2>How customers paid</h2><table>'+tenRows.map(function(r){ return '<tr><td>'+r[0]+'</td><td class="n">'+money(r[1])+'</td></tr>'; }).join('')+'</table>'+
+        '<p class="muted" style="margin-top:8px">Cash share of in-store payments: <b>'+pct(d.compare.cashShare)+'</b> · last month '+pct(d.compare.cashSharePrev)+(d.compare.cashShareCorp!=null ? ' · corporate store '+pct(d.compare.cashShareCorp) : '')+'</p>'+
+        '<p class="muted">Refunds '+money(d.totals.refunds)+' · tips '+money(d.totals.tips)+' (tips are not royalty sales)</p></div>'+
+    '</div>'+
+    '<div class="grid2 noprint">'+
+      '<div class="box"><h2>🛵 Delivery app statements</h2><p class="muted">From each app\'s portal (Payments / Statements), type the <b>food sales before tax</b> and order count for the period.</p>'+
+        ['uber','skip','doordash'].map(function(k){ return (a[k].periods||[]).map(function(p){ return '<div class="muted">'+esc(a[k].name)+' · '+p.from.slice(5)+' → '+p.to.slice(5)+' · '+money(p.sales)+' · '+p.orders+' orders <button class="x" title="Delete" onclick="delStmt(\''+p.id+'\')">✕</button></div>'; }).join(''); }).join('')+
+        '<div class="row"><select id="s-app"><option value="uber">Uber Eats</option><option value="skip">SkipTheDishes</option><option value="doordash">DoorDash</option></select>'+
+        '<input type="date" id="s-from" value="'+d.month+'-01"> → <input type="date" id="s-to" value="'+lastDay(d.month)+'"></div>'+
+        '<div class="row"><input id="s-sales" type="number" step="0.01" placeholder="Sales $" style="width:120px"><input id="s-orders" type="number" placeholder="Orders" style="width:100px"><button onclick="addStmt()">ADD</button></div></div>'+
+      '<div class="box"><h2>🍗 Wings bought vs sold</h2>'+
+        (wc ? '<table><tr><td>Bought from Pratts</td><td class="n">'+wc.boxes+' box'+(wc.boxes==1?'':'es')+' × '+wc.ordersPerBox+' = <b>'+wc.bought.toLocaleString('en-CA')+'</b> orders</td></tr>'+
+              '<tr><td>Rung in on Clover</td><td class="n"><b>'+wc.sold.toLocaleString('en-CA')+'</b> orders ('+wc.pct+'%)</td></tr>'+
+              (wc.unaccounted > 0 ? '<tr><td>Not accounted for</td><td class="n"><b style="color:#C41408">'+wc.unaccounted.toLocaleString('en-CA')+'</b> orders (~'+money(wc.unaccountedSales)+')</td></tr>' : '')+
+              (wc.ayceOrders ? '<tr><td>All-you-can-eat orders</td><td class="n">'+wc.ayceOrders+' (not counted per order)</td></tr>' : '')+'</table>'
+           : '<p class="muted">Not entered yet.</p>')+
+        '<p class="muted" style="margin-top:8px">Boxes of wings the store bought this month, from the Pratts invoices (1 box = 35 orders). Ask Pratts to email you a copy of their invoices.</p>'+
+        '<div class="row"><input id="p-boxes" type="number" step="0.5" placeholder="Boxes of wings" style="width:150px" value="'+(wc ? wc.boxes : '')+'"><button onclick="savePur()">SAVE</button></div></div>'+
+    '</div>'+
+    '<div class="box"><h2>Day by day</h2><table><tr><th>Day</th><th class="n">Sales</th><th class="n">Cash</th></tr>'+
+      d.daily.map(function(x){ var dt = new Date(x.day+'T12:00:00'); return '<tr><td>'+dt.toLocaleDateString('en-CA',{ weekday:'short', month:'short', day:'numeric' })+'</td><td class="n">'+(x.net==null ? '<span style="color:#C41408">no sales</span>' : money(x.net))+'</td><td class="n">'+(x.cash==null ? '' : money(x.cash))+'</td></tr>'; }).join('')+'</table></div>';
+}
+function lastDay(ym){ var p = ym.split('-'); return ym + '-' + String(new Date(+p[0], +p[1], 0).getDate()).padStart(2,'0'); }
+function addStmt(){ api('/api/royalty/statement', { loc:R.loc, app:$('s-app').value, from:$('s-from').value, to:$('s-to').value, sales:$('s-sales').value, orders:$('s-orders').value }).then(load).catch(function(e){ alert(e.message); }); }
+function delStmt(id){ if(confirm('Delete this statement?')) api('/api/royalty/statement', { delete:id }).then(load).catch(function(e){ alert(e.message); }); }
+function savePur(){ api('/api/royalty/purchases', { loc:R.loc, month:R.month, wingBoxes:$('p-boxes').value }).then(load).catch(function(e){ alert(e.message); }); }
+</script>
+</body>
+</html>
