@@ -149,7 +149,7 @@
         </div>
         <div class="row r2">
           <div><label>Address</label><textarea id="s-address" placeholder="Street&#10;City, SK  Postal code"></textarea></div>
-          <div><label>Phone</label><input id="s-phone"><label>Email (franchise replies go here)</label><input id="s-email"></div>
+          <div><label>Phone</label><input id="s-phone"><label>Email (franchise replies go here)</label><input id="s-email"><label>e-Transfer payments to</label><input id="s-etransfer" placeholder="sauceboss@wingorestaurants.com"></div>
         </div>
         <div class="note">Without a GST number, invoices show no GST. Add yours before billing GST.</div>
       </div>
@@ -330,7 +330,7 @@ function saveInvoice(){
 
 // ── Settings ──
 function fillSettings(){
-  var s = S.seller; $('s-name').value=s.name||''; $('s-gst').value=s.gst||''; $('s-address').value=s.address||''; $('s-phone').value=s.phone||''; $('s-email').value=s.email||'';
+  var s = S.seller; $('s-name').value=s.name||''; $('s-gst').value=s.gst||''; $('s-address').value=s.address||''; $('s-phone').value=s.phone||''; $('s-email').value=s.email||''; $('s-etransfer').value=s.etransfer||'';
   $('s-markup').value=S.markup||0; $('s-prefix').value=S.prefix; $('s-terms').value=S.terms; $('s-rst').value=S.chargeRst?'1':'0'; $('s-footer').value=S.footer||'';
   $('s-custs').innerHTML=''; S.customers.forEach(addCust);
   $('s-cat').innerHTML=''; S.catalog.forEach(function(c){ addCat({id:c.id,name:c.name,group:c.group,unit:c.unit,price:(c.price/100).toFixed(2),gst:c.gst}); });
@@ -349,7 +349,7 @@ function addCat(c){ var tr=document.createElement('tr'); tr.setAttribute('data-i
 function saveSettings(){
   var custs = [].map.call($('s-custs').children, function(d){ var o={id:d.getAttribute('data-id')}; d.querySelectorAll('[data-f]').forEach(function(i){ o[i.getAttribute('data-f')]=i.value; }); return o; });
   var cat = [].map.call($('s-cat').children, function(tr){ var o={id:tr.getAttribute('data-id')}; tr.querySelectorAll('[data-f]').forEach(function(i){ o[i.getAttribute('data-f')]=i.value; }); return o; });
-  var b = { settings:{ seller:{name:$('s-name').value,gst:$('s-gst').value,address:$('s-address').value,phone:$('s-phone').value,email:$('s-email').value},
+  var b = { settings:{ seller:{name:$('s-name').value,gst:$('s-gst').value,address:$('s-address').value,phone:$('s-phone').value,email:$('s-email').value,etransfer:$('s-etransfer').value},
     customers:custs, catalog:cat, markup:$('s-markup').value, prefix:$('s-prefix').value, terms:$('s-terms').value, chargeRst:$('s-rst').value==='1', rstRate:7, footer:$('s-footer').value } };
   $('s-ok').textContent=''; $('s-err').textContent='';
   api('/api/invoices/settings/save', b).then(function(d){ S = d.settings; fillSettings(); $('s-ok').textContent='Saved.'; }).catch(function(e){ $('s-err').textContent=e.message; });
