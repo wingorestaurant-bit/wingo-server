@@ -28,7 +28,7 @@ module.exports = function setupInvoices({ app, connectDB, isAdmin, sendEmail }) 
 
   // The first franchise, from its Manitoba company record and its accountant's email
   const DEFAULTS = {
-    seller: { name: 'Wingo Restaurants Limited', address: '', phone: '', email: '', gst: '797357225 RT0001', note: '' },
+    seller: { name: 'Wingo Restaurants Limited', address: '80-1300 12th Ave SW\nMoose Jaw, SK  S6H 6N6', phone: '', email: '', gst: '797357225 RT0001', note: '' },
     customers: [{
       id: 'winnipeg', name: '10244006 Manitoba Ltd.', dba: 'Wing-O Winnipeg', attn: 'Sukhjinder Singh Sandhu & Gagandeep Kaur Sandhu',
       address: '11 Pickley Cres\nWinnipeg, MB  R2P 1G2', shipTo: 'Wing-O Winnipeg\n1530 Dakota St, Unit 4001\nWinnipeg, MB',
@@ -50,9 +50,10 @@ module.exports = function setupInvoices({ app, connectDB, isAdmin, sendEmail }) 
     const d = await (await db()).collection('settings').findOne({ key: KEY });
     const s = Object.assign({}, DEFAULTS, d || {});
     s.seller = Object.assign({}, DEFAULTS.seller, (d && d.seller) || {});
-    // Our legal name (Saskatchewan corporation 102186074) and GST/HST registration
+    // Our legal name, address on the corporate registry (Saskatchewan corporation 102186074) and GST/HST registration
     if (!s.seller.name) s.seller.name = DEFAULTS.seller.name;
     if (!s.seller.gst) s.seller.gst = DEFAULTS.seller.gst;
+    if (!s.seller.address) s.seller.address = DEFAULTS.seller.address;
     if (!Array.isArray(s.customers) || !s.customers.length) s.customers = DEFAULTS.customers;
     if (!Array.isArray(s.catalog)) s.catalog = DEFAULTS.catalog;
     delete s._id; delete s.key; delete s.seq;
