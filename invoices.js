@@ -28,7 +28,7 @@ module.exports = function setupInvoices({ app, connectDB, isAdmin, sendEmail }) 
 
   // The first franchise, from its Manitoba company record and its accountant's email
   const DEFAULTS = {
-    seller: { name: 'Wingo Restaurants Limited', address: '202 Thomson Ave\nRegina, SK  S4N 5L4', phone: '', email: '', gst: '797357225 RT0001', note: '' },
+    seller: { name: 'Wingo Restaurants Limited', address: '202 Thomson Ave\nRegina, SK  S4N 5L4', phone: '', email: '', gst: '797357225 RT0001', etransfer: 'sauceboss@wingorestaurants.com', note: '' },
     customers: [{
       id: 'winnipeg', name: '10244006 Manitoba Ltd.', dba: 'Wing-O Winnipeg', attn: 'Sukhjinder Singh Sandhu & Gagandeep Kaur Sandhu',
       address: '11 Pickley Cres\nWinnipeg, MB  R2P 1G2', shipTo: 'Wing-O Winnipeg\n1530 Dakota St, Unit 4001\nWinnipeg, MB',
@@ -42,7 +42,7 @@ module.exports = function setupInvoices({ app, connectDB, isAdmin, sendEmail }) 
     ].map((x, i) => ({ id: 'ui' + (i + 1), name: x[0], unit: 'case', group: 'Packaging', price: Math.round(x[1] * 100), gst: 5 }))
       .concat([{ id: 'delivery', name: 'Delivery charge', unit: '', group: 'Delivery', price: 0, gst: 5 }]),
     markup: 0,  // % added to the price-list cost when an item is put on an invoice
-    prefix: 'WO', terms: 15, chargeRst: false, rstRate: 7, footer: 'Thank you! Please pay by Interac e-Transfer or cheque within the terms above.',
+    prefix: 'WO', terms: 15, chargeRst: false, rstRate: 7, footer: 'Thank you for your business!',
   };
 
   async function db() { const d = await connectDB(); if (!d) throw new Error('Database unavailable'); return d; }
@@ -54,6 +54,7 @@ module.exports = function setupInvoices({ app, connectDB, isAdmin, sendEmail }) 
     if (!s.seller.name) s.seller.name = DEFAULTS.seller.name;
     if (!s.seller.gst) s.seller.gst = DEFAULTS.seller.gst;
     if (!s.seller.address) s.seller.address = DEFAULTS.seller.address;
+    if (!s.seller.etransfer) s.seller.etransfer = DEFAULTS.seller.etransfer;
     if (!Array.isArray(s.customers) || !s.customers.length) s.customers = DEFAULTS.customers;
     if (!Array.isArray(s.catalog)) s.catalog = DEFAULTS.catalog;
     delete s._id; delete s.key; delete s.seq;
@@ -63,7 +64,7 @@ module.exports = function setupInvoices({ app, connectDB, isAdmin, sendEmail }) 
   function cleanSettings(b) {
     const seller = b.seller || {};
     const out = {
-      seller: { name: str(seller.name, 120), address: str(seller.address, 300), phone: str(seller.phone, 40), email: str(seller.email, 120), gst: str(seller.gst, 40), note: str(seller.note, 200) },
+      seller: { name: str(seller.name, 120), address: str(seller.address, 300), phone: str(seller.phone, 40), email: str(seller.email, 120), gst: str(seller.gst, 40), etransfer: str(seller.etransfer, 120), note: str(seller.note, 200) },
       customers: (Array.isArray(b.customers) ? b.customers : []).slice(0, 30).map(c => ({
         id: str(c.id, 40).replace(/[^a-z0-9-]/gi, '').toLowerCase() || id(), name: str(c.name, 120), dba: str(c.dba, 120), attn: str(c.attn, 160),
         address: str(c.address, 300), shipTo: str(c.shipTo, 300), email: str(c.email, 300), gst: str(c.gst, 40), rstExempt: str(c.rstExempt, 40),
@@ -126,6 +127,7 @@ module.exports = function setupInvoices({ app, connectDB, isAdmin, sendEmail }) 
   <div class="sum"><div class="notes">${inv.notes ? esc(inv.notes).replace(/\n/g, '<br>') + '<br><br>' : ''}${c.rstExempt && !inv.rst ? `Manitoba RST: not charged. Purchaser's RST exemption no. ${esc(c.rstExempt)}.<br>` : ''}${s.footer ? esc(s.footer) : ''}</div>
     <table><tr><td>Subtotal</td><td class="n">${money(inv.subtotal)}</td></tr>${gstRows || (sel.gst ? `<tr><td>GST</td><td class="n">${money(0)}</td></tr>` : '')}${inv.rst ? `<tr><td>Manitoba RST ${esc(inv.rstRate)}%</td><td class="n">${money(inv.rst)}</td></tr>` : ''}
       <tr class="tot"><td>Total (CAD)</td><td class="n">${money(inv.total)}</td></tr>${paid ? `<tr><td>Paid</td><td class="n">${money(-paid)}</td></tr><tr class="tot"><td>Balance due</td><td class="n">${money(bal)}</td></tr>` : ''}</table></div>
+  ${st !== 'paid' && st !== 'void' ? `<div class="howpay"><div class="k">How to pay</div><div class="hp"><div><b>Interac e-Transfer</b> to <b class="em">${esc(sel.etransfer || 'sauceboss@wingorestaurants.com')}</b><br><small>Put <b>${esc(inv.number)}</b> in the message so we can match your payment.</small></div><div class="amt">${money(bal)}<small>${inv.due ? 'due ' + esc(nice(inv.due)) : ''}</small></div></div><div class="chq">Or a cheque payable to <b>${esc(sel.name || 'Wingo Restaurants Limited')}</b>.</div></div>` : ''}
 </div>`;
   }
   const INV_CSS = `.inv{position:relative;max-width:820px;margin:0 auto;background:#fff;color:#1b1512;padding:40px 44px;font:14px/1.45 Georgia,"Times New Roman",serif;border-top:8px solid #e3170a;box-shadow:0 2px 18px rgba(0,0,0,.12)}
@@ -138,6 +140,7 @@ module.exports = function setupInvoices({ app, connectDB, isAdmin, sendEmail }) 
 .inv .lines th.n{text-align:right}.inv .lines td{border-bottom:1px solid #e6ddd0;padding:8px 6px;vertical-align:top}.inv .lines td small{display:block;color:#7a6a58;font-size:11.5px}
 .inv .n{text-align:right;white-space:nowrap}.inv .sum{display:flex;justify-content:space-between;gap:30px;margin-top:16px}.inv .notes{font-size:12.5px;color:#4a3f36;max-width:390px}
 .inv .sum table{border-collapse:collapse;min-width:260px;font-size:13.5px}.inv .sum td{padding:4px 6px}.inv .sum tr.tot td{border-top:2px solid #1b1512;font-weight:bold;font-size:15px;padding-top:7px}
+.inv .howpay{margin-top:22px;border:2px solid #1b1512;border-radius:6px;padding:12px 16px;background:#fff8e6}.inv .howpay .hp{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:14.5px}.inv .howpay .em{color:#e3170a;font-size:16px}.inv .howpay small{color:#6b5c4c;font-size:12px}.inv .howpay .amt{font:bold 22px Georgia,serif;text-align:right;white-space:nowrap}.inv .howpay .amt small{display:block;font:12px Arial,sans-serif}.inv .howpay .chq{margin-top:6px;font-size:12.5px;color:#4a3f36}
 .inv .stamp{position:absolute;right:60px;top:150px;transform:rotate(-14deg);font:900 46px Arial,sans-serif;letter-spacing:4px;border:5px solid;padding:2px 16px;opacity:.75}
 .inv .stamp.paid{color:#1d7a3e}.inv .stamp.void{color:#b40f05}
 @media print{body{background:#fff !important}.inv{box-shadow:none;max-width:none;padding:0;border-top:0}.noprint{display:none !important}}
@@ -264,7 +267,8 @@ module.exports = function setupInvoices({ app, connectDB, isAdmin, sendEmail }) 
     const link = `${abs}/invoice/${inv.token}`;
     const bal = inv.total - (inv.payments || []).reduce((a, p) => a + p.amount, 0);
     const html = `<div style="font-family:Arial,sans-serif;max-width:820px;margin:0 auto;"><p style="font-size:15px;">Hi ${esc(inv.customer.dba || inv.customer.name)},</p>
-<p style="font-size:15px;">Here is invoice <b>${esc(inv.number)}</b> for <b>${money(bal)}</b>, due ${esc(nice(inv.due))}. You can also <a href="${link}">open it online</a> to print or save it as a PDF.</p></div>
+<p style="font-size:15px;">Here is invoice <b>${esc(inv.number)}</b> for <b>${money(bal)}</b>, due ${esc(nice(inv.due))}. You can also <a href="${link}">open it online</a> to print or save it as a PDF.</p>
+<p style="font-size:15px;">Please pay by Interac e-Transfer to <b>${esc(s.seller.etransfer)}</b> with <b>${esc(inv.number)}</b> in the message.</p></div>
 <style>${INV_CSS}</style>${invoiceHtml(inv, s, { abs })}`;
     await sendEmail({ to, subject: `Invoice ${inv.number} from ${s.seller.name || 'Wing-O'} · ${money(bal)} due ${nice(inv.due)}`, html, replyTo: s.seller.email || undefined });
     await col.updateOne({ _id: inv._id }, { $set: { sentAt: inv.sentAt || new Date(), emailedTo: to, emailedAt: new Date() } });
