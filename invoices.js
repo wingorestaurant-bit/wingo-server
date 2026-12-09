@@ -28,7 +28,7 @@ module.exports = function setupInvoices({ app, connectDB, isAdmin, sendEmail }) 
 
   // The first franchise, from its Manitoba company record and its accountant's email
   const DEFAULTS = {
-    seller: { name: 'Wing-O Restaurants', address: '', phone: '', email: '', gst: '', note: '' },
+    seller: { name: 'Wing-O Restaurants', address: '', phone: '', email: '', gst: '797357225 RT0001', note: '' },
     customers: [{
       id: 'winnipeg', name: '10244006 Manitoba Ltd.', dba: 'Wing-O Winnipeg', attn: 'Sukhjinder Singh Sandhu & Gagandeep Kaur Sandhu',
       address: '11 Pickley Cres\nWinnipeg, MB  R2P 1G2', shipTo: 'Wing-O Winnipeg\n1530 Dakota St, Unit 4001\nWinnipeg, MB',
@@ -50,6 +50,7 @@ module.exports = function setupInvoices({ app, connectDB, isAdmin, sendEmail }) 
     const d = await (await db()).collection('settings').findOne({ key: KEY });
     const s = Object.assign({}, DEFAULTS, d || {});
     s.seller = Object.assign({}, DEFAULTS.seller, (d && d.seller) || {});
+    if (!s.seller.gst) s.seller.gst = DEFAULTS.seller.gst;  // our GST/HST registration
     if (!Array.isArray(s.customers) || !s.customers.length) s.customers = DEFAULTS.customers;
     if (!Array.isArray(s.catalog)) s.catalog = DEFAULTS.catalog;
     delete s._id; delete s.key; delete s.seq;
