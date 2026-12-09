@@ -52,7 +52,9 @@
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); v ? localStorage.setItem(k, v === true ? '1' : v) : localStorage.removeItem(k); } catch (e) { return null; } }
   var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var isMobile = window.matchMedia ? window.matchMedia('(max-width: 768px)').matches : window.innerWidth < 768;
-  var isTV = !!document.getElementById('stage') && !!document.getElementById('la');
+  // The TV page loads this file in its <head> (no defer), so its styles are in place before the first menu board is sized
+  var isTV = /^\/tv(\.html)?$/.test(location.pathname) || (!!document.getElementById('stage') && !!document.getElementById('la'));
+  if (isTV) document.documentElement.classList.add('xm-tv');
   var isHome = !isTV && !!document.getElementById('mast');
   function isOff() { return document.documentElement.classList.contains('xm-off'); }
 
@@ -169,12 +171,12 @@
   if (isHome || isTV) css = css.concat(nightCss);
 
   if (isTV) css = css.concat([
-    'body.xm-tv .mb{padding-top:6.4vh;}',
-    'body.xm-tv .auto:not(.sp){padding-top:7vh;}',
-    '#xm-tvg{position:absolute;left:0;right:0;top:6px;height:0;z-index:6;pointer-events:none;}',
-    'body.xm-tv #xm-snow{z-index:5;}',
-    'body.xm-tv .xm-bulb{animation-duration:4s;}',
-    'body.xm-tv .xm-orn{pointer-events:none;}',
+    '.xm-tv .mb{padding-top:3.6vh;}',
+    '.xm-tv .auto:not(.sp){padding-top:7vh;}',
+    '#xm-tvg{position:absolute;left:0;right:0;top:-2px;height:0;z-index:6;pointer-events:none;}',
+    '.xm-tv #xm-snow{z-index:5;}',
+    '.xm-tv .xm-bulb{animation-duration:4s;}',
+    '.xm-tv .xm-orn{pointer-events:none;}',
     '.mb-mast .xm-hat{left:-1.4vw;top:-3.4vh;width:8vh;}',
     '.mb-title .xm-holly{position:absolute;right:-.42em;top:-.28em;width:.6em;height:auto;transform:rotate(14deg);pointer-events:none;}',
     '.mb-ed .xm-ed{color:#1d5b38;font-weight:700;}',
@@ -195,7 +197,52 @@
     '.xm-tvt .cd{display:inline-flex;align-items:baseline;gap:1.4vh;margin-top:3.4vh;background:rgba(0,0,0,.35);border:.3vh solid #ffc23c;border-radius:10vh;padding:1vh 4vh .6vh;font:400 4.4vh "Bebas Neue",Impact,sans-serif;letter-spacing:.4vh;}',
     '.xm-tvt .cd b{font-weight:400;font-size:7.6vh;color:#ffc23c;}',
     '.xm-tvt .gc{margin-top:2.6vh;font:3vh "Special Elite",monospace;color:#fff8e6;}',
-    '.xm-tvt .gc b{color:#ffc23c;}'
+    '.xm-tvt .gc b{color:#ffc23c;}',
+    // Christmas Night menu boards
+    '.xm-tv .mb{padding-left:2.8vw;padding-right:2.8vw;padding-bottom:6vh;background:radial-gradient(ellipse at 50% -20%,#2a4f86 0%,#13284f 40%,#0a1733 75%,#060e22 100%);color:#f7f0e0;overflow:hidden;}',
+    '.xm-tv .mb::before{opacity:.9;mix-blend-mode:screen;background-image:radial-gradient(rgba(255,255,255,.55) .7px,transparent 1px),radial-gradient(rgba(255,214,120,.45) .6px,transparent .9px);background-size:43px 43px,67px 67px;background-position:0 0,21px 33px;}',
+    '.xm-tv .mb > *{position:relative;z-index:1;}',
+    '.xm-tv .mb > .xm-mbau,.xm-tv .mb > .xm-sleigh,.xm-tv .mb > .xm-strip{position:absolute;z-index:0;}',
+    '.xm-mbau{left:-10%;width:120%;top:-6vh;height:30vh;pointer-events:none;filter:blur(4vh);opacity:.55;mix-blend-mode:screen;background:linear-gradient(90deg,transparent 5%,rgba(46,255,160,.7) 30%,rgba(56,220,255,.5) 55%,rgba(170,90,255,.45) 75%,transparent 95%);transform:rotate(-3deg);animation:xmau 16s ease-in-out infinite alternate;}',
+    '.xm-tv .mb > .xm-sleigh{top:1vh;left:0;width:26vh;height:9vh;}',
+    '.xm-tv .mb > .xm-strip{left:0;right:0;bottom:0;width:100%;height:7.6vh;display:block;}',
+    '.xm-tv .mb-ed,.xm-tv .mb-ed2{border-color:rgba(247,240,224,.7);color:#f7f0e0;}',
+    '.xm-tv .mb-ed .xm-ed{color:#ffc23c;}',
+    '.xm-tv .mb-ed2 .xm-tvcd{color:#ff6a4d;}',
+    '.xm-tv .mb-title{color:#fff;text-shadow:0 0 3vh rgba(140,190,255,.6),0 0 .6vh rgba(255,255,255,.5);}',
+    '.xm-tv .mb-edition{background:linear-gradient(#1f6b40,#114428);color:#fff;border-color:#ffc23c;outline-color:#ffc23c;}',
+    '.xm-tv .mb-edition b{color:#ffc23c;}',
+    '.xm-tv .mb-feat{border-right-color:rgba(247,240,224,.45);}',
+    '.xm-tv .mb-cols{column-rule-color:rgba(247,240,224,.3);}',
+    '.xm-tv .mb-kick{color:#ffc23c;}',
+    '.xm-tv .mb-hed{color:#fff;}',
+    '.xm-tv .mb-cap{color:#cfdcef;}',
+    '.xm-tv .mb-picks{border-top-color:rgba(247,240,224,.45);}',
+    '.xm-tv .mb-pick b{background:#c8110a;color:#fff;box-shadow:.4vh .4vh 0 #000;}',
+    '.xm-tv .mb-photo img{border-color:#f7f0e0;box-shadow:0 0 0 .5vh #ffc23c,1.2vh 1.2vh 0 .5vh #c8110a;}',
+    '.xm-tv .mb-sec h2{color:#ffc23c;border-bottom-color:rgba(255,194,60,.8);text-shadow:0 0 1.6vh rgba(255,194,60,.45);}',
+    '.xm-tv .mb-row .n{color:#f7f0e0;}',
+    '.xm-tv .mb-row .p{color:#fff;text-shadow:0 0 1vh rgba(255,255,255,.25);}',
+    '.xm-tv .mb-row .dots{border-bottom-color:rgba(247,240,224,.35);}',
+    '.xm-tv .mb-row .hot{background:#c8110a;}',
+    '.xm-tv .mb-desc,.xm-tv .mb-row .p small{color:#b9c7dd;}',
+    '.xm-tv .mb-row.out .stamp{background:rgba(10,23,51,.85);}',
+    '.xm-tv .auto.sx,.xm-tv .qr{background:radial-gradient(ellipse at 50% -20%,#2a4f86 0%,#13284f 40%,#0a1733 75%,#060e22 100%);color:#f7f0e0;}',
+    '.xm-tv .auto.sx::after,.xm-tv .qr::after{border-color:rgba(247,240,224,.55);}',
+    '.xm-tv .auto.sx .big,.xm-tv .qr-txt h1{color:#fff;text-shadow:0 0 3vh rgba(140,190,255,.45);}',
+    '.xm-tv .auto.sx .sub,.xm-tv .qr-txt p{color:#cfdcef;}',
+    '.xm-tv .auto.sx .kick,.xm-tv .qr-txt .k{color:#ffc23c;}',
+    '.xm-tv .sx-box{color:#1A1208;box-shadow:0 0 0 .4vh #ffc23c,1.2vh 1.2vh 0 .4vh #c8110a;}',
+    '.xm-tvside{position:fixed;z-index:6;pointer-events:none;overflow:hidden;height:80px;}',
+    '.xm-tvside svg{display:block;}',
+    '.xm-tvside.l svg,.xm-tvside.r svg{transform:scale(.8);transform-origin:0 0;}',
+    '.xm-tvside .xm-bulb,.xm-tvside .xm-orn{animation:none;}',
+    '.xm-tvside.l{left:0;top:0;width:100vh;transform-origin:0 0;transform:translateY(100vh) rotate(-90deg);}',
+    '.xm-tvside.r{left:0;top:0;width:100vh;transform-origin:0 0;transform:translateX(100vw) rotate(90deg);}',
+    '.xm-tvside.b{left:0;width:100vw;bottom:-6px;transform:rotate(180deg);}',
+    'body.has-ticker .xm-tvside.b{bottom:calc(7vh - 6px);}',
+    'body.has-ready .xm-tvside.b{bottom:calc(9vh - 6px);}',
+    'body.has-ticker.has-ready .xm-tvside.b{bottom:calc(16vh - 6px);}'
   ]);
 
   if (isHome) css = css.concat([
@@ -479,50 +526,38 @@
   }
 
   // The prairie scene at the bottom of the night sky (viewBox 1600 x 230)
-  function groundSVG() {
-    var r = rng(21), out = [];
-    out.push('<svg class="xm-ground xm-anim" viewBox="' + (isMobile ? '700 0 600 230' : '0 0 1600 230') + '" preserveAspectRatio="xMidYMax slice" aria-hidden="true">');
-    // far snowy hills
-    out.push('<path d="M0 150 Q200 112 420 138 T860 128 T1260 120 T1600 134 L1600 230 L0 230Z" fill="#9fb6d4" opacity=".55"/>');
-    // grain elevators (far, silhouettes with snow + a lit window)
-    function elevator(x, s) {
-      var b = 138;
-      return '<g transform="translate(' + x + ' ' + b + ') scale(' + s + ')">' +
-        '<path d="M0 0 L0 -70 L14 -86 L28 -70 L28 0Z" fill="#3b5a88"/>' +
-        '<path d="M-1 -70 L14 -87 L29 -70 L24 -70 L14 -81 L4 -70Z" fill="#eef4fb"/>' +
-        '<rect x="28" y="-40" width="26" height="40" fill="#324f7b"/><path d="M27 -40 L55 -40 L55 -37 L27 -37Z" fill="#eef4fb"/>' +
-        '<rect x="10" y="-60" width="8" height="10" fill="#ffd27a"/><rect x="10" y="-60" width="8" height="10" fill="#ffd27a" filter="url(#xm-glow)" opacity=".8"/>' +
-        '<rect x="34" y="-28" width="6" height="7" fill="#ffd27a" opacity=".85"/></g>';
+  function elevator(x, s, b) {
+    b = b == null ? 138 : b;
+    return '<g transform="translate(' + x + ' ' + b + ') scale(' + s + ')">' +
+      '<path d="M0 0 L0 -70 L14 -86 L28 -70 L28 0Z" fill="#3b5a88"/>' +
+      '<path d="M-1 -70 L14 -87 L29 -70 L24 -70 L14 -81 L4 -70Z" fill="#eef4fb"/>' +
+      '<rect x="28" y="-40" width="26" height="40" fill="#324f7b"/><path d="M27 -40 L55 -40 L55 -37 L27 -37Z" fill="#eef4fb"/>' +
+      '<rect x="10" y="-60" width="8" height="10" fill="#ffd27a"/><rect x="10" y="-60" width="8" height="10" fill="#ffd27a" filter="url(#xm-glow)" opacity=".8"/>' +
+      '<rect x="34" y="-28" width="6" height="7" fill="#ffd27a" opacity=".85"/></g>';
+  }
+  // pine tree with snow (and twinkle lights)
+  function pine(x, y, h, lit, r) {
+    r = r || rng(Math.round(x + y));
+    var w = h * .55, t = '<g transform="translate(' + x + ' ' + y + ')">';
+    t += '<rect x="-3" y="-6" width="6" height="8" fill="#2b1d12"/>';
+    for (var k = 0; k < 3; k++) {
+      var yy = -h * (.32 + k * .26), ww = w * (1 - k * .26);
+      t += '<path d="M' + f1(-ww / 2) + ' ' + f1(yy + h * .32) + ' L0 ' + f1(yy - h * .08) + ' L' + f1(ww / 2) + ' ' + f1(yy + h * .32) + 'Z" fill="#0f2f22"/>';
+      t += '<path d="M' + f1(-ww / 2 + 2) + ' ' + f1(yy + h * .3) + ' Q' + f1(-ww / 4) + ' ' + f1(yy + h * .24) + ' 0 ' + f1(yy + h * .28) + ' Q' + f1(ww / 4) + ' ' + f1(yy + h * .22) + ' ' + f1(ww / 2 - 2) + ' ' + f1(yy + h * .3) + '" stroke="#f4f8fc" stroke-width="3" fill="none" stroke-linecap="round"/>';
     }
-    out.push(elevator(150, 1.05), elevator(1350, .9), elevator(1210, .7));
-    // mid snow field
-    out.push('<path d="M0 170 Q300 148 620 162 T1200 156 T1600 166 L1600 230 L0 230Z" fill="#e6eef8"/>');
-    out.push('<path d="M0 170 Q300 148 620 162 T1200 156 T1600 166" fill="none" stroke="#fff" stroke-width="3" opacity=".8"/>');
-    // pine trees with snow and twinkle lights
-    function pine(x, y, h, lit) {
-      var w = h * .55, t = '<g transform="translate(' + x + ' ' + y + ')">';
-      t += '<rect x="-3" y="-6" width="6" height="8" fill="#2b1d12"/>';
-      for (var k = 0; k < 3; k++) {
-        var yy = -h * (.32 + k * .26), ww = w * (1 - k * .26);
-        t += '<path d="M' + f1(-ww / 2) + ' ' + f1(yy + h * .32) + ' L0 ' + f1(yy - h * .08) + ' L' + f1(ww / 2) + ' ' + f1(yy + h * .32) + 'Z" fill="#0f2f22"/>';
-        t += '<path d="M' + f1(-ww / 2 + 2) + ' ' + f1(yy + h * .3) + ' Q' + f1(-ww / 4) + ' ' + f1(yy + h * .24) + ' 0 ' + f1(yy + h * .28) + ' Q' + f1(ww / 4) + ' ' + f1(yy + h * .22) + ' ' + f1(ww / 2 - 2) + ' ' + f1(yy + h * .3) + '" stroke="#f4f8fc" stroke-width="3" fill="none" stroke-linecap="round"/>';
+    if (lit) {
+      var cols = ['#ff3b2b', '#ffc23c', '#4aa3ff', '#39d17a'];
+      for (var j = 0; j < 9; j++) {
+        var lx = (r() - .5) * w * .7 * (1 - (j / 9) * .6), ly = -h * (.12 + (j / 9) * .72);
+        t += '<circle class="xm-stars tw" cx="' + f1(lx) + '" cy="' + f1(ly) + '" r="1.8" fill="' + cols[j % 4] + '" style="animation-delay:-' + (r() * 3).toFixed(2) + 's"/>';
       }
-      if (lit) {
-        var cols = ['#ff3b2b', '#ffc23c', '#4aa3ff', '#39d17a'];
-        for (var j = 0; j < 9; j++) {
-          var lx = (r() - .5) * w * .7 * (1 - (j / 9) * .6), ly = -h * (.12 + (j / 9) * .72);
-          t += '<circle class="xm-stars tw" cx="' + f1(lx) + '" cy="' + f1(ly) + '" r="1.8" fill="' + cols[j % 4] + '" style="animation-delay:-' + (r() * 3).toFixed(2) + 's"/>';
-        }
-        t += '<path d="M0 ' + f1(-h * 1.0) + ' l2.2 4.6 5 .7 -3.6 3.5 .9 5 -4.5 -2.4 -4.5 2.4 .9 -5 -3.6 -3.5 5 -.7Z" fill="#ffd76a" filter="drop-shadow(0 0 4px #ffd76a)"/>';
-      }
-      return t + '</g>';
+      t += '<path d="M0 ' + f1(-h * 1.0) + ' l2.2 4.6 5 .7 -3.6 3.5 .9 5 -4.5 -2.4 -4.5 2.4 .9 -5 -3.6 -3.5 5 -.7Z" fill="#ffd76a" filter="drop-shadow(0 0 4px #ffd76a)"/>';
     }
-    out.push(pine(330, 176, 74, false), pine(380, 182, 96, true), pine(440, 178, 62, false));
-    out.push(pine(1450, 180, 88, true), pine(1510, 176, 64, false), pine(60, 186, 70, false));
-    out.push(pine(760, 184, 70, true), pine(812, 180, 52, false));
-    // The little Wing-O shop
-    var sx = 980, sy = 186;
-    out.push('<g transform="translate(' + sx + ' ' + sy + ')">' +
+    return t + '</g>';
+  }
+  // The little Wing-O shop: glowing windows, awning, wreath, neon sign, chimney smoke
+  function shopG(sx, sy, sc) {
+    return '<g transform="translate(' + sx + ' ' + sy + ') scale(' + sc + ')">' +
       '<ellipse cx="60" cy="-30" rx="120" ry="60" fill="#ffb347" opacity=".18" filter="url(#xm-glow2)"/>' +
       '<rect x="-2" y="-62" width="124" height="62" fill="#3a2418"/>' +
       '<path d="M-10 -60 L60 -96 L130 -60Z" fill="#2a1a11"/>' +
@@ -544,9 +579,11 @@
       '<text x="60" y="-66" text-anchor="middle" font-family="Bebas Neue, Impact, sans-serif" font-size="22" letter-spacing="1.5" fill="#ffd0c4">WING-O</text></g>' +
       // roof lights
       (function () { var s = ''; for (var i = 0; i < 12; i++) { var t = i / 11, x = -6 + t * 132, y = -60 + (t < .5 ? -t * 72 : -(1 - t) * 72) + 4; s += '<circle class="xm-stars tw" cx="' + f1(x) + '" cy="' + f1(y) + '" r="2" fill="' + ['#ff3b2b', '#ffc23c', '#39d17a', '#4aa3ff'][i % 4] + '" style="animation-delay:-' + (i * .3).toFixed(1) + 's"/>'; } return s; })() +
-      '</g>');
-    // snowman next to the shop, with a Wing-O scarf
-    out.push('<g transform="translate(1160 192)">' +
+      '</g>';
+  }
+  // Snowman in a Wing-O red scarf
+  function snowmanG(x, y, sc) {
+    return '<g transform="translate(' + x + ' ' + y + ') scale(' + sc + ')">' +
       '<ellipse cx="0" cy="0" rx="20" ry="5" fill="#cfdceb"/>' +
       '<circle cx="0" cy="-14" r="16" fill="#fbfdff"/><circle cx="0" cy="-38" r="12" fill="#fbfdff"/><circle cx="0" cy="-57" r="9" fill="#fbfdff"/>' +
       '<path d="M-8 -50 Q0 -45 8 -50 L9 -47 Q0 -42 -9 -47Z" fill="#e3170a"/><path d="M4 -48 l4 12 l4 -1 l-3 -11Z" fill="#c8110a"/>' +
@@ -554,7 +591,23 @@
       '<circle cx="-3" cy="-59" r="1.3" fill="#1b1512"/><circle cx="3" cy="-59" r="1.3" fill="#1b1512"/><path d="M0 -56 l9 2 l-9 1Z" fill="#ff8a1a"/>' +
       '<circle cx="0" cy="-40" r="1.4" fill="#1b1512"/><circle cx="0" cy="-34" r="1.4" fill="#1b1512"/>' +
       '<path d="M-11 -40 l-16 -10 M-20 -45 l-3 -6 M11 -40 l15 -12 M20 -46 l5 -3" stroke="#5a3a22" stroke-width="2" stroke-linecap="round"/>' +
-      '</g>');
+      '</g>';
+  }
+  function groundSVG() {
+    var r = rng(21), out = [];
+    out.push('<svg class="xm-ground xm-anim" viewBox="' + (isMobile ? '700 0 600 230' : '0 0 1600 230') + '" preserveAspectRatio="xMidYMax slice" aria-hidden="true">');
+    // far snowy hills
+    out.push('<path d="M0 150 Q200 112 420 138 T860 128 T1260 120 T1600 134 L1600 230 L0 230Z" fill="#9fb6d4" opacity=".55"/>');
+    // grain elevators (far, silhouettes with snow + a lit window)
+    out.push(elevator(150, 1.05), elevator(1350, .9), elevator(1210, .7));
+    // mid snow field
+    out.push('<path d="M0 170 Q300 148 620 162 T1200 156 T1600 166 L1600 230 L0 230Z" fill="#e6eef8"/>');
+    out.push('<path d="M0 170 Q300 148 620 162 T1200 156 T1600 166" fill="none" stroke="#fff" stroke-width="3" opacity=".8"/>');
+    out.push(pine(330, 176, 74, false, r), pine(380, 182, 96, true, r), pine(440, 178, 62, false, r));
+    out.push(pine(1450, 180, 88, true, r), pine(1510, 176, 64, false, r), pine(60, 186, 70, false, r));
+    out.push(pine(760, 184, 70, true, r), pine(812, 180, 52, false, r));
+    out.push(shopG(980, 186, 1));
+    out.push(snowmanG(1160, 192, 1));
     // front snowbank, the same colour as the newspaper, so the scene flows into the page
     out.push('<path d="M0 200 Q120 186 260 196 T560 192 T900 200 T1250 192 T1600 198 L1600 230 L0 230Z" fill="#f2e8d3"/>');
     out.push('<path d="M0 200 Q120 186 260 196 T560 192 T900 200 T1250 192 T1600 198" fill="none" stroke="#fff" stroke-width="4" opacity=".9"/>');
@@ -562,6 +615,22 @@
     for (var i = 0; i < 40; i++) out.push('<circle class="xm-stars tw" cx="' + f1(r() * 1600) + '" cy="' + f1(170 + r() * 50) + '" r="' + f1(.6 + r() * 1.1) + '" fill="#fff" style="animation-delay:-' + (r() * 3).toFixed(2) + 's"/>');
     out.push('</svg>');
     return out.join('');
+  }
+  // A low prairie strip for the bottom of the TV menu boards (viewBox 1920 x 130)
+  function stripSVG() {
+    var r = rng(44), o = ['<svg class="xm-strip xm-anim" viewBox="0 0 1920 130" preserveAspectRatio="xMidYMax slice" aria-hidden="true">'];
+    o.push('<path d="M0 96 Q240 70 520 88 T1060 80 T1560 74 T1920 86 L1920 130 L0 130Z" fill="#9fb6d4" opacity=".45"/>');
+    o.push(elevator(110, .85, 108), elevator(1690, .8, 106), elevator(1610, .58, 104));
+    o.push('<path d="M0 108 Q360 92 760 104 T1480 98 T1920 106 L1920 130 L0 130Z" fill="#dfe8f4"/>');
+    o.push('<path d="M0 108 Q360 92 760 104 T1480 98 T1920 106" fill="none" stroke="#fff" stroke-width="2.5" opacity=".85"/>');
+    o.push(pine(330, 120, 62, true, r), pine(378, 122, 44, false, r), pine(590, 122, 52, true, r), pine(40, 124, 50, false, r));
+    o.push(pine(1250, 120, 58, true, r), pine(1300, 122, 40, false, r), pine(1490, 121, 62, true, r), pine(1840, 124, 48, false, r));
+    o.push(shopG(860, 121, .86));
+    o.push(snowmanG(1030, 123, .78));
+    o.push('<path d="M0 118 Q200 110 420 116 T880 116 T1400 114 T1920 118 L1920 130 L0 130Z" fill="#f4f8fc"/>');
+    for (var i = 0; i < 46; i++) o.push('<circle class="xm-stars tw" cx="' + f1(r() * 1920) + '" cy="' + f1(104 + r() * 24) + '" r="' + f1(.6 + r() * 1.1) + '" fill="#fff" style="animation-delay:-' + (r() * 3).toFixed(2) + 's"/>');
+    o.push('</svg>');
+    return o.join('');
   }
   function starsSVG() {
     var r = rng(5), s = '<svg class="xm-stars xm-anim" viewBox="0 0 1600 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">';
@@ -973,6 +1042,7 @@
       var root = L.firstElementChild; if (!root || root.getAttribute('data-xm')) return;
       root.setAttribute('data-xm', '1');
       if (root.classList.contains('mb')) {
+        root.insertAdjacentHTML('afterbegin', '<div class="xm-mbau xm-anim"></div>' + (reduceMotion ? '' : sleighSVG()) + stripSVG());
         var mast = root.querySelector('.mb-mast');
         if (mast) mast.insertAdjacentHTML('beforeend', HAT);
         var t = root.querySelector('.mb-title'); if (t) t.insertAdjacentHTML('beforeend', HOLLY);
@@ -1012,9 +1082,11 @@
     setInterval(play, 4 * 60000);
   }
   function tvExtras() {
-    document.body.classList.add('xm-tv');
+    document.documentElement.classList.add('xm-tv');
     var g = document.createElement('div'); g.id = 'xm-tvg'; document.body.appendChild(g);
     addGarland(g, 12);
+    var top = g.querySelector('svg');
+    if (top) ['l', 'r', 'b'].forEach(function (k) { var d = document.createElement('div'); d.className = 'xm-tvside ' + k; d.appendChild(top.cloneNode(true)); document.body.appendChild(d); });
     var mo = new MutationObserver(decorateTV);
     ['la', 'lb'].forEach(function (id) { var L = document.getElementById(id); if (L) mo.observe(L, { childList: true }); });
     decorateTV();
