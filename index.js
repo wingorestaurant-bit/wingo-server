@@ -155,6 +155,33 @@ function checkKitchenAuth(loc, pw) {
 }
 
 // ── EMAIL (Resend) ─────────────────────────────────────────────
+// Daily email budget. Resend plans cap how many emails go out a day (the free plan: 100), and once
+// it's used up EVERY email fails, order confirmations and owner alerts included. So bulk emails
+// (win-back, campaigns) may only use what's left after keeping EMAIL_RESERVE for order emails.
+// Counted over the last 24 hours, every email sent by this server. On a plan with no daily cap,
+// set EMAIL_DAILY_LIMIT=0 on Railway to switch the budget off.
+const EMAIL_DAILY_LIMIT = Number(process.env.EMAIL_DAILY_LIMIT ?? 100);
+const EMAIL_RESERVE = Number(process.env.EMAIL_RESERVE ?? 60);
+async function emailsSentLast24h() {
+  try {
+    const database = await connectDB(); if (!database) return 0;
+    const rows = await database.collection('email_log').find({ at: { $gte: new Date(Date.now() - 86400e3) } }, { projection: { n: 1 } }).toArray();
+    return rows.reduce((s, r) => s + (Number(r.n) || 0), 0);
+  } catch (e) { return 0; }
+}
+async function logEmails(n, kind) {
+  try {
+    const database = await connectDB(); if (!database) return;
+    await database.collection('email_log').insertOne({ at: new Date(), n, kind });
+    if (Math.random() < 0.02) await database.collection('email_log').deleteMany({ at: { $lt: new Date(Date.now() - 3 * 86400e3) } });
+  } catch (e) { /* counting must never stop an email */ }
+}
+// How many bulk emails may still go out right now (Infinity when the budget is off)
+async function bulkEmailBudget() {
+  if (!(EMAIL_DAILY_LIMIT > 0)) return Infinity;
+  return Math.max(0, EMAIL_DAILY_LIMIT - EMAIL_RESERVE - await emailsSentLast24h());
+}
+let emailQuotaAlerted = 0;
 async function sendEmail({ to, subject, html, replyTo }) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) { console.warn('No RESEND_API_KEY'); return; }
@@ -165,8 +192,16 @@ async function sendEmail({ to, subject, html, replyTo }) {
       body: JSON.stringify({ from: 'Wing-O Orders <orders@wingorestaurants.com>', to, subject, html, ...(replyTo ? { reply_to: replyTo } : {}) })
     });
     const d = await r.json();
+    logEmails(1, 'order');
     if (d.id) console.log(`✉️ Email sent: ${subject}`);
-    else console.warn('Email error:', JSON.stringify(d));
+    else {
+      console.warn('Email error:', JSON.stringify(d));
+      // Out of daily quota: say so loudly in the logs (an email about it wouldn't get through either)
+      if (/quota|daily/i.test(JSON.stringify(d)) && Date.now() - emailQuotaAlerted > 3600e3) {
+        emailQuotaAlerted = Date.now();
+        console.error('🚨 RESEND DAILY QUOTA REACHED: order and alert emails are not going out. Upgrade the Resend plan or wait for the limit to reset.');
+      }
+    }
   } catch (e) { console.warn('Email failed:', e.message); }
 }
 
@@ -702,7 +737,13 @@ const SIGNAGE_DIR = process.env.SIGNAGE_DIR || (process.env.RAILWAY_VOLUME_MOUNT
 if (SIGNAGE_DIR) { try { fs.mkdirSync(SIGNAGE_DIR, { recursive: true }); } catch (e) { console.warn('TV screens: cannot create', SIGNAGE_DIR, e.message); } }
 const SIGNAGE_MAX_BYTES = 95 * 1024 * 1024; // Cloudflare refuses uploads over 100 MB
 const SIGNAGE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
-const SIGNAGE_DEFAULT_TICKER = '10% OFF LATE NIGHTS AFTER 11 PM  •  ORDER AT WINGORESTAURANTS.COM  •  15% OFF YOUR FIRST ONLINE ORDER';
+const SIGNAGE_DEFAULT_TICKER = 'LATE NIGHTS AFTER 11 PM: 10% OFF FULL-PRICE ITEMS ONLINE  •  ORDER AT WINGORESTAURANTS.COM  •  FIRST ONLINE ORDER: 15% OFF FULL-PRICE ITEMS';
+// The late-night 10% and first-order 15% only cover full-price items (not daily deals), so any ticker text that offers
+// "10% OFF" or "15% OFF" says so on the TVs, including a ticker typed in before this rule.
+const tickerFullPrice = t => String(t || '')
+  .replace(/10% OFF LATE NIGHTS AFTER 11 PM(?! ON FULL)/gi, 'LATE NIGHTS AFTER 11 PM: 10% OFF FULL-PRICE ITEMS ONLINE')
+  .replace(/15% OFF YOUR FIRST ONLINE ORDER(?! ON FULL)/gi, 'FIRST ONLINE ORDER: 15% OFF FULL-PRICE ITEMS')
+  .replace(/\b(10|15)\s*% OFF\b(?![^•|]*FULL-PRICE)/gi, m => `${m} FULL-PRICE ITEMS`);
 const signageAuth = req => isAdmin(req.get('x-admin-password') || (req.body && req.body.password) || '');
 // Slides are uploaded files (kind 'file'), a live menu board built from the website menu ('menu'),
 // or the store's order-online QR code ('qr').
@@ -712,7 +753,9 @@ const signageItemOut = it => ({ id: String(it._id), kind: it.kind || 'file', tit
   sections: it.sections || [], active: it.active !== false, order: it.order || 0, bytes: it.bytes || 0, createdAt: it.createdAt });
 async function signageSettings(database) {
   const d = await database.collection('settings').findOne({ key: 'signage' });
-  return { ticker: (d && d.ticker) || { all: SIGNAGE_DEFAULT_TICKER }, ready: (d && d.ready) || {} };
+  const ticker = { ...((d && d.ticker) || { all: SIGNAGE_DEFAULT_TICKER }) };
+  for (const k of Object.keys(ticker)) if (typeof ticker[k] === 'string') ticker[k] = tickerFullPrice(ticker[k]);
+  return { ticker, ready: (d && d.ready) || {} };
 }
 
 // The menu, read from the ordering page itself (public/index.html, `var MENU = {...}`), so a price is only ever
@@ -1053,7 +1096,11 @@ app.post('/api/orders', async (req, res) => {
   // Items staff marked sold out today at this store can't be ordered
   try {
     const gone = (await getLiveSettings()).soldOut[locationId] || [];
-    const hit = items.filter(i => i && i.id && gone.includes(String(i.id)));
+    // Daily deals add their own cart ids (e.g. MON-BONELESS-1), so they count as sold out when the menu
+    // item they're made of is sold out at this store
+    const DEAL_NEEDS = { 'MON-BONELESS': ['b1', 'b2'], 'WED-RIBS': ['r1', 'r2'] };
+    const dealGone = id => Object.entries(DEAL_NEEDS).some(([tag, need]) => String(id).toUpperCase().startsWith(tag) && need.some(x => gone.includes(x)));
+    const hit = items.filter(i => i && i.id && (gone.includes(String(i.id)) || dealGone(i.id)));
     if (hit.length) return res.status(409).json({ error: `Sorry, ${hit.map(i => i.name).join(', ')} ${hit.length > 1 ? 'are' : 'is'} sold out at this location today. Please remove ${hit.length > 1 ? 'them' : 'it'} from your cart.`, soldOut: hit.map(i => i.id) });
   } catch (e) { /* fail-open */ }
   const waitMins = await waitMinsFor(locationId);
@@ -1062,14 +1109,21 @@ app.post('/api/orders', async (req, res) => {
   const orderNum = 'WO-' + String(Math.floor(1000 + Math.random() * 9000));
   const timestamp = new Date().toLocaleString('en-CA', { timeZone: locTz(loc) });
 
+  // ── PERCENT DISCOUNTS COME OFF FULL-PRICE ITEMS ONLY ───────
+  // Late night 10%, first order 15% and the win-back offer skip daily-deal items, which are already discounted
+  // (AYCE, BOGO, Wing Night, Sat 2-for-$20, Fri 3-for-$30, lunch, 89¢ Sunday, game day). Same rule as the ordering page.
+  const isDealItem = i => !!(i && (i.gameNight || i.ayce || /^(ayce-|game-|lunch-deal|wn-|sat-|mon-|wed-|thu-|fri-|sun-)/i.test(String(i.id || ''))));
+  const fullPriceBase = Math.max(0, Math.min(Number(subtotal) || 0,
+    items.reduce((s, i) => s + (isDealItem(i) ? 0 : (Number(i.price) || 0) * (Number(i.qty) || 1)), 0)));
+
   // ── FIRST-ORDER DISCOUNT VALIDATION ────────────────────────
   let discountApplied = 0;
   let discountValidated = false;
   if (req.body.discountRequested === 'first-order') {
     const eligibleFirstOrder = await isFirstOrder(customer.phone);
     const subtotalNum = Number(subtotal) || 0;
-    if (eligibleFirstOrder && subtotalNum >= FIRST_ORDER_MIN_SUBTOTAL) {
-      discountApplied = Math.round(subtotalNum * FIRST_ORDER_DISCOUNT_PCT * 100) / 100;
+    if (eligibleFirstOrder && subtotalNum >= FIRST_ORDER_MIN_SUBTOTAL && fullPriceBase > 0) {
+      discountApplied = Math.round(fullPriceBase * FIRST_ORDER_DISCOUNT_PCT * 100) / 100;
       discountValidated = true;
       console.log(`🎉 First-order discount applied: $${discountApplied.toFixed(2)} for ${customer.phone}`);
     } else {
@@ -1115,18 +1169,18 @@ app.post('/api/orders', async (req, res) => {
   console.log(`\n[${timestamp}] Order ${orderNum} for ${customer.firstName} at ${loc.name}`);
 
   // ── PRICE THE ORDER HERE so Clover, the emails and Mongo all show the discounted total ──
-  // Late night 10% is worked out in the browser (only some items qualify); cap it at 10% of the subtotal.
+  // Late night 10% is worked out in the browser; capped here at 10% of the full-price items.
   // The first-order 15% is the server-validated amount above.
   const round2 = n => Math.round(n * 100) / 100;
   const subNum = Number(subtotal) || 0;
-  const lateNightOff = round2(Math.min(Math.max(Number(req.body.discount) || 0, 0), subNum * 0.10));
+  const lateNightOff = round2(Math.min(Math.max(Number(req.body.discount) || 0, 0), fullPriceBase * 0.10));
   const discounts = [];
   if (lateNightOff > 0) discounts.push({ name: 'Late Night 10% Off', amount: lateNightOff });
   if (discountApplied > 0) discounts.push({ name: 'First Order 15% Off', amount: discountApplied });
   // Win-back offer (automations.js): comes off by itself for an emailed customer, when no other discount applies
   let winback = null;
   if (AUTO && !discounts.length && !contestRedemption) {
-    try { winback = await AUTO.winbackDiscount(customer, subNum); } catch (e) { console.warn('Win-back check failed:', e.message); }
+    try { winback = fullPriceBase > 0 ? await AUTO.winbackDiscount(customer, fullPriceBase, items.filter(i => !isDealItem(i))) : null; } catch (e) { console.warn('Win-back check failed:', e.message); }
     if (winback) { discounts.push({ name: winback.name, amount: winback.amount }); console.log(`💌 ${winback.name} for ${customer.phone}: $${winback.amount.toFixed(2)}`); }
   }
   const discountSum = round2(discounts.reduce((s, d) => s + d.amount, 0));
@@ -1214,11 +1268,14 @@ app.post('/api/orders', async (req, res) => {
           firstName: customer.firstName, lastName: customer.lastName || '',
           phone: customer.phone, email: customer.email || '', address: customer.address || ''
         },
-        items: items.map(i => ({ name: i.name, flavor: i.flavor || '', price: i.price, qty: i.qty })),
+        items: items.map(i => ({ ...(i.id ? { id: String(i.id).slice(0, 40) } : {}), name: i.name, flavor: i.flavor || '', price: i.price, qty: i.qty })),
         notes: (ghostHuntFries ? '🎃 GHOST HUNT — FREE SMALL FRIES · ' : '') + (contestRedemption
           ? ('🏆 FREE WINGS WINNER · ' + contestRedemption.label + ' · ' + (notes || ''))
           : (notes || '')),
         subtotal: Number(subtotal), tax: finalTax, total: finalTotal, discounts,
+        // where the visit came from (utm_source / utm_campaign, e.g. print + bag for the bag-card QR), for "Is it working?"
+        source: req.body.source && typeof req.body.source === 'object' && req.body.source.s
+          ? { s: String(req.body.source.s).toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30), c: String(req.body.source.c || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40) } : null,
         preOrder: !!preOrder, openTime: openTime || null, cloverId, cloverSuccess,
         paidOnline: !!payment, payment,
         giftCard: gift ? { code: gift.code, amount: gift.amount, due: gift.due } : null,
@@ -1339,6 +1396,12 @@ app.post('/api/orders', async (req, res) => {
           </div>
 
           ${notes ? `<div style="background:#FFF8EE;border-left:4px solid #F5A800;border-radius:6px;padding:12px 14px;margin-bottom:16px;font-size:13px;color:#555;"><strong style="color:#1A1208;">Your note to kitchen:</strong> ${notes}</div>` : ''}
+
+          <div style="background:white;border:2px dashed #C8B89A;border-radius:8px;padding:16px 18px;margin-bottom:16px;text-align:center;">
+            <div style="font-size:15px;color:#1A1208;font-weight:bold;margin-bottom:4px;">Enjoy your wings! ⭐⭐⭐⭐⭐</div>
+            <div style="font-size:13px;color:#555;line-height:1.5;margin-bottom:12px;">Once you've eaten, a quick Google review helps a local wing spot more than you'd think.</div>
+            <a href="${reviewLink(locationId, 'confirm')}" style="display:inline-block;background:#E8190A;color:white;text-decoration:none;font-weight:bold;font-size:14px;letter-spacing:1px;padding:11px 22px;border-radius:6px;">⭐ Leave a Google review</a>
+          </div>
 
           <div style="text-align:center;padding:12px 0 20px;font-size:13px;color:#666;line-height:1.7;">
             Questions or need to change something?<br>
@@ -1658,6 +1721,9 @@ app.post('/api/kitchen/order/:id/notify-ready', async (req, res) => {
             <div style="font-size:10px;color:#888;letter-spacing:1.5px;margin-bottom:4px;">ORDER #</div>
             <div style="font-size:24px;color:#E8190A;font-weight:900;letter-spacing:2px;">${order.orderNum}</div>
           </div>
+          <div style="text-align:center;margin:0 0 16px;font-size:13px;color:#555;line-height:1.6;">
+            Loved it? <a href="${reviewLink(order.locationId || loc, 'ready')}" style="color:#E8190A;font-weight:bold;">⭐ Leave us a Google review</a>. It really helps.
+          </div>
           <div style="text-align:center;padding:12px 0 4px;font-size:13px;color:#666;line-height:1.7;">
             ${isDelivery ? 'Delivery running late or something wrong?' : 'Any issues with your order?'}<br>
             <a href="tel:${(locData.phone || '').replace(/\D/g, '')}" style="color:#E8190A;text-decoration:none;font-weight:bold;">📞 ${locData.phone || ''}</a>
@@ -1882,6 +1948,7 @@ app.post('/api/locations/soldout', async (req, res) => {
     await database.collection('settings').updateOne({ key: 'sold_out' },
       soldOut ? { $set: { [field]: new Date(), updatedAt: new Date() } } : { $unset: { [field]: '' }, $set: { updatedAt: new Date() } },
       { upsert: true });
+    database.collection('sold_out_log').insertOne({ loc: locationId, itemId: String(itemId), soldOut: !!soldOut, at: new Date() }).catch(() => {});   // history for the Command Center
     const live = await getLiveSettings(true);
     console.log(`🚫 ${locationId} ${itemId} → ${soldOut ? 'SOLD OUT' : 'available'}`);
     res.json({ success: true, soldOut: live.soldOut[locationId] || [] });
@@ -2783,7 +2850,7 @@ async function sendDueReviewRequests() {
 
       const token = require('crypto').randomBytes(16).toString('hex');
       const locName = String(LOCATIONS[order.locationId]?.name || order.locationName || '').replace(/\s*\(.*\)\s*$/, '');  // 'East Regina (Wing-O East)' → 'East Regina'
-      const reviewUrl = reviewUrlFor(order.locationId);
+      const reviewUrl = reviewLink(order.locationId, 'followup');   // forwards to the store's Google review page, counted
       const unsubUrl = `https://wingorestaurants.com/api/email/unsubscribe?t=${token}`;
       const first = escHtml(order.customer?.firstName || '');
       await database.collection('review_requests').insertOne({ email_normalized: emailNorm, orderNum: order.orderNum, locationId: order.locationId, token, sent_at: new Date() });
@@ -2795,7 +2862,7 @@ async function sendDueReviewRequests() {
           <div style="background:#0D0D0D;padding:22px;text-align:center;border-bottom:3px double #F5A800;"><h1 style="color:#E8190A;margin:0;letter-spacing:2px;">WING<span style="color:white;">-O</span></h1></div>
           <div style="padding:26px 24px;color:#1A1208;font-size:15px;line-height:1.6;text-align:center;">
             <p style="font-size:19px;font-weight:bold;margin:0 0 10px;">Hey${first ? ' ' + first : ''}! How was everything? 👋</p>
-            <p style="margin:0 0 20px;">Thanks for ordering from <strong>Wing-O ${escHtml(locName)}</strong> (order ${escHtml(order.orderNum)}). We're a local Regina business, and a quick Google review helps more people find us.</p>
+            <p style="margin:0 0 20px;">Thanks for ordering from <strong>Wing-O ${escHtml(locName)}</strong> (order ${escHtml(order.orderNum)}). We're a local prairie business, and a quick Google review helps more people find us.</p>
             <a href="${escHtml(reviewUrl)}" style="display:inline-block;background:#E8190A;color:white;text-decoration:none;font-weight:bold;font-size:17px;letter-spacing:1px;padding:15px 28px;border-radius:6px;">⭐ Leave a Google review</a>
             <p style="margin:22px 0 0;font-size:14px;color:#555;">Something not right? Just reply to this email — it goes straight to the Sauce Boss and we'll make it right.</p>
           </div>
@@ -2978,7 +3045,17 @@ function wpgEmailFor(c, row, test) {
     headers: { 'List-Unsubscribe': `<${unsubUrl}>` },
   };
 }
-async function wpgSendBatch(items) {
+// Bulk emails (campaigns, win-back). Refused when they would eat into the emails kept for orders
+// (see EMAIL_DAILY_LIMIT); a single test email to the owner always goes.
+async function wpgSendBatch(items, opts = {}) {
+  if (!opts.test) {
+    const left = await bulkEmailBudget();
+    if (items.length > left) {
+      const e = new Error(`Daily email budget reached (${left} bulk emails left today; the rest are kept for order emails). The rest will go out tomorrow.`);
+      e.budget = true; throw e;
+    }
+  }
+  logEmails(items.length, opts.test ? 'test' : 'bulk');
   const r = await fetch('https://api.resend.com/emails/batch', {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
@@ -3021,6 +3098,10 @@ async function runListCampaign(col, c, pendingQuery, emailFor, run, label) {
       } catch (e) {
         const msg = String(e.message).slice(0, 200);
         console.warn(`${label} email batch failed:`, msg);
+        if (e.budget) {   // today's bulk allowance is used up: put them back, stop, carry on another day
+          await col.updateMany({ _id: { $in: ids } }, { $unset: { [KEY]: '' } });
+          run.error = msg; break;
+        }
         if (/rate|too many/i.test(msg)) {   // too fast: put them back and slow down
           await col.updateMany({ _id: { $in: ids } }, { $unset: { [KEY]: '' } });
           await sleep(3000); continue;
@@ -3092,7 +3173,7 @@ app.post('/api/winnipeg/campaign/test', async (req, res) => {
     if (!process.env.RESEND_API_KEY) return res.status(503).json({ error: 'Set RESEND_API_KEY on Railway first.' });
     const email = String((req.body || {}).email || '').trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
-    await wpgSendBatch([wpgEmailFor(wpgCampaign(req.body.campaign), { email, name: '' }, true)]);
+    await wpgSendBatch([wpgEmailFor(wpgCampaign(req.body.campaign), { email, name: '' }, true)], { test: true });
     res.json({ success: true });
   } catch (e) { res.status(500).json({ error: String(e.message || 'Send failed').slice(0, 200) }); }
 });
@@ -3154,6 +3235,11 @@ async function syncCustomerList(database) {
   const wpgCol = database.collection('winnipeg_signups');
   const signups = await wpgCol.find({ unsubscribed: { $ne: true } }, { projection: { email: 1, name: 1, created_at: 1 } }).toArray();
   signups.forEach(s => add(s.email, s.name, s.created_at, 'winnipeg'));
+  // gift card and merch buyers are paying customers too (same 2-year implied consent)
+  (await database.collection('giftcards').find({ 'buyer.email': { $regex: '@' }, createdAt: { $gte: since } }, { projection: { 'buyer.email': 1, 'buyer.name': 1, createdAt: 1 } }).toArray())
+    .forEach(c => c.buyer && add(c.buyer.email, c.buyer.name, c.createdAt, 'giftcard'));
+  (await database.collection('merch_orders').find({ 'customer.email': { $regex: '@' }, createdAt: { $gte: since } }, { projection: { 'customer.email': 1, 'customer.name': 1, createdAt: 1 } }).toArray())
+    .forEach(o => o.customer && add(o.customer.email, o.customer.name, o.createdAt, 'merch'));
 
   // Everyone who unsubscribed from anything Wing-O sends
   const out = new Set((await database.collection('email_optouts').find({}, { projection: { email_normalized: 1 } }).toArray()).map(x => x.email_normalized));
@@ -3244,7 +3330,7 @@ app.post('/api/customers/campaign/test', async (req, res) => {
     if (!process.env.RESEND_API_KEY) return res.status(503).json({ error: 'Set RESEND_API_KEY on Railway first.' });
     const email = String((req.body || {}).email || '').trim();
     if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
-    await wpgSendBatch([custEmailFor(custCampaign(req.body.campaign), { email, name: '' }, true)]);
+    await wpgSendBatch([custEmailFor(custCampaign(req.body.campaign), { email, name: '' }, true)], { test: true });
     res.json({ success: true });
   } catch (e) { res.status(500).json({ error: String(e.message || 'Send failed').slice(0, 200) }); }
 });
@@ -3262,6 +3348,7 @@ app.post('/api/customers/campaign/send', async (req, res) => {
     custCampaignRunning = true;
     const run = { campaign: c.ID, started: new Date(), sent: 0, failed: 0, error: null, finished: null };
     custCampaignLast = run;
+    connectDB().then(db => db && db.collection('campaigns').insertOne({ name: c.LABEL || c.SUBJECT || c.ID, channel: 'email', store: 'all', at: new Date(), source: 'email-admin', audience: pending })).catch(() => {});   // so the Command Center can measure it
     runListCampaign(col, c, custPendingQuery, custEmailFor, run, 'Customer')   // background; the page polls /status
       .finally(() => { run.finished = new Date(); custCampaignRunning = false; console.log(`📣 Customer email ${c.ID}: ${run.sent} sent, ${run.failed} failed`); });
     res.json({ success: true, started: true, pending });
@@ -3289,15 +3376,22 @@ app.get('/api/customers/unsubscribe', async (req, res) => {
 });
 
 
+// ── ONESIGNAL: add new customers to the OneSignal email list every morning (see onesignal-sync.js) ──
+require('./onesignal-sync')({ app, connectDB, customerListCol, isAdmin, fetch });
+
 // ── AUTOMATIONS (staffing guide, win-back emails, auto wait, Clover sold-out sync) ──
 AUTO = require('./automations')({
   app, connectDB, LOCATIONS, isAdmin, alertOwner, escHtml, locTz, SEASON_CLOSED, siteMenu, getLiveSettings,
-  customerListCol, wpgSendBatch, WPG_FROM, fetch, STORE_HOURS, sendEmail, ownerEmail: ALERT_TO,
+  customerListCol, wpgSendBatch, WPG_FROM, fetch, STORE_HOURS, sendEmail, ownerEmail: ALERT_TO, bulkEmailBudget,
 });
 
 // ── GIFT CARDS (buy online, use online or in any store) ──
 GIFT = require('./giftcards')({
   app, connectDB, LOCATIONS, isAdmin, checkKitchenAuth, sendEmail, alertOwner, escHtml, payReady, CLOVER_ECOMM, clientIp, fetch, ownerEmail: ALERT_TO, SEASON_CLOSED,
+});
+// ── MERCH STORE (/merch, /merch-admin): shirts and hoodies, paid by card like gift cards ──
+require('./merch')({
+  app, connectDB, LOCATIONS, isAdmin, sendEmail, alertOwner, escHtml, payReady, CLOVER_ECOMM, clientIp, fetch, ownerEmail: ALERT_TO,
 });
 
 // ── LORD OF FLAMES CHALLENGE (sign-up with a signed waiver) ──
@@ -3306,6 +3400,47 @@ require('./challenge')({ app, connectDB, sendEmail, escHtml, clientIp, ownerEmai
 // ── TV LIVE SLIDES (game day, cold weather, Clover stats, Instagram, pickup wait, phone alerts) ──
 TVLIVE = require('./tvlive')({
   app, connectDB, LOCATIONS, SEASON_CLOSED, locTz, signageAuth, storeLocalNow, storeOpenNow, getLiveSettings, fetch, fs, path,
+});
+
+// ── CLOVER SALES (all channels: cash, debit, credit, Uber Eats, Skip, DoorDash, website) ──
+const CLOVER_SALES = require('./clover-sales')({ app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, locTz, fetch });
+
+// ── ROYALTY WATCH (/royalty): franchise statement, delivery-app reconciliation, wings bought vs sold, red flags ──
+require('./royalty')({ app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, cloverSales: CLOVER_SALES, locTz });
+
+// ── INSIGHTS (dashboard numbers, nightly close report, weekly report, live phone alerts) ──
+const INSIGHTS = require('./insights')({
+  app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, storeOpenNow, locTz, sendEmail, ownerEmail: ALERT_TO, escHtml, cloverSales: CLOVER_SALES,
+  phone: (...a) => TVLIVE.phone(...a), flavoursIn: (...a) => TVLIVE._test.flavoursIn(...a),
+});
+
+// ── COMMAND CENTER EXTRAS (kitchen board, labour, margins, campaigns, reviews, forecast, goals, Swift Current sign-ups, more phone alerts) ──
+require('./command-extras')({
+  app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, storeOpenNow, cloverSales: CLOVER_SALES, insights: INSIGHTS, getLiveSettings, siteMenu,
+  emailsSentLast24h, EMAIL_DAILY_LIMIT, phone: (...a) => TVLIVE.phone(...a), fetch, tvlive: TVLIVE,
+});
+
+// ── PRINTED QR SHORT LINKS (table tents, bag cards). Each scan is counted in `qr_scans`. ──
+//   /review/albert  → that store's Google review page      /go/bag → the ordering page, tagged so orders can be traced
+const QR_STORE = { albert: 'albert-st', 'albert-st': 'albert-st', east: 'east-regina', 'east-regina': 'east-regina',
+  beach: 'regina-beach', 'regina-beach': 'regina-beach', wpg: 'winnipeg', winnipeg: 'winnipeg' };
+function countScan(kind, tag, via) {
+  connectDB().then(db => db && db.collection('qr_scans').insertOne({ kind, tag, ...(via ? { via } : {}), at: new Date() })).catch(() => {});
+}
+// Review links in our emails add ?via=confirm|ready|followup; those are counted apart from printed QR codes
+const REVIEW_VIA = ['confirm', 'ready', 'followup'];
+const reviewLink = (locationId, via) => `https://wingorestaurants.com/review/${encodeURIComponent(locationId || 'albert-st')}?via=${via}`;
+app.get('/review/:store', (req, res) => {
+  const loc = QR_STORE[String(req.params.store).toLowerCase()];
+  if (!loc) return res.redirect(302, '/');
+  const via = REVIEW_VIA.includes(String(req.query.via)) ? String(req.query.via) : null;
+  countScan(via ? 'review-email' : 'review', loc, via);
+  res.redirect(302, reviewUrlFor(loc));
+});
+app.get('/go/:tag', (req, res) => {
+  const tag = String(req.params.tag).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30) || 'qr';
+  countScan('order', tag);
+  res.redirect(302, `/order?utm_source=print&utm_medium=qr&utm_campaign=${encodeURIComponent(tag)}${tag === 'stamps' ? '#stamps' : ''}`);   // /go/stamps opens the stamp card
 });
 
 // ── SPA FALLBACK ───────────────────────────────────────────────
@@ -3389,6 +3524,9 @@ app.post('/api/loyalty/signup-v2', async (req, res) => {
   const { name, email, phone, referralCode } = req.body;
   if (!name || !email || !phone) return res.json({ success: false, error: 'Missing fields' });
   const cleanPhone = loyaltyPhone(phone);
+  // optional birthday (month + day only) for the birthday-wings email
+  const bm = Number(req.body.birthday && req.body.birthday.m), bd = Number(req.body.birthday && req.body.birthday.d);
+  const birthday = bm >= 1 && bm <= 12 && bd >= 1 && bd <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][bm - 1] ? { m: bm, d: bd } : null;
   try {
     const database = await connectDB();
     if (!database) return res.json({ success: false, error: 'Database unavailable' });
@@ -3405,7 +3543,7 @@ app.post('/api/loyalty/signup-v2', async (req, res) => {
       }
     }
     const member = {
-      name, email, phone: cleanPhone,
+      name, email, phone: cleanPhone, ...(birthday ? { birthday } : {}),
       stamps: initialStamps, totalOrders: initialStamps, freeEarned: 0, freeRedeemed: 0, cardToken: newCardToken(),
       referralCode: myReferralCode, referralCount: 0, referredBy: referralCode || null,
       usedOrderNums: [], history: initialStamps > 0 ? [{ orderNum: 'WELCOME-REF', date: new Date().toLocaleDateString('en-CA'), stamp: 1, referral: true }] : [],

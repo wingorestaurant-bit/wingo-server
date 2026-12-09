@@ -18,7 +18,33 @@ Disallow: /kitchen.html
 Disallow: /dashboard
 Disallow: /sb-admin
 Disallow: /customers
+Disallow: /merch-admin
+Disallow: /royalty
+Disallow: /merch-print/
 Disallow: /api/
+
+# AI search engines: welcome, so Wing-O shows up when people ask ChatGPT, Perplexity, etc.
+# (Cloudflare adds its own lines above this file; AI *training* crawlers stay blocked there.)
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /royalty
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /royalty
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /royalty
 
 # Sitemap location — Google and other crawlers use this to discover pages
 Sitemap: https://wingorestaurants.com/sitemap.xml

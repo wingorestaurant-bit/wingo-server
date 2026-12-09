@@ -1,9 +1,11 @@
 // ── AUTOMATIONS ────────────────────────────────────────────────
 // Jobs that run by themselves, managed at /automations (admin password):
 //
-// 1. Win-back emails: customers whose last website order was 30–180 days ago get one email with a
-//    discount that comes off by itself on their next online order (matched by email or phone). Off
-//    until switched on. Honours every Wing-O unsubscribe; never the same person more than once in 90 days.
+// 1. Win-back emails, in up to three steps, each a gapDays apart while the customer still hasn't ordered:
+//      ① % off (customers whose last website order was 30–180 days ago)   ② a free side ($ off)   ③ last call, a bigger % off
+//    Each offer comes off by itself on their next online order (matched by email or phone), on full-price items.
+//    Off until switched on. Honours every Wing-O unsubscribe; a new series starts at most once per repeat period.
+//    Birthday wings: Saucy Stamps members who gave their birthday get a free half order ($ off) in their birthday week.
 // 2. Less manual updating:
 //    • Auto wait time: the online "ready in" time follows how busy the kitchen is (Clover orders in
 //      the last 20 minutes, all channels). The wait picked in /admin is the minimum.
@@ -15,7 +17,7 @@
 
 module.exports = function setupAutomations(ctx) {
   const { app, connectDB, LOCATIONS, isAdmin, alertOwner, escHtml, locTz, SEASON_CLOSED, siteMenu,
-    getLiveSettings, customerListCol, wpgSendBatch, WPG_FROM, fetch, ownerEmail } = ctx;
+    getLiveSettings, customerListCol, wpgSendBatch, WPG_FROM, fetch, ownerEmail, bulkEmailBudget } = ctx;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const round2 = n => Math.round(n * 100) / 100;
   const DAY = 86400000;
@@ -27,7 +29,9 @@ module.exports = function setupAutomations(ctx) {
   const DEFAULTS = {
     wait: { auto: {}, perOrder: 2, max: 60 },
     soldOutSync: {}, cloverMap: {},
-    winback: { enabled: false, pct: 10, minSubtotal: 20, inactiveDays: 30, maxInactiveDays: 180, validDays: 14, repeatDays: 90, dailyLimit: 200 },
+    winback: { enabled: false, pct: 10, minSubtotal: 20, inactiveDays: 30, maxInactiveDays: 180, validDays: 14, repeatDays: 90, dailyLimit: 200,
+      steps: true, gapDays: 15, sideAmount: 5, finalPct: 15 },
+    birthday: { enabled: false, amount: 7.99, minSubtotal: 15, validDays: 7, dessert: 'm2' },   // dessert: a menu id that's free when it's in the cart ('' = none)
   };
   let settingsCache = null;
   async function settings(fresh) {
@@ -159,7 +163,11 @@ module.exports = function setupAutomations(ctx) {
   // ══ WIN-BACK EMAILS ═════════════════════════════════════════
   const emailNorm = e => String(e || '').trim().toLowerCase();
   const phoneNorm = p => String(p || '').replace(/\D/g, '').slice(-10);
-  function winbackEmail(row, W, test) {
+  function winbackEmail(row, W, test, step = 1) {
+    const offer = step === 2 ? { big: 'FREE SIDE', small: `$${Number(W.sideAmount).toFixed(0)} OFF YOUR NEXT ONLINE ORDER`, kicker: 'STILL THINKING ABOUT IT?',
+        head: 'Fries are on us', line: 'Fries, onion rings or a poutine: your next side is on the house.' }
+      : step === 3 ? { big: `${W.finalPct}% OFF`, small: 'LAST CALL · YOUR NEXT ONLINE ORDER', kicker: 'LAST CALL', head: 'One last plate for you', line: "This is our best offer, and it won't come again for a while." }
+      : { big: `${W.pct}% OFF`, small: 'YOUR NEXT ONLINE ORDER', kicker: 'EXTRA! EXTRA!', head: 'We miss you', line: "It's been a while since your last Wing-O order. Here's a little something to bring you back to the sauce." };
     const unsubUrl = test ? 'https://wingorestaurants.com/' : `https://wingorestaurants.com/api/customers/unsubscribe?t=${row.unsubscribe_token}`;
     const name = String(row.name || '').trim().split(/\s+/)[0];
     const until = new Date(Date.now() + W.validDays * DAY).toLocaleDateString('en-CA', { month: 'long', day: 'numeric', timeZone: 'America/Regina' });
@@ -168,20 +176,21 @@ module.exports = function setupAutomations(ctx) {
       <div style="border-top:4px double #1A1208;border-bottom:1px solid #1A1208;padding:6px 18px;font:12px 'Courier New',monospace;text-transform:uppercase;display:flex;justify-content:space-between;">
         <span>The Sauce Boss Times</span><span>Special Edition</span></div>
       <div style="padding:26px 22px 8px;text-align:center;">
-        <div style="font:bold 12px Arial,sans-serif;letter-spacing:4px;color:#E8190A;">EXTRA! EXTRA!</div>
-        <h1 style="font-size:40px;line-height:1.05;margin:10px 0 12px;">We miss you${name ? ', ' + escHtml(name) : ''}.</h1>
-        <p style="font-size:17px;line-height:1.5;margin:0 0 20px;">It's been a while since your last Wing-O order. Here's a little something to bring you back to the sauce.</p>
+        <div style="font:bold 12px Arial,sans-serif;letter-spacing:4px;color:#E8190A;">${offer.kicker}</div>
+        <h1 style="font-size:40px;line-height:1.05;margin:10px 0 12px;">${offer.head}${name ? ', ' + escHtml(name) : ''}.</h1>
+        <p style="font-size:17px;line-height:1.5;margin:0 0 20px;">${offer.line}</p>
         <div style="display:inline-block;border:3px solid #1A1208;background:#fff;padding:16px 26px;box-shadow:8px 8px 0 #E8190A;">
-          <div style="font:bold 54px Arial,sans-serif;color:#E8190A;line-height:1;">${W.pct}% OFF</div>
-          <div style="font:bold 14px Arial,sans-serif;letter-spacing:2px;margin-top:6px;">YOUR NEXT ONLINE ORDER</div></div>
+          <div style="font:bold 54px Arial,sans-serif;color:#E8190A;line-height:1;">${offer.big}</div>
+          <div style="font:bold 14px Arial,sans-serif;letter-spacing:2px;margin-top:6px;">${offer.small}</div></div>
         <p style="font-size:15px;line-height:1.5;margin:24px 0 6px;">No code needed: it comes off automatically when you order online at <b>wingorestaurants.com</b> with this email or your phone number, by <b>${escHtml(until)}</b>.</p>
         <p style="margin:22px 0;"><a href="${orderUrl}" style="background:#E8190A;color:#fff;text-decoration:none;font:bold 17px Arial,sans-serif;letter-spacing:1px;padding:14px 30px;display:inline-block;">ORDER NOW 🍗</a></p>
-        <p style="font:12px Arial,sans-serif;color:#6B5A45;line-height:1.5;">Minimum order $${W.minSubtotal} before tax. One order per customer. Can't be combined with other discounts. Online orders only.</p>
+        <p style="font:12px Arial,sans-serif;color:#6B5A45;line-height:1.5;">On full-price items, not daily deals. Minimum order $${W.minSubtotal} before tax. One order per customer. Can't be combined with other discounts. Online orders only.</p>
       </div>
       <div style="border-top:1px solid #C8B89A;padding:14px 22px 22px;text-align:center;font:11px Arial,sans-serif;color:#7B6A55;line-height:1.6;">
         Wing-O Restaurants · #3 155 Albert St N, Regina, SK<br>You're getting this because you ordered from Wing-O online.
         <a href="${unsubUrl}" style="color:#7B6A55;">Unsubscribe</a></div></div></div>`;
-    return { from: WPG_FROM, to: [row.email], reply_to: ownerEmail, subject: (test ? '[TEST] ' : '') + `${name ? name + ', w' : 'W'}e miss you — ${W.pct}% off your next Wing-O order`,
+    return { from: WPG_FROM, to: [row.email], reply_to: ownerEmail, subject: (test ? '[TEST] ' : '') + (step === 2 ? `${name ? name + ', y' : 'Y'}our fries are on us 🍟` : step === 3 ? `Last call${name ? ', ' + name : ''}: ${W.finalPct}% off your next Wing-O order`
+      : `${name ? name + ', w' : 'W'}e miss you — ${W.pct}% off your next Wing-O order`),
       html, headers: { 'List-Unsubscribe': `<${unsubUrl}>` } };
   }
   let winbackRunning = false, winbackLast = null;
@@ -198,7 +207,7 @@ module.exports = function setupAutomations(ctx) {
       if (!prev || new Date(o.createdAt) > new Date(prev.createdAt)) last.set(e, o);
     }
     const col = await customerListCol(database, true);   // honours every unsubscribe
-    const recentSent = new Set((await database.collection('winbacks').find({ sentAt: { $gte: new Date(now - W.repeatDays * DAY) } }, { projection: { email_normalized: 1 } }).toArray()).map(x => x.email_normalized));
+    const recentSent = new Set((await database.collection('winbacks').find({ kind: { $ne: 'birthday' }, sentAt: { $gte: new Date(now - W.repeatDays * DAY) } }, { projection: { email_normalized: 1 } }).toArray()).map(x => x.email_normalized));
     const out = [];
     for (const [e, o] of last) {
       if (new Date(o.createdAt) > to || recentSent.has(e)) continue;
@@ -208,6 +217,31 @@ module.exports = function setupAutomations(ctx) {
     }
     return out.sort((a, b) => new Date(b.lastOrder) - new Date(a.lastOrder));
   }
+  // Steps 2 and 3: the customer's latest win-back email was the step before, gapDays ago, unused, and they haven't ordered since
+  async function followUpCandidates(database, W, step) {
+    const now = Date.now();
+    const sent = await database.collection('winbacks').find({ kind: { $ne: 'birthday' }, sentAt: { $gte: new Date(now - W.repeatDays * DAY) } }).toArray();
+    const latest = new Map();
+    for (const x of sent) { const p = latest.get(x.email_normalized); if (!p || new Date(x.sentAt) > new Date(p.sentAt)) latest.set(x.email_normalized, x); }
+    const due = [...latest.values()].filter(x => (x.step || 1) === step - 1 && x.status === 'sent' && new Date(x.sentAt).getTime() <= now - W.gapDays * DAY);
+    if (!due.length) return [];
+    const oldest = new Date(Math.min(...due.map(x => new Date(x.sentAt).getTime())));
+    const orders = await database.collection('orders').find({ createdAt: { $gte: oldest } }, { projection: { 'customer.email': 1, 'customer.phone': 1, createdAt: 1 } }).toArray();
+    const lastBy = new Map();
+    for (const o of orders) for (const k of [emailNorm(o.customer && o.customer.email), phoneNorm(o.customer && o.customer.phone)]) if (k && (k.includes('@') || k.length === 10)) lastBy.set(k, Math.max(lastBy.get(k) || 0, new Date(o.createdAt).getTime()));
+    const col = await customerListCol(database, true);
+    const out = [];
+    for (const x of due) {
+      const since = new Date(x.sentAt).getTime();
+      if ((lastBy.get(x.email_normalized) || 0) > since || (x.phone && (lastBy.get(x.phone) || 0) > since)) continue;   // they came back on their own
+      const row = await col.findOne({ email_normalized: x.email_normalized, unsubscribed: { $ne: true }, unsubscribe_token: { $exists: true } });
+      if (!row) continue;
+      out.push({ email: row.email, email_normalized: x.email_normalized, name: x.name || row.name || '', phone: x.phone, store: x.store, unsubscribe_token: row.unsubscribe_token, step });
+    }
+    return out;
+  }
+  const offerFields = (W, step) => (step === 2 ? { amount: Number(W.sideAmount) || 5 } : { pct: step === 3 ? W.finalPct : W.pct });
+
   async function runWinback(reason) {
     if (winbackRunning) return { error: 'Already sending' };
     const W = (await settings(true)).winback;
@@ -217,14 +251,24 @@ module.exports = function setupAutomations(ctx) {
     const run = { started: new Date(), reason, sent: 0, failed: 0, error: null };
     winbackLast = run;
     try {
-      const list = (await winbackCandidates(database, W)).slice(0, Math.max(1, Number(W.dailyLimit) || 200));
+      // Never more than the daily email budget allows: order emails come first (see EMAIL_DAILY_LIMIT in index.js).
+      // Whoever doesn't fit today is still eligible tomorrow.
+      const budget = bulkEmailBudget ? await bulkEmailBudget() : Infinity;
+      run.budget = Number.isFinite(budget) ? budget : null;
+      // follow-ups first (fewer, and further along), then new step-1 emails, all inside one daily cap
+      const cap = Math.min(budget, Math.max(1, Number(W.dailyLimit) || 200));
+      const follow = W.steps ? [...await followUpCandidates(database, W, 3), ...await followUpCandidates(database, W, 2)] : [];
+      const first = (await winbackCandidates(database, W)).map(r => ({ ...r, step: 1 }));
+      const list = [...follow, ...first].slice(0, cap);
+      run.steps = { 1: 0, 2: 0, 3: 0 };
+      if (!list.length && budget === 0) run.error = 'Daily email budget used up: kept for order emails. Win-back will try again tomorrow.';
       for (let i = 0; i < list.length; i += 100) {
         const batch = list.slice(i, i + 100);
         try {
-          await wpgSendBatch(batch.map(r => winbackEmail(r, W, false)));
-          await database.collection('winbacks').insertMany(batch.map(r => ({ email_normalized: r.email_normalized, phone: r.phone, name: r.name, store: r.store,
-            pct: W.pct, minSubtotal: W.minSubtotal, sentAt: new Date(), expiresAt: new Date(Date.now() + W.validDays * DAY), status: 'sent' })));
-          run.sent += batch.length;
+          await wpgSendBatch(batch.map(r => winbackEmail(r, W, false, r.step)));
+          await database.collection('winbacks').insertMany(batch.map(r => ({ email_normalized: r.email_normalized, phone: r.phone, name: r.name, store: r.store, step: r.step,
+            ...offerFields(W, r.step), minSubtotal: W.minSubtotal, sentAt: new Date(), expiresAt: new Date(Date.now() + W.validDays * DAY), status: 'sent' })));
+          run.sent += batch.length; batch.forEach(r => { run.steps[r.step]++; });
         } catch (e) { run.failed += batch.length; run.error = String(e.message).slice(0, 200); }
         await sleep(1100);
       }
@@ -234,16 +278,29 @@ module.exports = function setupAutomations(ctx) {
     return run;
   }
   // Called while pricing an order: an unexpired win-back offer for this email or phone
-  async function winbackDiscount(customer, subtotal) {
+  const DESSERTS = { m2: 'Deep Fried Cookie Dough', m3: 'Deep Fried Oreos' };
+  async function winbackDiscount(customer, subtotal, items) {
     const W = (await settings()).winback;
     const database = await connectDB(); if (!database) return null;
     const e = emailNorm(customer && customer.email), p = phoneNorm(customer && customer.phone);
     const or = []; if (e.includes('@')) or.push({ email_normalized: e }); if (p.length === 10) or.push({ phone: p });
     if (!or.length) return null;
-    const offer = await database.collection('winbacks').findOne({ $or: or, status: 'sent', expiresAt: { $gt: new Date() } });
+    const offers = await database.collection('winbacks').find({ $or: or, status: 'sent', expiresAt: { $gt: new Date() } }).toArray();
+    const offer = offers.sort((a, b) => new Date(b.sentAt) - new Date(a.sentAt))[0];
     if (!offer || subtotal < (offer.minSubtotal || W.minSubtotal)) return null;
-    const amount = round2(subtotal * (offer.pct || W.pct) / 100);
-    return amount > 0 ? { id: offer._id, name: `Welcome Back ${offer.pct || W.pct}% Off`, amount } : null;
+    if (offer.amount) {   // a free side / birthday wings: dollars off, never more than the full-price items
+      // birthday dessert: one of it is free too, but only if it's in the cart (the cheapest one if there are several)
+      let dessert = 0;
+      if (offer.kind === 'birthday' && offer.dessert && Array.isArray(items)) {
+        const prices = items.filter(i => i && String(i.id || '') === offer.dessert && !i.ayce && !i.gameNight).map(i => Number(i.price) || 0).filter(x => x > 0);
+        if (prices.length) dessert = Math.min(...prices);
+      }
+      const amount = round2(Math.min(Number(offer.amount) + dessert, subtotal));
+      const name = offer.kind === 'birthday' ? (dessert ? 'Birthday Wings + Dessert 🎂' : 'Birthday Wings 🎂') : 'Welcome Back: Free Side';
+      return amount > 0 ? { id: offer._id, name, amount } : null;
+    }
+    const pct = offer.pct || W.pct, amount = round2(subtotal * pct / 100);
+    return amount > 0 ? { id: offer._id, name: offer.step === 3 ? `Last Call ${pct}% Off` : `Welcome Back ${pct}% Off`, amount } : null;
   }
   async function winbackRedeemed(id, orderNum, total) {
     const database = await connectDB(); if (!database || !id) return;
@@ -252,9 +309,68 @@ module.exports = function setupAutomations(ctx) {
   async function winbackStats(database) {
     const since = new Date(Date.now() - 30 * DAY);
     const [sent, redeemed] = await Promise.all([
-      database.collection('winbacks').countDocuments({ sentAt: { $gte: since } }),
-      database.collection('winbacks').find({ sentAt: { $gte: since }, status: 'redeemed' }, { projection: { orderTotal: 1 } }).toArray()]);
+      database.collection('winbacks').countDocuments({ sentAt: { $gte: since }, kind: { $ne: 'birthday' } }),
+      database.collection('winbacks').find({ sentAt: { $gte: since }, status: 'redeemed', kind: { $ne: 'birthday' } }, { projection: { orderTotal: 1 } }).toArray()]);
     return { sent30: sent, redeemed30: redeemed.length, revenue30: round2(redeemed.reduce((s, r) => s + (Number(r.orderTotal) || 0), 0)) };
+  }
+
+  // ══ BIRTHDAY WINGS ═════════════════════════════════════════════
+  // Saucy Stamps members who gave a birthday (month and day) get an email on the day: a free half order of wings
+  // ($ off their next online order, good for a week). Once a year per member.
+  function birthdayEmail(row, B, test) {
+    const unsubUrl = test ? 'https://wingorestaurants.com/' : `https://wingorestaurants.com/api/customers/unsubscribe?t=${row.unsubscribe_token}`;
+    const name = String(row.name || '').trim().split(/\s+/)[0];
+    const dessert = DESSERTS[B.dessert] || '';
+    const until = new Date(Date.now() + B.validDays * DAY).toLocaleDateString('en-CA', { month: 'long', day: 'numeric', timeZone: 'America/Regina' });
+    const html = `<div style="background:#F4EBD7;margin:0;padding:0;"><div style="font-family:Georgia,serif;max-width:600px;margin:0 auto;background:#F4EBD7;color:#1A1208;">
+      <div style="border-top:4px double #1A1208;border-bottom:1px solid #1A1208;padding:6px 18px;font:12px 'Courier New',monospace;text-transform:uppercase;">The Sauce Boss Times · Birthday Edition</div>
+      <div style="padding:26px 22px 8px;text-align:center;">
+        <div style="font-size:54px;line-height:1;">🎂</div>
+        <h1 style="font-size:40px;line-height:1.05;margin:10px 0 12px;">Happy birthday${name ? ', ' + escHtml(name) : ''}!</h1>
+        <p style="font-size:17px;line-height:1.5;margin:0 0 20px;">The Sauce Boss doesn't forget. Your birthday wings${dessert ? ' and dessert are' : ' are'} on us.</p>
+        <div style="display:inline-block;border:3px solid #1A1208;background:#fff;padding:16px 26px;box-shadow:8px 8px 0 #E8190A;">
+          <div style="font:bold 44px Arial,sans-serif;color:#E8190A;line-height:1;">FREE HALF ORDER</div>
+          <div style="font:bold 14px Arial,sans-serif;letter-spacing:2px;margin-top:6px;">OF WINGS · $${Number(B.amount).toFixed(2)} OFF YOUR NEXT ONLINE ORDER</div>
+          ${dessert ? `<div style="font:bold 22px Arial,sans-serif;color:#1A1208;margin-top:12px;border-top:2px dashed #1A1208;padding-top:10px;">+ FREE ${escHtml(dessert.toUpperCase())} 🍪</div>
+          <div style="font:12px Arial,sans-serif;letter-spacing:1px;margin-top:4px;">${B.dessert === 'm2' ? 'Peanut butter, double chocolate or monster. ' : ''}Add it to your cart and it's free.</div>` : ''}</div>
+        <p style="font-size:15px;line-height:1.5;margin:24px 0 6px;">No code needed: it comes off by itself when you order at <b>wingorestaurants.com</b> with this email or your phone number, by <b>${escHtml(until)}</b>.</p>
+        <p style="margin:22px 0;"><a href="https://wingorestaurants.com/order?utm_source=email&utm_medium=birthday" style="background:#E8190A;color:#fff;text-decoration:none;font:bold 17px Arial,sans-serif;letter-spacing:1px;padding:14px 30px;display:inline-block;">CLAIM MY WINGS 🍗</a></p>
+        <p style="font:12px Arial,sans-serif;color:#6B5A45;line-height:1.5;">On full-price items. Minimum order $${B.minSubtotal} before tax. Once per birthday. Online orders only.</p>
+      </div>
+      <div style="border-top:1px solid #C8B89A;padding:14px 22px 22px;text-align:center;font:11px Arial,sans-serif;color:#7B6A55;line-height:1.6;">
+        Wing-O Restaurants · #3 155 Albert St N, Regina, SK<br>You're getting this because you joined Saucy Stamps. <a href="${unsubUrl}" style="color:#7B6A55;">Unsubscribe</a></div></div></div>`;
+    return { from: WPG_FROM, to: [row.email], reply_to: ownerEmail, subject: (test ? '[TEST] ' : '') + `🎂 Happy birthday${name ? ', ' + name : ''}! Your wings${dessert ? ' + dessert are' : ' are'} on us`, html, headers: { 'List-Unsubscribe': `<${unsubUrl}>` } };
+  }
+  let birthdayLast = null;
+  async function runBirthdays(reason) {
+    const B = (await settings(true)).birthday;
+    const database = await connectDB(); if (!database || !process.env.RESEND_API_KEY) return { error: 'Email or database not ready' };
+    const n = reginaNow(), m = Number(n.date.slice(5, 7)), d = Number(n.date.slice(8, 10)), year = n.date.slice(0, 4);
+    const run = { started: new Date(), reason, sent: 0, failed: 0, error: null }; birthdayLast = run;
+    try {
+      const y = Number(year), leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+      const days = m === 2 && d === 28 && !leap ? [28, 29] : [d];   // Feb 29 birthdays get theirs on Feb 28
+      const members = await database.collection('loyalty').find({ 'birthday.m': m, 'birthday.d': { $in: days }, email: { $regex: '@' } }, { projection: { name: 1, email: 1, phone: 1, birthday: 1 } }).toArray();
+      if (!members.length) return run;
+      const col = await customerListCol(database, true);
+      const budget = bulkEmailBudget ? await bulkEmailBudget() : Infinity;
+      for (const mem of members.slice(0, Math.max(0, budget))) {
+        const e = emailNorm(mem.email);
+        if (await database.collection('winbacks').findOne({ kind: 'birthday', email_normalized: e, year })) continue;   // once a year
+        const row = await col.findOne({ email_normalized: e, unsubscribed: { $ne: true }, unsubscribe_token: { $exists: true } });
+        if (!row) continue;
+        try {
+          await wpgSendBatch([birthdayEmail({ ...row, name: mem.name || row.name }, B, false)]);
+          await database.collection('winbacks').insertOne({ kind: 'birthday', year, email_normalized: e, phone: phoneNorm(mem.phone), name: mem.name || '', store: null,
+            amount: Number(B.amount) || 7.99, dessert: DESSERTS[B.dessert] ? B.dessert : '', minSubtotal: B.minSubtotal, sentAt: new Date(), expiresAt: new Date(Date.now() + B.validDays * DAY), status: 'sent' });
+          run.sent++;
+        } catch (err) { run.failed++; run.error = String(err.message).slice(0, 200); }
+        await sleep(600);
+      }
+    } catch (e) { run.error = String(e.message).slice(0, 200); }
+    finally { run.finished = new Date(); }
+    console.log(`🎂 Birthday emails (${reason}): ${run.sent} sent`);
+    return run;
   }
 
   // ══ SCHEDULER ══════════════════════════════════════════════════
@@ -268,6 +384,8 @@ module.exports = function setupAutomations(ctx) {
       const n = reginaNow(), st = await settings();
       // Win-back emails once a day at 11 AM, if switched on
       if (st.winback.enabled && n.hour === 11 && await onceEvery('winback', n.date)) await runWinback('daily');
+      // Birthday emails once a day at 10 AM, if switched on
+      if (st.birthday.enabled && n.hour === 10 && await onceEvery('birthday', n.date)) await runBirthdays('daily');
     } catch (e) { console.warn('Automation tick failed:', e.message); }
   }
   setInterval(tick, 5 * 60e3); setTimeout(tick, 30e3);
@@ -291,6 +409,8 @@ module.exports = function setupAutomations(ctx) {
           autoWait: autoWaits[l] || null, sync: syncStatus[l] || null })),
         siteItems: siteItems(),
         winback: { ...(await winbackStats(database)), running: winbackRunning, last: winbackLast, emailReady: !!process.env.RESEND_API_KEY },
+        birthday: { members: await database.collection('loyalty').countDocuments({ 'birthday.m': { $exists: true } }), sent30: await database.collection('winbacks').countDocuments({ kind: 'birthday', sentAt: { $gte: new Date(Date.now() - 30 * DAY) } }),
+          redeemed30: await database.collection('winbacks').countDocuments({ kind: 'birthday', status: 'redeemed', sentAt: { $gte: new Date(Date.now() - 30 * DAY) } }), last: birthdayLast },
       });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
@@ -312,8 +432,16 @@ module.exports = function setupAutomations(ctx) {
       patch.winback = { enabled: typeof b.winback.enabled === 'boolean' ? b.winback.enabled : W.enabled, pct: num(b.winback.pct, 5, 50, W.pct),
         minSubtotal: num(b.winback.minSubtotal, 0, 200, W.minSubtotal), inactiveDays: num(b.winback.inactiveDays, 14, 180, W.inactiveDays),
         maxInactiveDays: num(b.winback.maxInactiveDays, 30, 720, W.maxInactiveDays), validDays: num(b.winback.validDays, 3, 60, W.validDays),
-        repeatDays: num(b.winback.repeatDays, 30, 365, W.repeatDays), dailyLimit: num(b.winback.dailyLimit, 1, 1000, W.dailyLimit) };
+        repeatDays: num(b.winback.repeatDays, 30, 365, W.repeatDays), dailyLimit: num(b.winback.dailyLimit, 1, 1000, W.dailyLimit),
+        steps: typeof b.winback.steps === 'boolean' ? b.winback.steps : W.steps, gapDays: num(b.winback.gapDays, 5, 60, W.gapDays),
+        sideAmount: num(b.winback.sideAmount, 1, 30, W.sideAmount), finalPct: num(b.winback.finalPct, 5, 50, W.finalPct) };
       if (patch.winback.maxInactiveDays <= patch.winback.inactiveDays) patch.winback.maxInactiveDays = patch.winback.inactiveDays + 30;
+    }
+    if (b.birthday) {
+      const B = cur.birthday;
+      patch.birthday = { enabled: typeof b.birthday.enabled === 'boolean' ? b.birthday.enabled : B.enabled, amount: num(b.birthday.amount, 1, 50, B.amount),
+        minSubtotal: num(b.birthday.minSubtotal, 0, 200, B.minSubtotal), validDays: num(b.birthday.validDays, 1, 31, B.validDays),
+        dessert: typeof b.birthday.dessert === 'string' && (b.birthday.dessert === '' || DESSERTS[b.birthday.dessert]) ? b.birthday.dessert : B.dessert };
     }
     const v = await saveSettings(patch);
     if (patch.wait) refreshAutoWaits().catch(() => {});
@@ -340,7 +468,9 @@ module.exports = function setupAutomations(ctx) {
   app.post('/api/auto/winback/preview', async (req, res) => {
     if (!guard(req, res)) return;
     const W = (await settings(true)).winback;
-    res.json({ html: winbackEmail({ email: 'x@example.com', name: 'Alex', store: 'albert-st', unsubscribe_token: '' }, W, true).html, subject: winbackEmail({ name: 'Alex' }, W, true).subject });
+    const step = [1, 2, 3].includes(Number((req.body || {}).step)) ? Number(req.body.step) : 1, row = { email: 'x@example.com', name: 'Alex', store: 'albert-st', unsubscribe_token: '' };
+    if ((req.body || {}).birthday) { const B = (await settings(true)).birthday; return res.json({ html: birthdayEmail(row, B, true).html, subject: birthdayEmail(row, B, true).subject }); }
+    res.json({ html: winbackEmail(row, W, true, step).html, subject: winbackEmail(row, W, true, step).subject });
   });
   app.post('/api/auto/winback/count', async (req, res) => {
     if (!guard(req, res)) return;
@@ -352,7 +482,8 @@ module.exports = function setupAutomations(ctx) {
     const email = String((req.body || {}).email || '').trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
     if (!process.env.RESEND_API_KEY) return res.status(503).json({ error: 'Email is not set up (RESEND_API_KEY).' });
-    try { await wpgSendBatch([winbackEmail({ email, name: '', store: 'albert-st', unsubscribe_token: '' }, (await settings(true)).winback, true)]); res.json({ success: true }); }
+    const st = await settings(true), row = { email, name: '', store: 'albert-st', unsubscribe_token: '' }, step = [1, 2, 3].includes(Number(req.body.step)) ? Number(req.body.step) : 1;
+    try { await wpgSendBatch([req.body.birthday ? birthdayEmail(row, st.birthday, true) : winbackEmail(row, st.winback, true, step)], { test: true }); res.json({ success: true }); }
     catch (e) { res.status(500).json({ error: String(e.message).slice(0, 200) }); }
   });
   app.post('/api/auto/winback/run', async (req, res) => {
@@ -361,5 +492,11 @@ module.exports = function setupAutomations(ctx) {
     res.json(await runWinback('manual'));
   });
 
-  return { waits, winbackDiscount, winbackRedeemed, _test: { refreshAutoWaits, syncSoldOut, runWinback, winbackCandidates, similarity, tick } };
+  app.post('/api/auto/birthday/run', async (req, res) => {
+    if (!guard(req, res)) return;
+    if ((req.body || {}).confirm !== 'SEND') return res.status(400).json({ error: 'Not confirmed.' });
+    res.json(await runBirthdays('manual'));
+  });
+
+  return { waits, winbackDiscount, winbackRedeemed, _test: { refreshAutoWaits, syncSoldOut, runWinback, runBirthdays, winbackCandidates, followUpCandidates, similarity, tick } };
 };
