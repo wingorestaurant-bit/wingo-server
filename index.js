@@ -3408,6 +3408,9 @@ const CLOVER_SALES = require('./clover-sales')({ app, connectDB, LOCATIONS, SEAS
 // ── ROYALTY WATCH (/royalty): franchise statement, delivery-app reconciliation, wings bought vs sold, red flags ──
 require('./royalty')({ app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, cloverSales: CLOVER_SALES, locTz });
 
+// ── FRANCHISE INVOICES (/invoices): bill franchises for sauces, packaging and delivery ──
+require('./invoices')({ app, connectDB, isAdmin, sendEmail });
+
 // ── INSIGHTS (dashboard numbers, nightly close report, weekly report, live phone alerts) ──
 const INSIGHTS = require('./insights')({
   app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, storeOpenNow, locTz, sendEmail, ownerEmail: ALERT_TO, escHtml, cloverSales: CLOVER_SALES,

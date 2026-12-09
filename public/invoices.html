@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Franchise Invoices · Wing-O</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:#f2e8d3;color:#1b1512;font:15px/1.45 Arial,Helvetica,sans-serif;padding:18px 14px 60px;}
+  .wrap{max-width:1100px;margin:0 auto;}
+  h1{font:900 30px/1.1 Georgia,serif;margin-bottom:4px;} h1 span{color:#e3170a;}
+  .sub{color:#6b5c4c;font-size:13px;margin-bottom:16px;}
+  .box{background:#fff;border:2px solid #1b1512;border-radius:8px;padding:16px;margin-bottom:14px;}
+  .hidden{display:none !important;}
+  input,select,textarea{font:inherit;padding:8px 9px;border:1.5px solid #b9ab97;border-radius:5px;background:#fff;width:100%;}
+  textarea{min-height:64px;resize:vertical;}
+  label{display:block;font-size:12px;font-weight:bold;color:#6b5c4c;text-transform:uppercase;letter-spacing:.5px;margin:8px 0 3px;}
+  button,.btn{font:bold 14px Arial,sans-serif;background:#e3170a;color:#fff;border:0;border-radius:5px;padding:9px 15px;cursor:pointer;text-decoration:none;display:inline-block;}
+  button.ghost,.btn.ghost{background:#fff;color:#1b1512;border:1.5px solid #1b1512;}
+  button.green{background:#1d7a3e;} button.small{padding:5px 9px;font-size:12px;}
+  button:disabled{opacity:.5;cursor:default;}
+  .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;}
+  .tabs button{background:#fff;color:#1b1512;border:2px solid #1b1512;}
+  .tabs button.on{background:#1b1512;color:#fff;}
+  .tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px;}
+  .tile{background:#fff;border:2px solid #1b1512;border-radius:8px;padding:10px 12px;}
+  .tile b{display:block;font:900 22px Georgia,serif;} .tile small{font-size:12px;color:#6b5c4c;}
+  .tile.red b{color:#c8110a;}
+  table{width:100%;border-collapse:collapse;}
+  th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;text-align:left;color:#6b5c4c;border-bottom:2px solid #1b1512;padding:7px 6px;}
+  td{border-bottom:1px solid #e6ddd0;padding:8px 6px;vertical-align:middle;}
+  .n{text-align:right;white-space:nowrap;}
+  tr.click{cursor:pointer;} tr.click:hover{background:#fbf6ec;}
+  .chip{display:inline-block;font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:.5px;padding:3px 8px;border-radius:20px;background:#eee;color:#555;}
+  .chip.draft{background:#eee;color:#555;} .chip.sent{background:#e3eefc;color:#1f5fae;} .chip.part{background:#fff1cc;color:#8a5a00;}
+  .chip.overdue{background:#ffe0dc;color:#b40f05;} .chip.paid{background:#dcf3e3;color:#1d7a3e;} .chip.void{background:#ddd;color:#777;text-decoration:line-through;}
+  .row{display:grid;gap:10px;} .r2{grid-template-columns:1fr 1fr;} .r3{grid-template-columns:repeat(3,1fr);} .r4{grid-template-columns:repeat(4,1fr);}
+  .lines input{padding:6px 7px;} .lines td{padding:5px 4px;}
+  .tot{margin-left:auto;max-width:320px;margin-top:10px;} .tot td{border:0;padding:3px 6px;} .tot tr.big td{font-weight:bold;font-size:17px;border-top:2px solid #1b1512;}
+  .err{color:#b40f05;font-weight:bold;margin-top:8px;} .ok{color:#1d7a3e;font-weight:bold;margin-top:8px;}
+  .note{font-size:12.5px;color:#6b5c4c;margin-top:6px;}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0;}
+  .cust{border:1.5px dashed #b9ab97;border-radius:8px;padding:10px 12px;margin-bottom:10px;}
+  #inv-view{margin-top:12px;}
+  .pay{display:grid;grid-template-columns:1fr 1fr 1fr 1.4fr auto;gap:8px;align-items:end;}
+  @media (max-width:760px){.tiles{grid-template-columns:1fr 1fr;}.r3,.r4,.pay{grid-template-columns:1fr 1fr;}.hide-m{display:none;}}
+</style>
+<style id="inv-css"></style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Franchise <span>Invoices</span></h1>
+  <div class="sub">Bill franchises for sauces, packaging and delivery. Only you see this page.</div>
+
+  <div id="login" class="box" style="max-width:420px;">
+    <label for="pw">Admin password</label>
+    <div style="display:flex;gap:8px;"><input id="pw" type="password" autocomplete="current-password"><button onclick="login()">Open</button></div>
+    <div class="err" id="lerr"></div>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="tabs">
+      <button data-t="list" class="on" onclick="tab('list')">📄 Invoices</button>
+      <button data-t="edit" onclick="newInvoice()">➕ New invoice</button>
+      <button data-t="settings" onclick="tab('settings')">⚙️ Settings &amp; price list</button>
+    </div>
+
+    <!-- LIST -->
+    <div id="t-list">
+      <div class="tiles" id="tiles"></div>
+      <div class="box">
+        <div class="actions" style="margin-top:0;justify-content:space-between;">
+          <b>All invoices</b>
+          <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <input id="csv-from" type="date" style="width:auto;"> to <input id="csv-to" type="date" style="width:auto;">
+            <button class="ghost small" onclick="csv()">⬇ CSV for accountant</button>
+          </span>
+        </div>
+        <table><thead><tr><th>No.</th><th>Date</th><th class="hide-m">For</th><th class="hide-m">Franchise</th><th class="n">Total</th><th class="n">Balance</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table>
+        <div class="note" id="empty"></div>
+      </div>
+    </div>
+
+    <!-- ONE INVOICE -->
+    <div id="t-view" class="hidden">
+      <div class="box">
+        <div class="actions" style="margin-top:0;">
+          <button class="ghost" onclick="tab('list')">← All invoices</button>
+          <button class="ghost" onclick="editCurrent()">✏️ Edit</button>
+          <button class="ghost" onclick="printCurrent()">🖨 Print / PDF</button>
+          <button id="b-sent" class="ghost" onclick="setStatus('sent')">Mark as sent</button>
+          <button id="b-link" class="ghost" onclick="copyLink()">🔗 Copy franchise link</button>
+          <button id="b-void" class="ghost" onclick="setStatus(CUR.invoice.void ? 'unvoid' : 'void')">Void</button>
+        </div>
+        <div class="row r2" style="align-items:end;">
+          <div><label>Email this invoice to</label><input id="em-to" placeholder="franchise email"></div>
+          <div><button onclick="emailCurrent()">✉️ Email invoice</button></div>
+        </div>
+        <div class="note" id="em-note"></div>
+        <div class="err" id="v-err"></div><div class="ok" id="v-ok"></div>
+      </div>
+      <div class="box" id="pay-box">
+        <b>Payments</b>
+        <table style="margin:6px 0 10px;"><tbody id="pay-rows"></tbody></table>
+        <div class="pay">
+          <div><label>Date</label><input id="p-date" type="date"></div>
+          <div><label>Amount</label><input id="p-amt" type="number" step="0.01" min="0"></div>
+          <div><label>Method</label><select id="p-method"><option>e-Transfer</option><option>Cheque</option><option>Cash</option><option>Bank transfer</option><option>Offset vs royalty</option><option>Other</option></select></div>
+          <div><label>Reference</label><input id="p-ref" placeholder="e-Transfer ref / cheque no."></div>
+          <div><button class="green" onclick="addPayment()">Record</button></div>
+        </div>
+      </div>
+      <div id="inv-view"></div>
+    </div>
+
+    <!-- NEW / EDIT -->
+    <div id="t-edit" class="hidden">
+      <div class="box">
+        <b id="e-title">New invoice</b>
+        <div class="row r4">
+          <div><label>Franchise</label><select id="e-cust" onchange="custChanged()"></select></div>
+          <div><label>Invoice date</label><input id="e-date" type="date" onchange="dueFromTerms()"></div>
+          <div><label>Terms (days)</label><input id="e-terms" type="number" min="0" max="120" onchange="dueFromTerms()"></div>
+          <div><label>Due</label><input id="e-due" type="date"></div>
+        </div>
+        <label>For (optional)</label><input id="e-period" placeholder="e.g. Supplies, December 2026">
+        <label style="margin-top:14px;">Items</label>
+        <table class="lines"><thead><tr><th style="width:40%">Item</th><th>Unit</th><th class="n">Qty</th><th class="n">Price</th><th class="n">GST %</th><th class="n">Amount</th><th></th></tr></thead><tbody id="e-lines"></tbody></table>
+        <div class="actions">
+          <select id="e-pick" style="width:auto;max-width:100%;" onchange="pickItem()"></select>
+          <button class="ghost small" onclick="addLine({})">+ Blank line</button>
+          <span class="note" id="markup-note"></span>
+        </div>
+        <table class="tot"><tbody id="e-tot"></tbody></table>
+        <label>Note on the invoice (optional)</label><textarea id="e-notes" placeholder="e.g. Delivered Dec 9 with the Pratts truck"></textarea>
+        <div class="actions"><button onclick="saveInvoice()">💾 Save invoice</button><button class="ghost" onclick="tab('list')">Cancel</button></div>
+        <div class="err" id="e-err"></div>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="t-settings" class="hidden">
+      <div class="box">
+        <b>Your business (printed on every invoice)</b>
+        <div class="row r2">
+          <div><label>Business / company name</label><input id="s-name"></div>
+          <div><label>GST/HST number</label><input id="s-gst" placeholder="123456789 RT0001"></div>
+        </div>
+        <div class="row r2">
+          <div><label>Address</label><textarea id="s-address" placeholder="Street&#10;City, SK  Postal code"></textarea></div>
+          <div><label>Phone</label><input id="s-phone"><label>Email (franchise replies go here)</label><input id="s-email"></div>
+        </div>
+        <div class="note">Without a GST number, invoices show no GST. Add yours before billing GST.</div>
+      </div>
+      <div class="box">
+        <b>Franchises you bill</b>
+        <div id="s-custs"></div>
+        <button class="ghost small" onclick="addCust()">+ Add a franchise</button>
+      </div>
+      <div class="box">
+        <b>Price list</b>
+        <div class="note">Your cost or selling price per unit. Set GST per item. Prepared food and sauces can be zero-rated (0%), so confirm with your accountant. Packaging and delivery are 5%.</div>
+        <div class="row r4" style="margin:6px 0 10px;">
+          <div><label>Markup added on invoices (%)</label><input id="s-markup" type="number" min="0" max="300" step="0.5"></div>
+          <div><label>Invoice number prefix</label><input id="s-prefix"></div>
+          <div><label>Default terms (days)</label><input id="s-terms" type="number" min="0" max="120"></div>
+          <div><label>Manitoba RST</label><select id="s-rst"><option value="0">Don't charge (exempt no. printed)</option><option value="1">Charge RST</option></select></div>
+        </div>
+        <table class="lines"><thead><tr><th style="width:38%">Item</th><th>Group</th><th>Unit</th><th class="n">Price</th><th class="n">GST %</th><th></th></tr></thead><tbody id="s-cat"></tbody></table>
+        <button class="ghost small" style="margin-top:8px;" onclick="addCat({gst:5})">+ Add item</button>
+        <label>Invoice footer</label><input id="s-footer">
+      </div>
+      <div class="actions"><button onclick="saveSettings()">💾 Save settings</button><span class="ok" id="s-ok"></span><span class="err" id="s-err"></span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+var PW = '', S = null, TODAY = '', CUR = null, EDIT_ID = null;
+function $(id){ return document.getElementById(id); }
+function esc(s){ var d=document.createElement('div'); d.textContent = s==null ? '' : String(s); return d.innerHTML; }
+function money(c){ return (c<0?'-$':'$') + (Math.abs(c)/100).toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function api(p, b){ return fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({password:PW},b||{}))})
+  .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error||'Error'); return d; }); }); }
+function addDays(k,n){ return new Date(Date.parse(k+'T12:00:00Z')+n*864e5).toISOString().slice(0,10); }
+
+function login(){ PW = $('pw').value;
+  api('/api/invoices/settings').then(function(d){ S = d.settings; TODAY = d.today;
+    $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+    try{ sessionStorage.setItem('wingo_inv_pw', PW); }catch(e){}
+    $('csv-from').value = TODAY.slice(0,4)+'-01-01'; $('csv-to').value = TODAY;
+    tab('list');
+  }).catch(function(e){ $('lerr').textContent = e.message; });
+}
+$('pw').addEventListener('keydown', function(e){ if(e.key==='Enter') login(); });
+try{ var sp = sessionStorage.getItem('wingo_inv_pw'); if(sp){ $('pw').value = sp; login(); } }catch(e){}
+
+function tab(t){
+  ['list','view','edit','settings'].forEach(function(x){ $('t-'+x).classList.toggle('hidden', x!==t); });
+  document.querySelectorAll('.tabs button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-t')===t); });
+  if(t==='list') loadList();
+  if(t==='settings') fillSettings();
+  window.scrollTo(0,0);
+}
+
+// ── List ──
+var CHIP = { draft:'draft', sent:'sent', 'part paid':'part', overdue:'overdue', paid:'paid', void:'void' };
+function loadList(){
+  api('/api/invoices/list').then(function(d){
+    var s = d.summary;
+    $('tiles').innerHTML = [['Outstanding',s.outstanding,''],['Overdue',s.overdue,s.overdue?'red':''],['Billed this month',s.billedThisMonth,''],['GST charged this month',s.gstThisMonth,''],['Paid this month',s.paidThisMonth,'']]
+      .map(function(x){ return '<div class="tile '+x[2]+'"><b>'+money(x[1])+'</b><small>'+x[0]+'</small></div>'; }).join('');
+    $('rows').innerHTML = d.invoices.map(function(i){
+      return '<tr class="click" onclick="openInvoice(\''+i._id+'\')"><td><b>'+esc(i.number)+'</b></td><td>'+esc(i.date)+'</td><td class="hide-m">'+esc(i.period)+'</td><td class="hide-m">'+esc(i.customer)+'</td>'+
+        '<td class="n">'+money(i.total)+'</td><td class="n">'+money(i.balance)+'</td><td><span class="chip '+(CHIP[i.status]||'')+'">'+esc(i.status)+'</span></td></tr>';
+    }).join('');
+    $('empty').textContent = d.invoices.length ? '' : 'No invoices yet. Press "New invoice" to make the first one.';
+  }).catch(function(e){ $('empty').textContent = e.message; });
+}
+function csv(){
+  api('/api/invoices/csv',{from:$('csv-from').value,to:$('csv-to').value}).then(function(d){
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([d.csv],{type:'text/csv'}));
+    a.download = 'wingo-invoices-'+$('csv-from').value+'-to-'+$('csv-to').value+'.csv'; a.click();
+  }).catch(function(e){ alert(e.message); });
+}
+
+// ── One invoice ──
+function openInvoice(id){
+  $('v-err').textContent=''; $('v-ok').textContent='';
+  api('/api/invoices/get',{id:id}).then(function(d){
+    CUR = d; var inv = d.invoice;
+    $('inv-css').textContent = d.css;
+    $('inv-view').innerHTML = d.html;
+    $('em-to').value = (inv.emailedTo && inv.emailedTo.join(', ')) || inv.customer.email || '';
+    $('em-note').textContent = inv.emailedAt ? 'Last emailed '+new Date(inv.emailedAt).toLocaleString('en-CA')+' to '+(inv.emailedTo||[]).join(', ') : 'Not emailed yet.';
+    $('b-sent').classList.toggle('hidden', !!inv.sentAt || inv.void);
+    $('b-link').classList.toggle('hidden', !inv.sentAt || inv.void);
+    $('b-void').textContent = inv.void ? 'Un-void' : 'Void';
+    $('pay-box').classList.toggle('hidden', inv.void);
+    $('pay-rows').innerHTML = (inv.payments||[]).map(function(p,k){ return '<tr><td>'+esc(p.date)+'</td><td>'+esc(p.method)+(p.ref?' · '+esc(p.ref):'')+'</td><td class="n">'+money(p.amount)+'</td><td class="n"><button class="ghost small" onclick="removePayment('+k+')">Remove</button></td></tr>'; }).join('') ||
+      '<tr><td style="color:#6b5c4c">No payments yet. Balance '+money(inv.balance)+'.</td></tr>';
+    $('p-date').value = TODAY; $('p-amt').value = inv.balance > 0 ? (inv.balance/100).toFixed(2) : ''; $('p-ref').value='';
+    ['list','edit','settings'].forEach(function(x){ $('t-'+x).classList.add('hidden'); }); $('t-view').classList.remove('hidden');
+    document.querySelectorAll('.tabs button').forEach(function(b){ b.classList.remove('on'); });
+    window.scrollTo(0,0);
+  }).catch(function(e){ alert(e.message); });
+}
+function reopen(msg){ var id = CUR.invoice._id; openInvoice(id); if(msg) setTimeout(function(){ $('v-ok').textContent = msg; }, 400); }
+function setStatus(a){
+  if(a==='void' && !confirm('Void invoice '+CUR.invoice.number+'? It stays on record as VOID and its number is not reused.')) return;
+  api('/api/invoices/status',{id:CUR.invoice._id,action:a}).then(function(){ reopen(a==='sent'?'Marked as sent. The franchise link now works.':''); }).catch(function(e){ $('v-err').textContent=e.message; });
+}
+function addPayment(){
+  api('/api/invoices/pay',{id:CUR.invoice._id,date:$('p-date').value,amount:$('p-amt').value,method:$('p-method').value,ref:$('p-ref').value})
+    .then(function(){ reopen('Payment recorded.'); }).catch(function(e){ $('v-err').textContent=e.message; });
+}
+function removePayment(k){ if(!confirm('Remove this payment?')) return;
+  api('/api/invoices/pay',{id:CUR.invoice._id,remove:k}).then(function(){ reopen(); }).catch(function(e){ $('v-err').textContent=e.message; }); }
+function emailCurrent(){
+  var to = $('em-to').value.trim();
+  if(!confirm('Email invoice '+CUR.invoice.number+' ('+money(CUR.invoice.balance)+') to '+(to||'the franchise')+'?')) return;
+  $('v-err').textContent=''; $('v-ok').textContent='Sending…';
+  api('/api/invoices/email',{id:CUR.invoice._id,to:to}).then(function(d){ reopen('Emailed to '+d.to.join(', ')+'.'); }).catch(function(e){ $('v-ok').textContent=''; $('v-err').textContent=e.message; });
+}
+function linkUrl(){ return location.origin + '/invoice/' + CUR.invoice.token; }
+function copyLink(){ var u = linkUrl();
+  (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function(){ $('v-ok').textContent='Link copied: '+u; }).catch(function(){ prompt('Copy this link:', u); }); }
+function printCurrent(){
+  var w = window.open('', '_blank'); if(!w) return alert('Allow pop-ups to print.');
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Invoice '+esc(CUR.invoice.number)+'</title><base href="'+location.origin+'/"><style>body{margin:0;padding:20px;background:#fff;}'+CUR.css+'</style></head><body>'+CUR.html+'<script>window.onload=function(){setTimeout(function(){print();},300);}<\/script></body></html>');
+  w.document.close();
+}
+
+// ── New / edit ──
+function custById(id){ return S.customers.filter(function(c){ return c.id===id; })[0]; }
+function newInvoice(inv){
+  EDIT_ID = inv ? inv._id : null;
+  $('e-title').textContent = inv ? 'Edit invoice '+inv.number : 'New invoice';
+  $('e-cust').innerHTML = S.customers.map(function(c){ return '<option value="'+esc(c.id)+'">'+esc(c.dba ? c.dba+' ('+c.name+')' : c.name)+'</option>'; }).join('');
+  $('e-cust').value = inv ? inv.customer.id : S.customers[0].id;
+  $('e-date').value = inv ? inv.date : TODAY;
+  $('e-terms').value = inv ? inv.terms : (custById($('e-cust').value).terms || S.terms);
+  $('e-due').value = inv ? inv.due : addDays($('e-date').value, Number($('e-terms').value)||0);
+  $('e-period').value = inv ? inv.period||'' : '';
+  $('e-notes').value = inv ? inv.notes||'' : '';
+  $('e-lines').innerHTML = '';
+  (inv ? inv.lines : []).forEach(function(l){ addLine({desc:l.desc,unit:l.unit,qty:l.qty,price:(l.price/100).toFixed(2),gst:l.gst}); });
+  var groups = {}; S.catalog.forEach(function(c,k){ (groups[c.group||'Items'] = groups[c.group||'Items'] || []).push('<option value="'+k+'">'+esc(c.name)+(c.unit?' / '+esc(c.unit):'')+' · '+money(withMarkup(c.price))+'</option>'); });
+  $('e-pick').innerHTML = '<option value="">+ Add from price list…</option>' + Object.keys(groups).map(function(g){ return '<optgroup label="'+esc(g)+'">'+groups[g].join('')+'</optgroup>'; }).join('');
+  $('markup-note').textContent = S.markup ? 'Price list + '+S.markup+'% markup' : '';
+  $('e-err').textContent='';
+  if(!inv && !S.catalog.length) $('e-err').textContent = 'Your price list is empty. Add sauces and boxes in Settings, or type items as blank lines.';
+  ['list','view','settings'].forEach(function(x){ $('t-'+x).classList.add('hidden'); }); $('t-edit').classList.remove('hidden');
+  document.querySelectorAll('.tabs button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-t')==='edit' && !inv); });
+  totals();
+}
+function editCurrent(){ if(CUR.invoice.void) return alert('This invoice is void.'); newInvoice(CUR.invoice); }
+function withMarkup(c){ return Math.round(c * (1 + (Number(S.markup)||0)/100)); }
+function custChanged(){ var c = custById($('e-cust').value); if(c){ $('e-terms').value = c.terms || S.terms; dueFromTerms(); } totals(); }
+function dueFromTerms(){ if($('e-date').value) $('e-due').value = addDays($('e-date').value, Number($('e-terms').value)||0); }
+function pickItem(){ var k = $('e-pick').value; if(k==='') return; var c = S.catalog[Number(k)];
+  addLine({desc:c.name, unit:c.unit, qty:1, price:(withMarkup(c.price)/100).toFixed(2), gst:c.gst}); $('e-pick').value=''; }
+function addLine(l){
+  var tr = document.createElement('tr');
+  tr.innerHTML = '<td><input class="l-desc" value="'+esc(l.desc||'')+'" placeholder="Item"></td><td><input class="l-unit" value="'+esc(l.unit||'')+'" placeholder="case"></td>'+
+    '<td><input class="l-qty n" type="number" step="any" min="0" value="'+esc(l.qty==null?1:l.qty)+'"></td><td><input class="l-price n" type="number" step="0.01" min="0" value="'+esc(l.price==null?'':l.price)+'"></td>'+
+    '<td><input class="l-gst n" type="number" step="any" min="0" max="15" value="'+esc(l.gst==null?5:l.gst)+'"></td><td class="n l-amt"></td><td><button class="ghost small" title="Remove">✕</button></td>';
+  tr.querySelector('button').onclick = function(){ tr.remove(); totals(); };
+  tr.querySelectorAll('input').forEach(function(i){ i.oninput = totals; });
+  $('e-lines').appendChild(tr); totals();
+}
+function readLines(){ return [].map.call($('e-lines').children, function(tr){ return { desc:tr.querySelector('.l-desc').value, unit:tr.querySelector('.l-unit').value,
+  qty:Number(tr.querySelector('.l-qty').value)||0, price:tr.querySelector('.l-price').value, gst:Number(tr.querySelector('.l-gst').value)||0, tr:tr }; }); }
+function totals(){
+  var sub=0, gst=0, by={};
+  readLines().forEach(function(l){ var amt = Math.round(l.qty * Math.round((Number(l.price)||0)*100)); sub += amt; var g = Math.round(amt*l.gst/100); gst += g; if(l.gst) by[l.gst]=(by[l.gst]||0)+g; l.tr.querySelector('.l-amt').textContent = money(amt); });
+  var c = custById($('e-cust').value), rst = (S.chargeRst && !(c && c.rstExempt)) ? Math.round(sub*S.rstRate/100) : 0;
+  $('e-tot').innerHTML = '<tr><td>Subtotal</td><td class="n">'+money(sub)+'</td></tr>'+Object.keys(by).map(function(r){ return '<tr><td>GST '+r+'%</td><td class="n">'+money(by[r])+'</td></tr>'; }).join('')+
+    (rst?'<tr><td>MB RST '+S.rstRate+'%</td><td class="n">'+money(rst)+'</td></tr>':'')+'<tr class="big"><td>Total</td><td class="n">'+money(sub+gst+rst)+'</td></tr>'+
+    (c && c.rstExempt && !rst ? '<tr><td colspan="2" class="note">MB RST not charged (exemption no. '+esc(c.rstExempt)+')</td></tr>' : '')+
+    (!S.seller.gst && gst ? '<tr><td colspan="2" class="err" style="font-size:12px;">Add your GST number in Settings before charging GST.</td></tr>' : '');
+}
+function saveInvoice(){
+  var lines = readLines().map(function(l){ return {desc:l.desc,unit:l.unit,qty:l.qty,price:l.price,gst:l.gst}; });
+  var b = { invoice:{ _id:EDIT_ID, customerId:$('e-cust').value, date:$('e-date').value, terms:$('e-terms').value, due:$('e-due').value, period:$('e-period').value, notes:$('e-notes').value, lines:lines } };
+  $('e-err').textContent='';
+  api('/api/invoices/save', b).then(function(d){ openInvoice(d.id); }).catch(function(e){ $('e-err').textContent=e.message; });
+}
+
+// ── Settings ──
+function fillSettings(){
+  var s = S.seller; $('s-name').value=s.name||''; $('s-gst').value=s.gst||''; $('s-address').value=s.address||''; $('s-phone').value=s.phone||''; $('s-email').value=s.email||'';
+  $('s-markup').value=S.markup||0; $('s-prefix').value=S.prefix; $('s-terms').value=S.terms; $('s-rst').value=S.chargeRst?'1':'0'; $('s-footer').value=S.footer||'';
+  $('s-custs').innerHTML=''; S.customers.forEach(addCust);
+  $('s-cat').innerHTML=''; S.catalog.forEach(function(c){ addCat({id:c.id,name:c.name,group:c.group,unit:c.unit,price:(c.price/100).toFixed(2),gst:c.gst}); });
+  $('s-ok').textContent=''; $('s-err').textContent='';
+}
+var CF = [['name','Company name'],['dba','Operating as'],['attn','Attention'],['email','Email for invoices'],['gst','Their GST no.'],['rstExempt','MB RST exemption no.'],['terms','Terms (days)'],['address','Bill-to address',1],['shipTo','Ship-to address',1]];
+function addCust(c){ c = c || {}; var d = document.createElement('div'); d.className='cust'; d.setAttribute('data-id', c.id||'');
+  d.innerHTML = '<div class="row r3">'+CF.map(function(f){ return '<div><label>'+f[1]+'</label>'+(f[2]?'<textarea data-f="'+f[0]+'">'+esc(c[f[0]]||'')+'</textarea>':'<input data-f="'+f[0]+'" value="'+esc(c[f[0]]==null?'':c[f[0]])+'">')+'</div>'; }).join('')+'</div>'+
+    '<button class="ghost small" style="margin-top:8px;">Remove</button>';
+  d.querySelector('button').onclick=function(){ if(confirm('Remove this franchise from the list? Old invoices keep their details.')) d.remove(); };
+  $('s-custs').appendChild(d); }
+function addCat(c){ var tr=document.createElement('tr'); tr.setAttribute('data-id', c.id||'');
+  tr.innerHTML='<td><input data-f="name" value="'+esc(c.name||'')+'" placeholder="e.g. Honey Garlic sauce 4L"></td><td><input data-f="group" value="'+esc(c.group||'')+'" placeholder="Sauces"></td><td><input data-f="unit" value="'+esc(c.unit||'')+'" placeholder="jug / case"></td>'+
+    '<td><input data-f="price" class="n" type="number" step="0.01" min="0" value="'+esc(c.price==null?'':c.price)+'"></td><td><input data-f="gst" class="n" type="number" step="any" min="0" max="15" value="'+esc(c.gst==null?5:c.gst)+'"></td><td><button class="ghost small">✕</button></td>';
+  tr.querySelector('button').onclick=function(){ tr.remove(); }; $('s-cat').appendChild(tr); }
+function saveSettings(){
+  var custs = [].map.call($('s-custs').children, function(d){ var o={id:d.getAttribute('data-id')}; d.querySelectorAll('[data-f]').forEach(function(i){ o[i.getAttribute('data-f')]=i.value; }); return o; });
+  var cat = [].map.call($('s-cat').children, function(tr){ var o={id:tr.getAttribute('data-id')}; tr.querySelectorAll('[data-f]').forEach(function(i){ o[i.getAttribute('data-f')]=i.value; }); return o; });
+  var b = { settings:{ seller:{name:$('s-name').value,gst:$('s-gst').value,address:$('s-address').value,phone:$('s-phone').value,email:$('s-email').value},
+    customers:custs, catalog:cat, markup:$('s-markup').value, prefix:$('s-prefix').value, terms:$('s-terms').value, chargeRst:$('s-rst').value==='1', rstRate:7, footer:$('s-footer').value } };
+  $('s-ok').textContent=''; $('s-err').textContent='';
+  api('/api/invoices/settings/save', b).then(function(d){ S = d.settings; fillSettings(); $('s-ok').textContent='Saved.'; }).catch(function(e){ $('s-err').textContent=e.message; });
+}
+</script>
+</body>
+</html>
