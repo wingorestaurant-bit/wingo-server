@@ -20,6 +20,8 @@ Disallow: /sb-admin
 Disallow: /customers
 Disallow: /merch-admin
 Disallow: /royalty
+Disallow: /invoices
+Disallow: /invoice/
 Disallow: /merch-print/
 Disallow: /api/
 
@@ -31,6 +33,8 @@ Disallow: /api/
 Disallow: /admin
 Disallow: /dashboard
 Disallow: /royalty
+Disallow: /invoices
+Disallow: /invoice/
 
 User-agent: ChatGPT-User
 Allow: /
@@ -38,6 +42,8 @@ Disallow: /api/
 Disallow: /admin
 Disallow: /dashboard
 Disallow: /royalty
+Disallow: /invoices
+Disallow: /invoice/
 
 User-agent: PerplexityBot
 Allow: /
@@ -45,6 +51,8 @@ Disallow: /api/
 Disallow: /admin
 Disallow: /dashboard
 Disallow: /royalty
+Disallow: /invoices
+Disallow: /invoice/
 
 # Sitemap location — Google and other crawlers use this to discover pages
 Sitemap: https://wingorestaurants.com/sitemap.xml
