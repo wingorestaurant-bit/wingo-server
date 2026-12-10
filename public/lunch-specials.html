@@ -196,6 +196,8 @@ footer a{color:var(--yellow);text-decoration:none;}
 .ph{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:1rem;margin:1rem 0 .5rem;}
 .ph figure{margin:0;background:#fff;border:2px solid #1A1208;padding:6px;box-shadow:4px 4px 0 rgba(27,21,18,.18);}
 .ph img{width:100%;height:340px;object-fit:cover;display:block;}
+.ph figure.wide{grid-column:1/-1;}
+.ph figure.wide img{height:auto;aspect-ratio:4/3;object-fit:contain;background:#1A1208;}
 .ph figcaption{font-size:.82rem;color:#555;padding:.35rem .2rem 0;}
 .flv{display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0;}
 .flv span{background:var(--paper);border:1px solid var(--paper-line);padding:.3rem .6rem;border-radius:4px;font-size:.88rem;}

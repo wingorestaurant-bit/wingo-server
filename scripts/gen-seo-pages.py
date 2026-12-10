@@ -926,6 +926,8 @@ FOOD_CSS = """
 .ph{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:1rem;margin:1rem 0 .5rem;}
 .ph figure{margin:0;background:#fff;border:2px solid #1A1208;padding:6px;box-shadow:4px 4px 0 rgba(27,21,18,.18);}
 .ph img{width:100%;height:340px;object-fit:cover;display:block;}
+.ph figure.wide{grid-column:1/-1;}
+.ph figure.wide img{height:auto;aspect-ratio:4/3;object-fit:contain;background:#1A1208;}
 .ph figcaption{font-size:.82rem;color:#555;padding:.35rem .2rem 0;}
 .flv{display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0;}
 .flv span{background:var(--paper);border:1px solid var(--paper-line);padding:.3rem .6rem;border-radius:4px;font-size:.88rem;}
@@ -981,7 +983,10 @@ def menu_rows(keys, names=None):
 
 def food_page(F):
     slug = F['slug']
-    photos = ''.join(f'<figure><img src="/images/{src}" alt="{e(alt)}" loading="lazy" width="800" height="1200"><figcaption>{e(alt)}</figcaption></figure>' for src, alt in F['photos'])
+    photos = ''.join(f'<figure class="wide"><img src="/images/{p[0]}" alt="{e(p[1])}" loading="lazy" width="1200" height="900"><figcaption>{e(p[1])}</figcaption></figure>'
+                     if len(p) > 2 and p[2] == 'wide' else
+                     f'<figure><img src="/images/{p[0]}" alt="{e(p[1])}" loading="lazy" width="800" height="1200"><figcaption>{e(p[1])}</figcaption></figure>'
+                     for p in F['photos'])
     rows, items_ld = menu_rows(F['menu'], F.get('menu_names'))
     secs = ''.join(f'<h3>{e(h)}</h3><p>{t}</p>' for h, t in F['sections'])
     faqs = F['faqs']
@@ -1077,7 +1082,10 @@ FOOD_PAGES = [
       desc='Poutine at Wing-O in Regina and Winnipeg: Classic from $8.99, Chicken, Rib, Beef and Perogy Poutine and loaded fries. Open till 3 AM Thu–Sun.',
       h1='Wing-O <span>Poutine</span>', hero='Fries, curds, gravy. And chicken.', headline='Poutine and loaded fries, late into the night',
       intro='Our poutine starts with crispy golden fries, cheese curds and rich gravy. Then we load it up: <strong>crispy chicken</strong>, <strong>dry ribs</strong>, grilled beef or mini perogies, finished with our <strong>sweet &amp; spicy Thai sauce</strong>.',
-      photos=[('menu/chicken-poutine.jpg', 'Chicken Poutine at Wing-O'), ('menu/chicken-poutine-2.jpg', 'Chicken Poutine with crispy chicken and gravy')],
+      photos=[('menu/poutine-overhead.jpg', 'Four Wing-O poutines on one table'),
+              ('menu/perogy-poutine.jpg', 'Perogy Poutine with cheese sauce, sour cream, green onions and bacon bits'),
+              ('menu/beef-poutine.jpg', 'Beef Poutine with sauteed veggies and sweet & spicy Thai sauce'),
+              ('menu/chicken-poutine.jpg', 'Chicken Poutine at Wing-O')],
       sections=[('Late-night poutine', 'Open until 1 AM Monday to Wednesday and <strong>3 AM Thursday to Sunday</strong> in Regina and Winnipeg. <a href="/late-night-food-regina">Late night in Regina →</a> · <a href="/late-night-food-winnipeg">Late night in Winnipeg →</a>'),
                 ('Feeding a crowd?', 'The <strong>Hot \'n\' Heavy</strong> platter is 3 lbs of fries, 1 lb of cheese curds and 1 lb of gravy with a sauce drizzle. <a href="/party-platters">See platters →</a>')],
       menu=['loaded'], menu_title='Poutine & loaded fries: prices',
@@ -1191,7 +1199,8 @@ FOOD_PAGES += [
             'Hottest Wings in Regina & Winnipeg: Carolina Reaper | Wing-O', 'The hottest wings in Regina and Winnipeg: Dead Angel, made with Carolina Reaper, and the Lord of Flames challenge: 9 wings, 9 minutes, free if you finish.',
             'Hot <span>Wings</span>', 'From Hot to Dead Angel. Bring milk.', 'The hottest wings in town, and the Lord of Flames challenge',
             'Our <strong>Hot As Hell</strong> group runs from Mild all the way to <strong>Dead Angel</strong>, made in-house with <strong>Carolina Reaper</strong>. If you can handle that, there\'s ' + LOF,
-            [('menu/hot-wings-bowl.jpg', 'Hot wings at Wing-O'), ('menu/hot-wings-close-up.jpg', 'Close-up of saucy hot wings')],
+            [('menu/lord-of-flames-challenge.jpg', 'The Lord of Flames challenge at Wing-O: can you finish the stack?', 'wide'),
+             ('menu/hot-wings-bowl.jpg', 'Hot wings at Wing-O'), ('menu/hot-wings-close-up.jpg', 'Close-up of saucy hot wings')],
             [('The heat ladder', 'Work your way up: <strong>Medium</strong> → <strong>Hot</strong> → <strong>Devil\'s Kiss</strong> (sweet first, then it bites back) → <strong>Dead Angel</strong> (Carolina Reaper).'),
              ('Hot as Hell flavours', flavour_chips(group_flavours('Hot As Hell'))),
              ('Burger with a burn', '<strong>The Tough Guy</strong> burger is coated in our Carolina Reaper sauce. <a href="/chicken-burgers">See burgers →</a>')],
