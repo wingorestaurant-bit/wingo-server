@@ -287,7 +287,7 @@ async function autoAddStamp(phone, orderNum, customerName) {
     console.log(`🍗 AUTO-STAMP: ${member.name} — Order ${orderNum} — Stamp ${newTotalOrders} — Free: ${gotFree}`);
     if (gotFree) {
       sendEmail({
-        to: 'besaucy@wingorestaurants.com',
+        to: ALERT_TO,
         subject: `🎉 FREE WINGS EARNED — ${member.name}`,
         html: `<div style="font-family:Arial;max-width:500px;margin:0 auto;background:#0D0D0D;padding:24px;border-radius:8px;">
           <h2 style="color:#E8190A;margin:0 0 16px;">🎉 Free Wings Earned!</h2>
@@ -1304,7 +1304,7 @@ app.post('/api/orders', async (req, res) => {
       The customer has been told it's confirmed. Call the store (${escHtml(loc.phone)}) now so they ring it into the POS and start cooking,
       or call the customer at <a href="tel:${escHtml(customer.phone)}" style="color:#fff;">${escHtml(customer.phone)}</a>.</div>`;
   sendEmail({
-    to: 'besaucy@wingorestaurants.com',
+    to: ALERT_TO,
     subject: `${cloverSuccess ? '' : '🚨 NOT IN CLOVER: '}${preOrder ? '⏰ PRE-ORDER' : '🍗 New Order'} ${orderNum} — ${loc.name} — $${finalTotal.toFixed(2)}${payment ? ' — PAID' : ''}`,
     html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">${cloverFailBanner}
       <div style="background:#0D0D0D;padding:20px;text-align:center;"><h1 style="color:#E8190A;font-size:28px;margin:0;">WING-O</h1><p style="color:#888;margin:4px 0 0;font-size:12px;letter-spacing:2px;">${preOrder ? '⏰ PRE-ORDER' : 'New Online Order'}</p></div>
@@ -1554,7 +1554,7 @@ app.post('/api/catering', async (req, res) => {
 
     // ── Owner notification ──
     sendEmail({
-      to: 'besaucy@wingorestaurants.com',
+      to: ALERT_TO,
       subject: `🍽️ CATERING REQUEST ${refNum} — ${b.headcount} guests — ${whenStr}`,
       html: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;background:#F4EBD7;">
         <div style="background:#0D0D0D;padding:20px;text-align:center;border-bottom:3px double #F5A800;">
@@ -1998,7 +1998,7 @@ app.post('/api/franchise', async (req, res) => {
   const e = escHtml;
   const row = (label, val) => `<tr><td style="padding:8px 0;color:#888;font-size:13px;width:120px;">${label}</td><td style="padding:8px 0;font-weight:bold;">${val}</td></tr>`;
   sendEmail({
-    to: 'besaucy@wingorestaurants.com',
+    to: ALERT_TO,
     subject: `🚀 Franchise Inquiry — ${lead.firstName} ${lead.lastName} (${lead.city})`.replace(/[\r\n]/g, ' '),
     html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
       <div style="background:#0D0D0D;padding:20px;text-align:center;"><h1 style="color:#E8190A;font-size:28px;margin:0;">WING-O</h1><p style="color:#888;margin:4px 0 0;font-size:12px;letter-spacing:2px;">🚀 Franchise Inquiry</p></div>
@@ -2062,7 +2062,7 @@ app.post('/api/loyalty/signup', async (req, res) => {
     await database.collection('loyalty').insertOne(member);
     console.log(`🍗 New loyalty member: ${name} — ${cleanPhone}`);
     sendEmail({
-      to: 'besaucy@wingorestaurants.com',
+      to: ALERT_TO,
       subject: `🍗 New Saucy Stamps Member — ${name}`,
       html: `<div style="font-family:Arial,sans-serif;max-width:500px;margin:0 auto;background:#0D0D0D;padding:24px;border-radius:8px;">
         <h2 style="color:#F5A800;font-size:22px;margin:0 0 16px;">New Saucy Stamps Member! 🍗</h2>
@@ -2158,7 +2158,7 @@ app.post('/api/loyalty/stamp', async (req, res) => {
     console.log(`🍗 MANUAL STAMP: ${member.name} — ${orderNum} — Total: ${newTotalOrders} — Free: ${gotFree}`);
     if (gotFree) {
       sendEmail({
-        to: 'besaucy@wingorestaurants.com',
+        to: ALERT_TO,
         subject: `🎉 FREE WINGS EARNED — ${member.name}`,
         html: `<div style="font-family:Arial;max-width:500px;margin:0 auto;background:#0D0D0D;padding:24px;border-radius:8px;">
           <h2 style="color:#E8190A;margin:0 0 16px;">🎉 Free Wings Earned!</h2>
@@ -2533,7 +2533,7 @@ app.post('/api/contest/entry', async (req, res) => {
 
     // Reuse existing email infra to notify Gagan
     sendEmail({
-      to: 'besaucy@wingorestaurants.com',
+      to: ALERT_TO,
       subject: `🏆 New Contest Entry — ${doc.firstName} ${doc.lastName} (${doc.total_entries} entries)`,
       html: `<div style="font-family:Arial;max-width:500px;margin:0 auto;background:#0D0D0D;padding:24px;border-radius:8px;color:#CCC;">
         <h2 style="color:#F5A800;margin:0 0 16px;">🏆 New Contest Entry</h2>
@@ -2642,7 +2642,7 @@ app.post('/api/contest/admin/draw', async (req, res) => {
     console.log(`🎲 Contest draw: ${winnerEntry.firstName} ${winnerEntry.lastName} (pool size: ${pool.length}, unique: ${all.length})`);
 
     sendEmail({
-      to: 'besaucy@wingorestaurants.com',
+      to: ALERT_TO,
       subject: `🎲 CONTEST WINNER DRAWN — ${winnerEntry.firstName} ${winnerEntry.lastName}`,
       html: `<div style="font-family:Arial;max-width:500px;margin:0 auto;background:#0D0D0D;padding:24px;border-radius:8px;color:#CCC;">
         <h2 style="color:#F5A800;margin:0 0 16px;">🏆 Potential Winner Drawn</h2>
@@ -2714,7 +2714,7 @@ app.post('/api/contest/claim', async (req, res) => {
     console.log(`🏆 CONTEST CLAIMED: ${w.firstName} ${w.lastName} (${w.phone}) — free wings for ${CONTEST_CONFIG.WEEKS} weeks activated`);
 
     sendEmail({
-      to: 'besaucy@wingorestaurants.com',
+      to: ALERT_TO,
       subject: `🏆 CONTEST CLAIMED — ${w.firstName} ${w.lastName} is the winner`,
       html: `<div style="font-family:Arial;max-width:500px;margin:0 auto;background:#0D0D0D;padding:24px;border-radius:8px;color:#CCC;">
         <h2 style="color:#F5A800;margin:0 0 16px;">🏆 Winner Claimed!</h2>
@@ -3502,7 +3502,7 @@ async function creditReferralBonus(referrerCode, newMemberPhone, newMemberName) 
     );
     console.log(`🎁 REFERRAL: ${referrer.name} earned a stamp from ${newMemberName}`);
     sendEmail({
-      to: 'besaucy@wingorestaurants.com',
+      to: ALERT_TO,
       subject: `🎁 NEW REFERRAL — ${referrer.name} brought in ${newMemberName}`,
       html: `<div style="font-family:Arial;max-width:500px;margin:0 auto;background:#0D0D0D;padding:24px;border-radius:8px;">
         <h2 style="color:#F5A800;margin:0 0 16px;">🎁 Referral Activated!</h2>
@@ -3555,7 +3555,7 @@ app.post('/api/loyalty/signup-v2', async (req, res) => {
     await database.collection('loyalty').insertOne(member);
     console.log(`🍗 New loyalty member: ${name} — ${cleanPhone}${referralBonus ? ' (referred by ' + referralBonus.referrerName + ')' : ''}`);
     sendEmail({
-      to: 'besaucy@wingorestaurants.com',
+      to: ALERT_TO,
       subject: `🍗 New Saucy Stamps Member — ${name}${referralBonus ? ' (REFERRAL!)' : ''}`,
       html: `<div style="font-family:Arial,sans-serif;max-width:500px;margin:0 auto;background:#0D0D0D;padding:24px;border-radius:8px;">
         <h2 style="color:#F5A800;font-size:22px;margin:0 0 16px;">New Saucy Stamps Member! 🍗</h2>
