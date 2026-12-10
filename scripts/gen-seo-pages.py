@@ -170,7 +170,11 @@ GUIDES = [('Regina', [('/best-wings-regina', 'Best wings in Regina'), ('/best-wi
           ('Winnipeg', [('/best-wings-winnipeg', 'Best wings in Winnipeg'), ('/best-wing-night-deals-winnipeg', 'Wing night deals in Winnipeg'),
                         ('/late-night-food-winnipeg', 'Late night food in Winnipeg'), ('/fried-chicken-winnipeg', 'Fried chicken in Winnipeg')]),
           ('Everywhere', [('/all-you-can-eat-wings', 'All-you-can-eat wings (Tuesdays)'), ('/menu', 'Menu & prices'), ('/flavours', 'Every flavour'),
-                          ('/gift-cards', 'Gift cards')])]
+                          ('/gift-cards', 'Gift cards')]),
+          ('On the menu', [('/boneless-wings', 'Boneless wings'), ('/chicken-fingers', 'Chicken fingers'), ('/ribs', 'Ribs'), ('/chicken-burgers', 'Fried chicken burgers'),
+                           ('/poutine', 'Poutine'), ('/party-platters', 'Party platters'), ('/deep-fried-desserts', 'Deep fried desserts'), ('/lunch-specials', '$10 lunch')]),
+          ('Favourite flavours', [('/honey-garlic-wings', 'Honey Garlic wings'), ('/honey-dill-wings', 'Honey Dill wings'), ('/buffalo-wings', 'Buffalo wings'),
+                                  ('/garlic-parmesan-wings', 'Garlic Parmesan wings'), ('/dry-rub-wings', 'Dry rub wings'), ('/hot-wings', 'Hot wings & Carolina Reaper')])]
 
 
 def guides_block(slug):
@@ -915,6 +919,289 @@ def ayce_page():
         'All You Can Eat Wings', loc_block=LOC_BLOCK_ALL)
 
 
+# ── Food & flavour pages: one page per menu item people search for, and per favourite flavour ──
+# Prices come from MENU and flavour names/heat from FLAVORS on the ordering page (DATA), so they never drift.
+# Photos are real Wing-O photos in public/images/menu/. No delivery promises here (delivery is switched per store).
+FOOD_CSS = """
+.ph{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:1rem;margin:1rem 0 .5rem;}
+.ph figure{margin:0;background:#fff;border:2px solid #1A1208;padding:6px;box-shadow:4px 4px 0 rgba(27,21,18,.18);}
+.ph img{width:100%;height:340px;object-fit:cover;display:block;}
+.ph figcaption{font-size:.82rem;color:#555;padding:.35rem .2rem 0;}
+.flv{display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0;}
+.flv span{background:var(--paper);border:1px solid var(--paper-line);padding:.3rem .6rem;border-radius:4px;font-size:.88rem;}
+.flv span i{font-style:normal;font-size:.7rem;font-family:var(--font-head);letter-spacing:1px;text-transform:uppercase;color:#fff;border-radius:3px;padding:.05rem .35rem;margin-left:.3rem;}
+.more{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:.5rem;}
+.more a{display:block;background:var(--paper);border:1px solid var(--paper-line);padding:.6rem .8rem;font-family:var(--font-head);letter-spacing:1px;text-transform:uppercase;font-size:.85rem;color:var(--ink)!important;text-decoration:none;}
+"""
+FOOD_LINKS = [g for g in GUIDES if g[0] in ('On the menu', 'Favourite flavours')]
+
+
+def flavour_heat(name):
+    for g, fl in DATA['FLAVORS'].items():
+        for f in fl:
+            if split_flavour(f)[0] == name:
+                return HEAT_WORD.get(DATA['HEAT'].get(f, ''), '')
+    return ''
+
+
+def flavour_chips(names):
+    out = ''
+    for n in names:
+        h = flavour_heat(n)
+        out += f'<span>{e(n)}{f"<i class=h-{h}>{h}</i>" if h else ""}</span>'
+    return f'<div class="flv">{out}</div>'
+
+
+def flavours_with(word):
+    """Every flavour on the wall that is, or mixes in, `word` (e.g. BBQ Bunt = BBQ + Honey Garlic)."""
+    seen, out = set(), []
+    for g, fl in DATA['FLAVORS'].items():
+        for f in fl:
+            name, combo = split_flavour(f)
+            if (word.lower() in name.lower() or word.lower() in combo.lower()) and name not in seen:
+                seen.add(name); out.append(name)
+    return out
+
+
+def group_flavours(group):
+    return [split_flavour(f)[0] for f in DATA['FLAVORS'].get(group, [])]
+
+
+def menu_rows(keys, names=None):
+    rows, ld = '', []
+    for k in keys:
+        for it in DATA['MENU'].get(k) or []:
+            if names and not any(n.lower() in it['name'].lower() for n in names):
+                continue
+            rows += f'<div class="mi"><div><b>{e(it["name"])}</b><span>{e(it.get("desc", ""))}</span></div><div class="pr">{"".join(f"<span>{e(x)}</span>" for x in item_price(it).split(" / "))}</div></div>'
+            ld.append({"@type": "MenuItem", "name": it['name'], "description": it.get('desc', ''),
+                       "offers": {"@type": "Offer", "price": f'{it["price"]:.2f}', "priceCurrency": "CAD"}})
+    return rows, ld
+
+
+def food_page(F):
+    slug = F['slug']
+    photos = ''.join(f'<figure><img src="/images/{src}" alt="{e(alt)}" loading="lazy" width="800" height="1200"><figcaption>{e(alt)}</figcaption></figure>' for src, alt in F['photos'])
+    rows, items_ld = menu_rows(F['menu'], F.get('menu_names'))
+    secs = ''.join(f'<h3>{e(h)}</h3><p>{t}</p>' for h, t in F['sections'])
+    faqs = F['faqs']
+    faq_html = ''.join(f'<div class="faq-item"><div class="q">{e(q)}</div><div class="a">{e(a)}</div></div>' for q, a in faqs)
+    more = ''.join(f'<a href="{h}">{e(t)}</a>' for _, links in FOOD_LINKS for h, t in links if h != '/' + slug)
+    body = f"""<article class="post">
+<span class="post-tag">{F['tag']}</span>
+<h2>{e(F['headline'])}</h2>
+<p>{F['intro']}</p>
+<div class="ph">{photos}</div>
+{secs}
+{F.get('extra', '')}
+<p style="margin-top:1rem;"><a class="btn" href="/">Order Online</a> &nbsp; <a href="/menu">Full menu →</a> &nbsp; <a href="/flavours">All 135+ flavours →</a></p>
+</article>
+{f'<article class="post"><h2>{e(F["menu_title"])}</h2>{rows}<p style="font-size:.85rem;color:#666;margin-top:.6rem;">Prices in CAD, the same at every Wing-O in Regina and Winnipeg, before taxes.</p></article>' if rows else ''}
+<article class="post"><h2>Where to get it</h2>{LOC_BLOCK_ALL}</article>
+<article class="post"><h2>FAQ</h2>{faq_html}</article>
+<article class="post"><h2>More from Wing-O</h2><div class="more">{more}</div></article>"""
+    img = f"{SITE}/images/{F['photos'][0][0]}"
+    ld = [{"@context": "https://schema.org", "@type": "WebPage", "name": F['headline'], "url": f"{SITE}/{slug}", "description": F['desc'],
+           "primaryImageOfPage": img, "isPartOf": {"@type": "WebSite", "name": "Wing-O Restaurants", "url": SITE}},
+          {"@context": "https://schema.org", "@type": "FAQPage",
+           "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faqs]},
+          breadcrumb_ld([('Home', '/'), ('Menu', '/menu'), (F['crumb'], '/' + slug)])]
+    if items_ld:
+        ld.insert(1, {"@context": "https://schema.org", "@type": "Menu", "name": F['menu_title'], "url": f"{SITE}/{slug}", "inLanguage": "en-CA",
+                      "hasMenuSection": [{"@type": "MenuSection", "name": F['menu_title'], "image": img, "hasMenuItem": items_ld}]})
+    h = page_x(slug, F['title'], F['desc'], F['h1'], F['hero'], body, ld, [('Home', '/'), ('Menu', '/menu'), (F['crumb'], None)],
+               btns=[('Order Online 🍗', '/', ''), ('Menu & Prices', '/menu', 'ghost')])
+    h = h.replace('</style>', FOOD_CSS + '</style>', 1).replace(f'content="{SITE}/images/logo.jpg">', f'content="{img}">', 1)
+    return slug, h
+
+
+DEALS_LINE = ('<a href="/best-wing-night-deals-regina">Regina deals</a> · <a href="/best-wing-night-deals-winnipeg">Winnipeg deals</a>')
+LOF = ('the <strong>Lord of Flames challenge</strong>: 9 wings in Dead Angel sauce (made with Carolina Reaper) in 9 minutes. '
+       '$18.99 to try and free if you finish, plus your name on the wall and the Lord of Flames hoodie. No water, no milk, no napkins until it\'s over. '
+       'Signed waiver, 18+ with photo ID, at Albert St, East Regina or Winnipeg.')
+
+FOOD_PAGES = [
+ dict(slug='boneless-wings', crumb='Boneless Wings', tag='🍗 Boneless',
+      title='Boneless Wings in Regina & Winnipeg, from $7.99 | Wing-O',
+      desc='Crispy boneless wings at Wing-O in Regina and Winnipeg, tossed in any of 135+ sauces and dry rubs. Half order $7.99, full $13.99. Mondays: second order 50% off.',
+      h1='Boneless <span>Wings</span>', hero='All the sauce, none of the bones.', headline='Boneless wings, tossed fresh in your flavour',
+      intro='Wing-O boneless wings are crispy pieces of chicken, fried to order and tossed in your pick of <strong>135+ sauces and dry rubs</strong>. Same flavours as our bone-in wings, easier to eat with one hand.',
+      photos=[('menu/garlic-parmesan-boneless-wings.jpg', 'Boneless wings in Garlic Parmesan at Wing-O'), ('menu/garlic-parmesan-boneless-wings-2.jpg', 'Garlic Parmesan boneless wings in a basket')],
+      sections=[('Boneless Monday', 'Every <strong>Monday</strong>, buy an order of boneless wings and get the <strong>second order 50% off</strong>. ' + DEALS_LINE),
+                ('Flavours that work best on boneless', 'Glazes and creamy sauces cling to boneless pieces. Guests\' favourites: ' + flavour_chips(['Honey Garlic', 'Garlic Parmesan', 'Buffalo', 'Honey Dill', 'Lemon Pepper'])),
+                ('Not eating meat?', 'Try our <strong>Cauliflower Wings</strong>: crispy cauliflower tossed in any sauce you like.')],
+      menu=['boneless'], menu_title='Boneless wings: prices',
+      faqs=[('How much are boneless wings at Wing-O?', 'A half order is $7.99 and a full order is $13.99, the same in Regina and Winnipeg.'),
+            ('Is there a boneless wing deal?', 'Yes. Every Monday the second order of boneless wings is 50% off.'),
+            ('Can I get any flavour on boneless wings?', 'Yes. Boneless wings come in any of our 135+ sauces and dry rubs.'),
+            ('Do you have a meat-free option?', 'Yes. Cauliflower Wings ($12.99) come in any sauce.')]),
+ dict(slug='chicken-fingers', crumb='Chicken Fingers', tag='🍗 Chicken Fingers',
+      title='Chicken Fingers in Regina & Winnipeg, from $7.99 | Wing-O',
+      desc='Crispy chicken fingers at Wing-O in Regina and Winnipeg with your choice of dip, or tossed in any of 135+ sauces. Half order $7.99, full $13.99.',
+      h1='Chicken <span>Fingers</span>', hero='Crispy, juicy, dip or toss.', headline='Chicken fingers: dip them or sauce them',
+      intro='Our chicken fingers are breaded, fried crispy and served with your <strong>choice of dipping sauce</strong>. Want them saucy? Get them <strong>tossed in any of our 135+ flavours</strong>, just like wings.',
+      photos=[('boneless-sauce.jpg', 'Chicken fingers at Wing-O')],
+      sections=[('Good for everyone', 'Chicken fingers are the easy pick for kids and anyone who wants crispy chicken without bones. They\'re also one of the choices in every <a href="/party-platters">combo</a>.'),
+                ('In a combo', 'Make it a meal with a <strong>Combo for 1</strong>: chicken fingers (or wings or ribs), fries and a can of pop.')],
+      menu=['chickenfingers'], menu_title='Chicken fingers: prices',
+      faqs=[('How much are chicken fingers at Wing-O?', 'A half order is $7.99 and a full order is $13.99.'),
+            ('Can chicken fingers be tossed in sauce?', 'Yes. Get them with a dip, or tossed in any of our 135+ sauces and dry rubs.'),
+            ('Are chicken fingers in the combos?', 'Yes. Every combo lets you choose wings, ribs or chicken fingers.')]),
+ dict(slug='ribs', crumb='Ribs', tag='🍖 Ribs',
+      title='Dry Ribs in Regina & Winnipeg, 135+ Sauces, from $7.99 | Wing-O',
+      desc='Pork dry ribs at Wing-O in Regina and Winnipeg, tossed in any of 135+ sauces. Half order $7.99, one order $13.99. Wednesdays: second order of ribs 50% off.',
+      h1='Wing-O <span>Ribs</span>', hero='Dry ribs, any sauce you want.', headline='Pork dry ribs, sauced your way',
+      intro='Wing-O ribs are <strong>pork dry ribs</strong>, fried crispy and tossed in your pick of <strong>135+ sauces and dry rubs</strong>. Order one flavour or mix and match with two orders or more.',
+      photos=[('ribs.jpg', 'Saucy ribs at Wing-O')],
+      sections=[('Rib Wednesday', 'Every <strong>Wednesday</strong>, buy an order of ribs and get the <strong>second order 50% off</strong>. ' + DEALS_LINE),
+                ('More ways to eat ribs', 'Try the <a href="/poutine">Rib Poutine</a> with cheese curds and our sweet &amp; spicy Thai sauce, or the <strong>A Bit of Other</strong> <a href="/party-platters">platter</a> with 1 lb of ribs and a pile of sides.'),
+                ('Popular rib flavours', flavour_chips(['Honey Garlic', 'BBQ', 'Salt & Pepper', 'Honey Dill', 'Lemon Pepper']))],
+      menu=['ribs'], menu_title='Ribs: prices',
+      faqs=[('What kind of ribs does Wing-O have?', 'Pork dry ribs, tossed in any of our 135+ sauces and dry rubs.'),
+            ('How much are ribs at Wing-O?', 'A half order is $7.99 and one order is $13.99. Two to five orders are $25.99 to $58.99.'),
+            ('Is there a rib deal?', 'Yes. Every Wednesday the second order of ribs is 50% off.')]),
+ dict(slug='chicken-burgers', crumb='Chicken Burgers', tag='🍔 Burgers',
+      title='Fried Chicken Burgers in Regina & Winnipeg | Wing-O',
+      desc='Fried chicken burgers at Wing-O in Regina and Winnipeg: The Tough Guy (Carolina Reaper), The Dillinator and more. Saturdays: 2 burgers + fries for $20.',
+      h1='Fried Chicken <span>Burgers</span>', hero='Double-crunched, stacked high.', headline='Fried chicken burgers, built with our own sauces',
+      intro='Every Wing-O burger starts with a <strong>crispy fried chicken breast</strong> and one of our house sauces, from honey dill to Carolina Reaper.',
+      photos=[('burger-tough-guy.jpg', 'The Tough Guy fried chicken burger'), ('burger-dillinator.jpg', 'The Dillinator burger with honey dill sauce')],
+      sections=[('Saturday burger deal', 'Every <strong>Saturday</strong>: <strong>2 burgers with fries for $20</strong> (drinks not included). ' + DEALS_LINE),
+                ('Pick your heat', 'Mild and creamy? Go Dillinator. Want to sweat? <strong>The Tough Guy</strong> is coated in our Carolina Reaper sauce.')],
+      menu=['burgers'], menu_title='Burgers: prices',
+      faqs=[('What is the spiciest burger at Wing-O?', 'The Tough Guy, coated in our blazing Carolina Reaper sauce.'),
+            ('Is there a burger deal?', 'Yes. Every Saturday, 2 burgers with fries are $20 (drinks not included).'),
+            ('What burgers does Wing-O have?', 'The Tough Guy, The Dillinator, The Buffalo Stampede, Korean Fried Chicken (KFC) and The Sunset Crunch.')]),
+ dict(slug='poutine', crumb='Poutine', tag='🍟 Poutine',
+      title='Poutine in Regina & Winnipeg: Chicken, Rib & Classic | Wing-O',
+      desc='Poutine at Wing-O in Regina and Winnipeg: Classic from $8.99, Chicken, Rib, Beef and Perogy Poutine and loaded fries. Open till 3 AM Thu–Sun.',
+      h1='Wing-O <span>Poutine</span>', hero='Fries, curds, gravy. And chicken.', headline='Poutine and loaded fries, late into the night',
+      intro='Our poutine starts with crispy golden fries, cheese curds and rich gravy. Then we load it up: <strong>crispy chicken</strong>, <strong>dry ribs</strong>, grilled beef or mini perogies, finished with our <strong>sweet &amp; spicy Thai sauce</strong>.',
+      photos=[('menu/chicken-poutine.jpg', 'Chicken Poutine at Wing-O'), ('menu/chicken-poutine-2.jpg', 'Chicken Poutine with crispy chicken and gravy')],
+      sections=[('Late-night poutine', 'Open until 1 AM Monday to Wednesday and <strong>3 AM Thursday to Sunday</strong> in Regina and Winnipeg. <a href="/late-night-food-regina">Late night in Regina →</a> · <a href="/late-night-food-winnipeg">Late night in Winnipeg →</a>'),
+                ('Feeding a crowd?', 'The <strong>Hot \'n\' Heavy</strong> platter is 3 lbs of fries, 1 lb of cheese curds and 1 lb of gravy with a sauce drizzle. <a href="/party-platters">See platters →</a>')],
+      menu=['loaded'], menu_title='Poutine & loaded fries: prices',
+      faqs=[('How much is poutine at Wing-O?', 'Classic Poutine is $8.99 small or $13.99 large. Chicken and Beef Poutine are $14.99 and Rib Poutine is $15.99.'),
+            ('What is on the Chicken Poutine?', 'Crispy fries loaded with chicken, rich gravy and our sweet & spicy Thai sauce.'),
+            ('Can I get poutine late at night?', 'Yes. Wing-O is open until 1 AM Monday to Wednesday and 3 AM Thursday to Sunday.')]),
+ dict(slug='party-platters', crumb='Party Platters', tag='🎉 Platters',
+      title='Party Platters & Wing Platters in Regina & Winnipeg | Wing-O',
+      desc='Wing and appetizer platters at Wing-O in Regina and Winnipeg: A Bit of Other and Making Love platters $34.99, Too Much Platter $56.99, combos for 1 to 4 and catering.',
+      h1='Party <span>Platters</span>', hero='Wings, sides and dips for the whole crew.', headline='Platters for game night, parties and the office',
+      intro='Our platters put wings or ribs, fries and a stack of starters in one box. Here\'s what\'s actually in them, straight from our kitchen.',
+      photos=[('menu/party-platter-making-love.jpg', 'Making Love Platter: wings, empanadas, fries, jalapeño poppers and mozza sticks'),
+              ('menu/party-platter-a-bit-of-other.jpg', 'A Bit of Other Platter sides: curly fries, mini perogies, dumplings, mozza sticks and pickle spears')],
+      sections=[('Combos for 1 to 4', 'Combos come with wings, ribs or chicken fingers, fries and pop, from the Combo for 1 ($17.45) to the Combo for 4 ($67.99).'),
+                ('Bigger events', 'For office lunches, birthdays and job sites, our <a href="/catering.html">catering</a> packs wings, apps and salads in labelled trays. 48 hours notice.')],
+      menu=['platters', 'combos'], menu_title='Platters & combos: prices',
+      faqs=[('What is in the Making Love Platter?', 'A full order of wings, empanadas, large fries, jalapeño poppers and mozza sticks, for $34.99.'),
+            ('What is in the A Bit of Other Platter?', '1 lb of ribs, a pickle spear, large curly fries, mini perogies, dumplings and mozza sticks, for $34.99. Upgrade the ribs to wings for $4.'),
+            ('Do you cater?', 'Yes. Catering trays of wings, apps and salads with 48 hours notice. See our catering page.')]),
+ dict(slug='deep-fried-desserts', crumb='Deep Fried Desserts', tag='🌙 Midnight Ecstasy',
+      title='Deep Fried Oreos & Desserts in Regina & Winnipeg | Wing-O',
+      desc='Deep fried Oreos from $0.99, deep fried Mars bars and cookie dough at Wing-O in Regina and Winnipeg, dusted with powdered sugar. Open late.',
+      h1='Deep Fried <span>Desserts</span>', hero='Midnight Ecstasy: dessert, but fried.', headline='Deep fried Oreos, Mars bars and cookie dough',
+      intro='Our <strong>Midnight Ecstasy</strong> menu is dessert straight out of the fryer: warm, crispy outside, melty inside and dusted with powdered sugar.',
+      photos=[('menu/deep-fried-oreos.jpg', 'Deep fried Oreos dusted with powdered sugar'), ('menu/deep-fried-cookie-dough.jpg', 'Deep fried cookie dough')],
+      sections=[('Built for late nights', 'Open until 3 AM Thursday to Sunday, so dessert can happen whenever it needs to.'),
+                ('Add it to any order', 'One deep fried Oreo is $0.99, so it\'s an easy add-on to your wings.')],
+      menu=['midnight'], menu_title='Desserts: prices',
+      faqs=[('How much are deep fried Oreos at Wing-O?', '$0.99 for one, $5.99 for 6 and $10.49 for 12.'),
+            ('What deep fried desserts does Wing-O have?', 'Deep fried Oreos, deep fried Mars bars and deep fried cookie dough (Peanut Butter, Double Chocolate or Monster), plus tiramisu cake.'),
+            ('Can I order dessert late?', 'Yes, until 1 AM Monday to Wednesday and 3 AM Thursday to Sunday.')]),
+ dict(slug='lunch-specials', crumb='$10 Lunch', tag='☀️ Lunch',
+      title='$10 Lunch Special in Regina & Winnipeg: Wings + Fries | Wing-O',
+      desc='The Wing-O $10 lunch: one order of wings in any of 135+ flavours plus small fries. 7 days a week, 11 AM to 3:30 PM, pickup, in Regina and Winnipeg.',
+      h1='The $10 <span>Lunch</span>', hero='Wings + fries, ten bucks, every day.', headline='$10 lunch: wings and fries, 7 days a week',
+      intro='Every day from <strong>11 AM to 3:30 PM</strong>: <strong>one order of wings</strong> in any of our 135+ flavours plus <strong>small fries for $10</strong>. Pickup only, so order ahead online and it\'s ready when you get there.',
+      photos=[('menu/lunch-deal-10.jpg', 'Wing-O $10 lunch deal: wings and fries')],
+      sections=[('Hungrier?', 'A <strong>Combo for 1</strong> ($17.45) adds a can of pop and lets you pick wings, ribs or chicken fingers.'),
+                ('Feeding the office?', 'Our <a href="/catering.html">catering</a> does labelled trays for office lunches with 48 hours notice.')],
+      menu=['combos'], menu_names=['Combo for 1'], menu_title='Lunch: prices',
+      extra='<div class="mi"><div><b>$10 Lunch Deal</b><span>One order of wings in any flavour plus small fries. Every day, 11 AM–3:30 PM, pickup.</span></div><div class="pr"><span>$10.00</span></div></div>',
+      faqs=[('What is the Wing-O lunch deal?', 'One order of wings in any of 135+ flavours plus small fries for $10.'),
+            ('When is the lunch deal?', 'Every day, 11 AM to 3:30 PM.'),
+            ('Is the lunch deal for pickup?', 'Yes, pickup only. Order ahead online and skip the wait.')]),
+]
+
+
+def sauce_page(slug, name, crumb, title, desc, h1, hero, headline, intro, photos, sections, faqs, chips):
+    return dict(slug=slug, crumb=crumb, tag='🔥 Flavour', title=title, desc=desc, h1=h1, hero=hero, headline=headline, intro=intro,
+                photos=photos, sections=sections + [('Similar flavours on the wall', flavour_chips(chips))],
+                menu=['wings', 'boneless'], menu_names=['Half Order', 'One Order', 'Full Order'], menu_title=f'{name} wings: prices',
+                faqs=faqs)
+
+
+FOOD_PAGES += [
+ sauce_page('honey-garlic-wings', 'Honey Garlic', 'Honey Garlic Wings',
+            'Honey Garlic Wings in Regina & Winnipeg | Wing-O', 'Honey Garlic wings at Wing-O in Regina and Winnipeg: sweet, sticky and garlicky, on bone-in or boneless wings, ribs or chicken fingers. Half order $7.99.',
+            'Honey Garlic <span>Wings</span>', 'Sweet, sticky, garlicky. The classic.', 'Honey Garlic wings: the one everybody orders',
+            'Honey Garlic is one of our <strong>Flirty Ones</strong>, the classics everyone starts with. It\'s a sweet, sticky glaze with real garlic: no heat, all flavour, and a favourite with kids and first-timers.',
+            [('wings-hero.jpg', 'Saucy wings at Wing-O')],
+            [('Get it on anything', 'Honey Garlic works on bone-in wings, <a href="/boneless-wings">boneless</a>, <a href="/ribs">ribs</a> and <a href="/chicken-fingers">chicken fingers</a>.'),
+             ('Like it with a kick?', 'Try <strong>BBQ Bunt</strong> (BBQ + Honey Garlic), or order two flavours with two orders and go half Honey Garlic, half <a href="/hot-wings">something hot</a>.')],
+            [('Is Honey Garlic spicy?', 'No. Honey Garlic is sweet and garlicky with no heat.'),
+             ('How much are Honey Garlic wings?', 'Half order $7.99, one order $13.99. Every flavour is the same price.'),
+             ('Can I get Honey Garlic on boneless wings?', 'Yes, and on ribs and chicken fingers too.')],
+            flavours_with('Honey Garlic') + ['Honey Dill', 'BBQ']),
+ sauce_page('honey-dill-wings', 'Honey Dill', 'Honey Dill Wings',
+            'Honey Dill Wings in Regina & Winnipeg | Wing-O', 'Honey Dill wings at Wing-O in Regina and Winnipeg: the Prairie favourite, sweet and creamy, on wings, boneless or ribs, plus The Dillinator burger.',
+            'Honey Dill <span>Wings</span>', 'The Prairie favourite.', 'Honey Dill: the Prairies\' own sauce, on wings',
+            'If you grew up in Manitoba or Saskatchewan, you know honey dill. We toss it on wings: <strong>sweet, creamy and herby</strong>, no heat. It\'s one of our <strong>Flirty Ones</strong> and a top pick in Winnipeg.',
+            [('burger-dillinator.jpg', 'The Dillinator: fried chicken burger with honey dill sauce')],
+            [('Honey dill on a burger', '<strong>The Dillinator</strong> is double-crunched chicken with honey dill sauce, pickle chips, romaine and Swiss. <a href="/chicken-burgers">See burgers →</a>'),
+             ('As a dip', 'Honey dill is also great as a dip for <a href="/chicken-fingers">chicken fingers</a>.')],
+            [('Is Honey Dill spicy?', 'No. Honey Dill is sweet, creamy and herby with no heat.'),
+             ('What is honey dill sauce?', 'A sweet, creamy dill sauce loved across Manitoba and Saskatchewan. At Wing-O it\'s a wing sauce and the star of The Dillinator burger.'),
+             ('How much are Honey Dill wings?', 'Half order $7.99, one order $13.99.')],
+            flavours_with('Dill') + ['Honey Garlic']),
+ sauce_page('buffalo-wings', 'Buffalo', 'Buffalo Wings',
+            'Buffalo Wings in Regina & Winnipeg | Wing-O', 'Buffalo wings at Wing-O in Regina and Winnipeg: classic tangy Buffalo and creamy Buffalo Ranch, medium heat, on bone-in or boneless wings. Half order $7.99.',
+            'Buffalo <span>Wings</span>', 'Tangy, buttery, medium heat.', 'Buffalo wings, the original hot wing',
+            'Buffalo is the classic hot wing: <strong>tangy, buttery and medium heat</strong>. Want it cooler? <strong>Buffalo Ranch</strong> mixes in creamy ranch.',
+            [('menu/hot-wings-ranch-drizzle.jpg', 'Saucy wings with a ranch drizzle at Wing-O')],
+            [('Buffalo on a burger', '<strong>The Buffalo Stampede</strong>: crispy chicken tossed in our house-made buffalo sauce with coleslaw, pickles and mozzarella. <a href="/chicken-burgers">See burgers →</a>'),
+             ('Want more heat?', 'Step up to <strong>Hot</strong>, Devil\'s Kiss or Dead Angel. <a href="/hot-wings">Our hottest wings →</a>')],
+            [('How hot are Buffalo wings at Wing-O?', 'Medium. Buffalo has a tangy kick without being too hot.'),
+             ('What is Buffalo Ranch?', 'Our Buffalo sauce mixed with creamy ranch: same flavour, a little cooler.'),
+             ('How much are Buffalo wings?', 'Half order $7.99, one order $13.99.')],
+            flavours_with('Buffalo') + ['Medium', 'Hot']),
+ sauce_page('garlic-parmesan-wings', 'Garlic Parmesan', 'Garlic Parmesan Wings',
+            'Garlic Parmesan Wings in Regina & Winnipeg | Wing-O', 'Garlic Parmesan wings at Wing-O in Regina and Winnipeg: buttery garlic sauce with parmesan, mild, on bone-in or boneless wings. Half order $7.99.',
+            'Garlic Parmesan <span>Wings</span>', 'Garlicky, cheesy, mild.', 'Garlic Parmesan wings: cheesy, garlicky, no burn',
+            'Garlic Parmesan is from our <strong>Have To Do It</strong> group: creamy, cheesy and garlicky. Wings tossed in garlic sauce and finished with <strong>parmesan</strong>. Mild heat.',
+            [('menu/garlic-parmesan-boneless-wings.jpg', 'Garlic Parmesan boneless wings at Wing-O'), ('menu/garlic-parmesan-boneless-wings-2.jpg', 'Garlic Parmesan boneless wings in a basket')],
+            [('Best on boneless', 'Parmesan grabs onto <a href="/boneless-wings">boneless wings</a> perfectly, and Mondays the second order of boneless is 50% off.')],
+            [('Is Garlic Parmesan spicy?', 'No, it\'s mild: garlicky and cheesy.'),
+             ('Can I get Garlic Parmesan on boneless wings?', 'Yes, it\'s one of the most popular boneless flavours.'),
+             ('How much are Garlic Parmesan wings?', 'Half order $7.99, one order $13.99.')],
+            group_flavours('Have To Do It')),
+ sauce_page('dry-rub-wings', 'Dry rub', 'Dry Rub Wings',
+            'Dry Rub Wings in Regina & Winnipeg | Wing-O', f'Dry rub wings at Wing-O in Regina and Winnipeg: {len(group_flavours("Rub It"))} dry rubs including Salt & Pepper, Lemon Pepper, Salt & Vinegar and Dill Pickle. Crispy, no mess.',
+            'Dry Rub <span>Wings</span>', 'All the flavour, none of the mess.', 'Dry rub wings: crispy, seasoned, no sticky fingers',
+            f'Not a sauce person? Our <strong>Rub It</strong> group has <strong>{len(group_flavours("Rub It"))} dry rubs</strong>, seasoned right onto crispy wings so they stay crunchy. Classic picks: <strong>Salt &amp; Pepper</strong> and <strong>Lemon Pepper</strong>.',
+            [('menu/salt-and-pepper-wings.jpg', 'Crispy dry wings at Wing-O')],
+            [('Every dry rub we make', flavour_chips(group_flavours('Rub It'))),
+             ('Dry ribs too', 'Every rub works on our <a href="/ribs">pork dry ribs</a>.')],
+            [('Does Wing-O have dry rub wings?', f'Yes, {len(group_flavours("Rub It"))} dry rubs including Salt & Pepper, Lemon Pepper, Salt & Vinegar and Dill Pickle.'),
+             ('Are dry rub wings crispy?', 'Yes. The seasoning goes on dry, so the wings stay crunchy.'),
+             ('How much are dry rub wings?', 'The same as every flavour: half order $7.99, one order $13.99.')],
+            ['Salt & Pepper', 'Lemon Pepper']),
+ sauce_page('hot-wings', 'Hot', 'Hot Wings',
+            'Hottest Wings in Regina & Winnipeg: Carolina Reaper | Wing-O', 'The hottest wings in Regina and Winnipeg: Dead Angel, made with Carolina Reaper, and the Lord of Flames challenge: 9 wings, 9 minutes, free if you finish.',
+            'Hot <span>Wings</span>', 'From Hot to Dead Angel. Bring milk.', 'The hottest wings in town, and the Lord of Flames challenge',
+            'Our <strong>Hot As Hell</strong> group runs from Mild all the way to <strong>Dead Angel</strong>, made in-house with <strong>Carolina Reaper</strong>. If you can handle that, there\'s ' + LOF,
+            [('menu/hot-wings-bowl.jpg', 'Hot wings at Wing-O'), ('menu/hot-wings-close-up.jpg', 'Close-up of saucy hot wings')],
+            [('The heat ladder', 'Work your way up: <strong>Medium</strong> → <strong>Hot</strong> → <strong>Devil\'s Kiss</strong> (sweet first, then it bites back) → <strong>Dead Angel</strong> (Carolina Reaper).'),
+             ('Hot as Hell flavours', flavour_chips(group_flavours('Hot As Hell'))),
+             ('Burger with a burn', '<strong>The Tough Guy</strong> burger is coated in our Carolina Reaper sauce. <a href="/chicken-burgers">See burgers →</a>')],
+            [('What is the hottest wing at Wing-O?', 'Dead Angel, made with Carolina Reaper.'),
+             ('What is the Lord of Flames challenge?', '9 wings in Dead Angel sauce in 9 minutes. $18.99 to try, free if you finish, plus your name on the wall and the Lord of Flames hoodie. No water, milk or napkins until it\'s over. 18+ with photo ID and a signed waiver.'),
+             ('Where can I do the Lord of Flames challenge?', 'At Wing-O Albert St and East Regina in Regina, and at 1530 Dakota St in Winnipeg.')],
+            ['Devil\'s Kiss', 'Hot', 'Dead Angel', 'Spicy Mammilla']),
+]
+
+
 def llms_txt():
     groups = '\n'.join(f'- {g}: ' + ', '.join(split_flavour(f)[0] for f in fl) for g, fl in DATA['FLAVORS'].items())
     return f"""# Wing-O Restaurants
@@ -977,6 +1264,7 @@ SITEMAP_PAGES = [('/', 'daily', '1.0'), ('/order', 'daily', '0.9'), ('/menu', 'w
                  ('/late-night-food-winnipeg', 'monthly', '0.7'), ('/fried-chicken-winnipeg', 'monthly', '0.6'), ('/all-you-can-eat-wings', 'weekly', '0.7'),
                  ('/gift-cards', 'weekly', '0.8'), ('/merch', 'weekly', '0.7'), ('/catering.html', 'monthly', '0.6'),
                  ('/careers.html', 'monthly', '0.5'), ('/blog.html', 'weekly', '0.5'), ('/faq.html', 'monthly', '0.5')]
+SITEMAP_PAGES += [('/' + F['slug'], 'monthly', '0.7') for F in FOOD_PAGES]
 
 
 def sitemap():
@@ -992,6 +1280,10 @@ if __name__ == '__main__':
     for fn in (deals_post, fried_chicken_post, menu_page, flavours_page, best_wings_post, late_night_post,
                wpg_best_wings, wpg_deals, wpg_late_night, wpg_fried_chicken, ayce_page, rochdale_page, moose_jaw_page):
         slug, h = fn()
+        open(os.path.join(OUT, slug + '.html'), 'w').write(h)
+        print('wrote', slug)
+    for F in FOOD_PAGES:
+        slug, h = food_page(F)
         open(os.path.join(OUT, slug + '.html'), 'w').write(h)
         print('wrote', slug)
     open(os.path.join(OUT, 'llms.txt'), 'w').write(llms_txt())
