@@ -823,10 +823,10 @@ function fillForms(){
   const cs=$('c-store');if(cs.options.length<2)stores.forEach(([l,n])=>{const o=document.createElement('option');o.value=l;o.textContent=n;cs.appendChild(o);});
 }
 function fillIngredients(){const I=X.ingredients;if(!I){$('ing-form').innerHTML='<tr><td class="flat">Loading…</td></tr>';return;}
-  $('ing-form').innerHTML=`<tr><th>Ingredient</th><th>Case price $</th><th>Units per case</th><th>Cost per unit</th></tr>`+I.ing.map(r=>`<tr><td class="nm">${esc(r.what)}${r.changed?' <span class="pill" style="background:rgba(245,168,0,.15);color:var(--yellow);">changed</span>':''}<div class="ps">Invoice: $${r.def[0]} for ${r.def[1]} ${esc(r.unit)}</div></td>
+  $('ing-form').innerHTML=`<tr><th>Ingredient</th><th>Case price $</th><th>Units per case</th><th>Cost per unit</th></tr>`+I.ing.map(r=>`<tr><td class="nm">${esc(r.what)}${r.changed?' <span class="pill" style="background:rgba(245,168,0,.15);color:var(--yellow);">changed</span>':''}<div class="ps">${r.def[0]>0?`Invoice: $${r.def[0]} for ${r.def[1]} ${esc(r.unit)}`:'<b class="y">Not priced yet: type the case price and units from your invoice</b>'}</div></td>
     <td><input type="number" data-ingp="${r.key}" min="0" step="0.01" inputmode="decimal" value="${r.price}" style="width:7.5em" oninput="ingPer('${r.key}')"></td>
     <td><input type="number" data-ingq="${r.key}" min="0" step="any" inputmode="decimal" value="${r.qty}" style="width:6.5em" oninput="ingPer('${r.key}')"></td>
-    <td id="ingper-${r.key}" style="white-space:nowrap">$${r.per.toFixed(3)} / ${esc(r.unit)}</td></tr>`).join('');
+    <td id="ingper-${r.key}" style="white-space:nowrap">${r.unpriced?'—':`$${r.per.toFixed(3)} / ${esc(r.unit)}`}</td></tr>`).join('');
   $('ex-form').innerHTML=I.extra.map(e=>`<label>${esc(e.what)} (${esc(e.unit)})<input type="number" data-ex="${e.key}" min="0" step="any" inputmode="decimal" value="${e.value}" placeholder="${e.def}"></label>`).join('');}
 const POR_CAT={wings:'Wings',boneless:'Boneless',ribs:'Ribs',chickenfingers:'Chicken fingers',burgers:'Burgers',combos:'Combos',sides:'Sides',loaded:'Loaded Affairs',salads:'Salads',platters:'Platters',midnight:'Midnight Ecstasy (desserts)',drinks:'Drinks',deals:'Deals',extras:'Extras (Clover only)'};
 function fillPortions(){const P=X.ingredients&&X.ingredients.portions;if(!P){$('por-form').innerHTML='';return;}

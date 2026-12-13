@@ -52,6 +52,13 @@ const ING = {
   syrupL: [14.00, 0.75, 'L', 'Drink syrup, $14 per 750 ml bottle'],
   cocoL: [24.70, 4.8, 'L', 'Coconut milk, 12 × 400 ml'],
   limeL: [27.76, 5.28, 'L', 'ReaLime lime juice, 12 × 440 ml'],
+  // Not on the Pratts invoice yet: price 0 until the owner types the case price on the dashboard.
+  // An item whose main ingredient has no price uses the "other food %" instead of a recipe.
+  empanadaPc: [0, 1, 'piece', 'Empanadas'],
+  springRollPc: [0, 1, 'piece', 'Spring rolls'],
+  dumplingPc: [0, 1, 'piece', 'Dumplings'],
+  baconLb: [0, 1, 'lb', 'Bacon bits'],
+  greenOnion: [0, 1, 'bunch', 'Green onions'],
 };
 // Per order: sauce cup and dip cup (oz), fryer oil, packaging, can of pop
 const EXTRA = { sauceOz: 2, dipOz: 2, oil: 0.25, pack: 0.30, pop: 0.75, pop2L: 2.50 };   // pop prices are guesses until the owner gives them
@@ -67,9 +74,10 @@ const smallPoutine = [['friesLb', 0.5], ['curdsLb', 3 / 16], ['gravyL', 6]];
 const RECIPES = {
   w1: [R([['wing', 5], ['sauce', 1]])], w2: [R([['wing', 9], ['sauce', 1]])], w3: [R([['wing', 18], ['sauce', 2]], 2)],
   w4: [R([['wing', 27], ['sauce', 3]], 3)], w5: [R([['wing', 36], ['sauce', 4]], 4)], w6: [R([['wing', 45], ['sauce', 5]], 5)],
-  r1: [R([['ribsLb', 0.4], ['sauce', 1]])], r2: [R([['ribsLb', 0.75], ['sauce', 1]])], r3: [R([['ribsLb', 1.5], ['sauce', 2]], 2)],
-  r4: [R([['ribsLb', 2.25], ['sauce', 3]], 3)], r5: [R([['ribsLb', 3], ['sauce', 4]], 4)], r6: [R([['ribsLb', 3.75], ['sauce', 5]], 5)],
-  b1: [R([['bonelessPc', 5], ['sauce', 1]])], b2: [R([['bonelessPc', 9], ['sauce', 1]])], b3: [R([['caulLb', 0.75], ['sauce', 1]])],
+  // Portions from the owner (Dec 2026): ribs 7 oz half, 14 oz one order; boneless 5 and 8 pieces
+  r1: [R([['ribsLb', 7 / 16], ['sauce', 1]])], r2: [R([['ribsLb', 14 / 16], ['sauce', 1]])], r3: [R([['ribsLb', 28 / 16], ['sauce', 2]], 2)],
+  r4: [R([['ribsLb', 42 / 16], ['sauce', 3]], 3)], r5: [R([['ribsLb', 56 / 16], ['sauce', 4]], 4)], r6: [R([['ribsLb', 70 / 16], ['sauce', 5]], 5)],
+  b1: [R([['bonelessPc', 5], ['sauce', 1]])], b2: [R([['bonelessPc', 8], ['sauce', 1]])], b3: [R([['caulLb', 0.75], ['sauce', 1]])],
   cf1: [R([['fingerPc', 2], ['dip', 1]])], cf2: [R([['fingerPc', 4], ['dip', 1]])],
   bu1: [burger('dillL')], bu2: [burger('dillL')], bu3: [burger('sauceL')], bu4: [burger('sauceL')], bu5: [burger('chipotleL')],
   c1: [R([['wing', 9], ['sauce', 1], ['friesLb', 0.5], ['pop', 1]], 2)],
@@ -86,11 +94,12 @@ const RECIPES = {
   d5: [DRINK(['cocoL', 3], ['limeL', 0.25])], d6: [DRINK(['limeL', 0.25])], d7: [DRINK(['limeL', 1])], d8: [DRINK(['limeL', 1])], d9: [DRINK(['limeL', 1])],
   s1: [R([['friesLb', 0.5]]), R([['friesLb', 1]])], s2: [R([['curlyLb', 0.5]]), R([['curlyLb', 1]])], s3: [R([['ringsLb', 0.5]])],
   s4: [R([['picklePc', 5], ['dip', 1]])], s6: [R([['popperPc', 6], ['dip', 1]])], s7: [R([['macPc', 6], ['dip', 1]])],
-  s8: [R([['perogyPc', 12], ['sourL', 2]])], s9: [R([['mozzaPc', 6], ['dip', 1]])], s12: [R([['corndog', 1], ['ketchupPc', 1]])],
-  s13: [R([['caulLb', 0.75], ['sauce', 1]])], s14: [R([['gravyL', 4]], 0), R([['gravyL', 8]], 0)],
+  s5: [R([['empanadaPc', 6]]), R([['empanadaPc', 12]])], s10: [R([['springRollPc', 6]])], s11: [R([['dumplingPc', 6]])],
+  s8: [R([['perogyPc', 20], ['sourL', 2]])], s9: [R([['mozzaPc', 6], ['dip', 1]])], s12: [R([['corndog', 1], ['ketchupPc', 1]])],
+  s13: [R([['caulLb', 0.75], ['sauce', 1]])], s14: [R([['gravyL', 3]], 0), R([['gravyL', 5]], 0)],
   la1: [R(smallPoutine), R([['friesLb', 1], ['curdsLb', 5 / 16], ['gravyL', 10]])],
-  la2: [R([...smallPoutine, ['bonelessPc', 5], ['thaiL', 1]])], la3: [R([...smallPoutine, ['ribsLb', 0.4]])], la4: [R([...smallPoutine, ['beefLb', 0.3]])],
-  la5: [R([['perogyPc', 12], ['nachoL', 3], ['sourL', 2]])], la6: [R([['curlyLb', 0.5], ['nachoL', 4], ['sourL', 2], ['jalL', 1]])],
+  la2: [R([...smallPoutine, ['fingerPc', 2], ['thaiL', 1]])], la3: [R([...smallPoutine, ['ribsLb', 0.4]])], la4: [R([...smallPoutine, ['beefLb', 0.3]])],
+  la5: [R([['perogyPc', 20], ['nachoL', 3], ['sourL', 2], ['baconLb', 1 / 16], ['greenOnion', 0.05]])], la6: [R([['curlyLb', 0.5], ['nachoL', 4], ['sourL', 2], ['jalL', 1]])],
   la7: [R([['bitesLb', 0.5], ['beefLb', 0.25], ['nachoL', 3], ['sourL', 2]])],
   sal1: [R([['romaine', 1 / 3], ['caesarL', 1.5], ['parmKg', 0.014]], 0), R([['romaine', 0.5], ['caesarL', 2], ['parmKg', 0.02]], 0), R([['romaine', 1], ['caesarL', 4], ['parmKg', 0.042]], 0)],
   p3: [R([['wing', 36], ['sauce', 4], ['curlyLb', 1]], 3, 2)],
@@ -167,7 +176,7 @@ function ingredients(C) {
   const r2 = n => Math.round(n * 1000) / 1000;
   return {
     ing: Object.entries(ING).filter(([k]) => k !== 'wing').map(([k, d]) => { const u = ingOf(k, C); return { key: k, what: d[3], unit: d[2], price: u[0], qty: u[1], def: [d[0], d[1]], changed: u !== d,
-      per: r2(u[0] / u[1]) }; }),
+      per: r2(u[0] / u[1]), unpriced: !(u[0] > 0) }; }),
     extra: Object.entries(EXTRA).map(([k, v]) => ({ key: k, unit: EXTRA_INFO[k][0], what: EXTRA_INFO[k][1], value: ex(C, k), def: v, changed: ex(C, k) !== v })),
   };
 }
@@ -211,7 +220,9 @@ module.exports = function menuCosts({ siteMenu }) {
   function catalog(C) {
     const idx = menuIndex(), out = {};
     const P = (key, rec) => withPortions(key, rec, C);
-    for (const e of idx.items) (RECIPES[e.id] || []).forEach((rec, s) => { const key = `${e.id}:${s}`; if (e.prices[s] !== undefined) out[key] = { key, name: labelOf(e, s), cat: e.cat, price: e.prices[s], cost: costOfRecipe(P(key, rec), C), base: rec, recipe: P(key, rec) }; });
+    for (const e of idx.items) (RECIPES[e.id] || []).forEach((rec, s) => { const key = `${e.id}:${s}`, main = rec.parts[0] && ingOf(rec.parts[0][0], C);
+      if (main && !(main[0] > 0)) return;   // main ingredient not priced yet: this item uses the other food %
+      if (e.prices[s] !== undefined) out[key] = { key, name: labelOf(e, s), cat: e.cat, price: e.prices[s], cost: costOfRecipe(P(key, rec), C), base: rec, recipe: P(key, rec) }; });
     for (const d of DEALS) { const base = d.recipe(k => RECIPES[k.split(':')[0]][+k.split(':')[1]]), rec = P(d.key, d.recipe(P)); out[d.key] = { key: d.key, name: d.name, cat: 'deals', price: d.price, cost: costOfRecipe(rec, C), base, recipe: rec }; }
     for (const d of EXTRAS) { const rec = P(d.key, d.recipe()); out[d.key] = { key: d.key, name: d.name, cat: 'extras', price: d.price, cost: costOfRecipe(rec, C), base: d.recipe(), recipe: rec }; }
     return out;
