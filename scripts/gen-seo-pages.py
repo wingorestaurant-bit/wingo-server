@@ -16,9 +16,12 @@ UPDATED = '2026-12-03'
 PUBLISHED = {s: '2026-11-03' for s in ('best-wings-regina', 'best-wing-night-deals-regina', 'late-night-food-regina', 'fried-chicken-regina',
              'best-wings-winnipeg', 'best-wing-night-deals-winnipeg', 'late-night-food-winnipeg', 'fried-chicken-winnipeg')}
 
-CITY_HOURS = [
-    (['Monday', 'Tuesday', 'Wednesday'], '11:00', '01:00', 'Mon–Wed', '11 AM – 1 AM'),
-    (['Thursday', 'Friday', 'Saturday', 'Sunday'], '11:00', '03:00', 'Thu–Sun', '11 AM – 3 AM'),
+ALBERT_HOURS = [
+    (['Sunday', 'Monday', 'Tuesday', 'Wednesday'], '11:00', '00:00', 'Sun–Wed', '11 AM – 12 AM'),
+    (['Thursday', 'Friday', 'Saturday'], '11:00', '01:00', 'Thu–Sat', '11 AM – 1 AM'),
+]
+DAILY_HOURS = [
+    (['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], '11:00', '00:00', 'Every day', '11 AM – 12 AM'),
 ]
 BEACH_HOURS = [
     (['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], '11:00', '22:00', 'Every day', '11 AM – 10 PM'),
@@ -27,30 +30,30 @@ BEACH_HOURS = [
 LOCS = [
     dict(slug='regina-albert-st', region='SK', city_slug='regina', key='albert-st', short='Albert Street',
          name='Wing-O Albert Street', street='#3 - 155 Albert St N', city='Regina',
-         phone='639-997-0553', lat=50.4501, lng=-104.6178, hours=CITY_HOURS, delivery=True,
+         phone='639-997-0553', lat=50.4501, lng=-104.6178, hours=ALBERT_HOURS, delivery=True,
          title='Chicken Wings & Fried Chicken, Albert St N Regina | Wing-O',
-         desc='Wing-O Albert Street: crispy chicken wings, boneless wings and fried chicken burgers at 155 Albert St N, Regina. 135+ flavours, open till 3am Thu–Sun.',
+         desc='Wing-O Albert Street: crispy chicken wings, boneless wings and fried chicken burgers at 155 Albert St N, Regina. 135+ flavours, open till 1am Thu–Sat.',
          h1='Chicken Wings on Albert Street, Regina',
          area='north-central Regina',
          intro=("Our Albert Street kitchen is where Wing-O started, and it's still where a lot of Regina "
                 "comes for wings. You'll find us at <strong>#3 – 155 Albert St N</strong>, a quick drive "
-                "from downtown, with pickup, delivery across Regina and late-night hours when the "
-                "craving hits after midnight."),
+                "from downtown, with pickup, delivery across Regina and late hours: open till 1 AM "
+                "Thursday to Saturday."),
          why=[("The original Wing-O", "This is the location that built the 135+ flavour vault — from Honey Garlic to Devil's Kiss."),
-              ("Open late", "Open until 1 AM Monday to Wednesday and until 3 AM Thursday to Sunday."),
+              ("Open late", "Open until midnight Sunday to Wednesday and until 1 AM Thursday to Saturday."),
               ("Pickup or delivery", "Order online for pickup in about 20 minutes, or delivery anywhere in Regina for a flat $5.50.")]),
     dict(slug='regina-east', region='SK', city_slug='regina', key='east-regina', short='East Regina',
          name='Wing-O East Regina', street='534 University Park Drive', city='Regina',
-         phone='306-522-2114', lat=50.4282, lng=-104.5768, hours=CITY_HOURS, delivery=True,
+         phone='306-522-2114', lat=50.4282, lng=-104.5768, hours=DAILY_HOURS, delivery=True,
          title='Chicken Wings & Fried Chicken in East Regina | Wing-O',
-         desc='Wing-O East Regina at 534 University Park Drive: chicken wings, boneless wings, chicken fingers and fried chicken burgers. 135+ flavours, open till 3am Thu–Sun.',
+         desc='Wing-O East Regina at 534 University Park Drive: chicken wings, boneless wings, chicken fingers and fried chicken burgers. 135+ flavours, open every day till midnight.',
          h1='Chicken Wings in East Regina',
          area="Regina's east end",
          intro=("Wing-O East brings the full 135+ flavour menu to <strong>534 University Park Drive</strong>, "
                 "so the east side of Regina doesn't have to cross the city for proper wings. Grab a "
                 "table, order pickup, or get it delivered."),
          why=[("Same 135+ flavours", "Every sauce and dry rub from the Wing-O vault, made fresh to order."),
-              ("Open late", "Open until 1 AM Monday to Wednesday and until 3 AM Thursday to Sunday."),
+              ("Open late", "Open every day from 11 AM until midnight."),
               ("Pickup or delivery", "Order online for pickup in about 20 minutes, or delivery anywhere in Regina for a flat $5.50.")]),
     dict(slug='regina-beach', region='SK', city_slug='regina', key='regina-beach', short='Regina Beach',
          name='Wing-O Regina Beach', street='110 Centre St', city='Regina Beach',
@@ -69,18 +72,18 @@ LOCS = [
               ("Same 135+ flavours", "Every sauce and dry rub from the Wing-O vault, made fresh to order.")]),
     dict(slug='winnipeg', key='winnipeg', short='Winnipeg', region='MB', city_slug='winnipeg',
          name='Wing-O Winnipeg', street='1530 Dakota St, Unit 4001', city='Winnipeg',
-         phone='204-255-4055', lat=49.8235, lng=-97.1035, hours=CITY_HOURS, delivery=True,
+         phone='204-255-4055', lat=49.8235, lng=-97.1035, hours=DAILY_HOURS, delivery=True,
          title='Chicken Wings & Fried Chicken in Winnipeg | 1530 Dakota St | Wing-O',
-         desc='Wing-O Winnipeg, 1530 Dakota St, Unit 4001: crispy chicken wings, boneless wings and fried chicken burgers in 135+ flavours. St. Vital, open till 3am Thu–Sun.',
+         desc='Wing-O Winnipeg, 1530 Dakota St, Unit 4001: crispy chicken wings, boneless wings and fried chicken burgers in 135+ flavours. St. Vital, open every day till midnight.',
          h1='Chicken Wings in Winnipeg',
          area='St. Vital and south Winnipeg',
-         notice=("Now open in St. Vital: every day from 11 AM, until 1 AM Monday to Wednesday and 3 AM "
-                 "Thursday to Sunday. Every Thursday is Wing Night: buy an order of wings and get the second 50% off."),
+         notice=("Now open in St. Vital: every day from 11 AM to midnight. "
+                 "Every Thursday is Wing Night: buy an order of wings and get the second 50% off."),
          intro=("Wing-O has landed in Manitoba. Our first Winnipeg location is at <strong>1530 Dakota St, "
                 "Unit 4001</strong> in St. Vital, bringing the 135+ flavour wing menu that Regina has been "
                 "lining up for since 2024. Pickup, delivery and late nights, same as back home."),
          why=[("135+ flavours", "Every sauce and dry rub from the Wing-O vault, from Honey Dill (a Manitoba must) to Dead Angel with Carolina Reaper."),
-              ("Open late", "Open until 1 AM Monday to Wednesday and until 3 AM Thursday to Sunday."),
+              ("Open late", "Open every day from 11 AM until midnight."),
               ("Pickup or delivery", "Order online for pickup in about 20 minutes, or delivery for a flat $5.50.")],
          others_note=("Wing-O started in Regina, Saskatchewan. Visiting? Our Regina locations are open late too."),
          extra='WPG_SIGNUP'),
@@ -370,12 +373,12 @@ def article_ld(slug, headline, desc):
 
 
 LOC_BLOCK = """<div class="info">
- <div class="box"><div class="label">Albert Street</div><div class="val">#3 – 155 Albert St N, Regina<br><a href="tel:+16399970553">639-997-0553</a><br>Mon–Wed 11 AM–1 AM · Thu–Sun 11 AM–3 AM<br><a href="/regina-albert-st">Location details →</a></div></div>
- <div class="box"><div class="label">East Regina</div><div class="val">534 University Park Drive, Regina<br><a href="tel:+13065222114">306-522-2114</a><br>Mon–Wed 11 AM–1 AM · Thu–Sun 11 AM–3 AM<br><a href="/regina-east">Location details →</a></div></div>
+ <div class="box"><div class="label">Albert Street</div><div class="val">#3 – 155 Albert St N, Regina<br><a href="tel:+16399970553">639-997-0553</a><br>Sun–Wed 11 AM–12 AM · Thu–Sat 11 AM–1 AM<br><a href="/regina-albert-st">Location details →</a></div></div>
+ <div class="box"><div class="label">East Regina</div><div class="val">534 University Park Drive, Regina<br><a href="tel:+13065222114">306-522-2114</a><br>Every day 11 AM–12 AM<br><a href="/regina-east">Location details →</a></div></div>
  <div class="box"><div class="label">Regina Beach</div><div class="val">110 Centre St, Regina Beach<br><a href="tel:+16399970553">639-997-0553</a><br>Summer: every day 11 AM–10 PM (closed for the season)<br><a href="/regina-beach">Location details →</a></div></div>
 </div>"""
 WPG_BOX = """<div class="info">
- <div class="box"><div class="label">Winnipeg</div><div class="val">1530 Dakota St, Unit 4001, Winnipeg, MB<br><a href="tel:+12042554055">204-255-4055</a><br>Mon–Wed 11 AM–1 AM · Thu–Sun 11 AM–3 AM<br>Now open<br><a href="/winnipeg">Location details →</a></div></div>
+ <div class="box"><div class="label">Winnipeg</div><div class="val">1530 Dakota St, Unit 4001, Winnipeg, MB<br><a href="tel:+12042554055">204-255-4055</a><br>Every day 11 AM–12 AM<br>Now open<br><a href="/winnipeg">Location details →</a></div></div>
 </div>"""
 # every location, for pages shared by both cities (the menu)
 LOC_BLOCK_ALL = LOC_BLOCK[:-len('</div>')] + WPG_BOX[len('<div class="info">\n'):]
@@ -437,7 +440,7 @@ def closed_page(slug, name, area, near_line, extra_faq, crumb, btn_label):
     A = next(L for L in LOCS if L['key'] == 'albert-st')
     title = f'Wing-O {name}: Closed — Visit Albert Street, Regina | Wing-O'
     desc = (f"Wing-O {name} has closed. The closest Wing-O is Albert Street at {full_addr(A)}: "
-            "same 135+ flavours, open till 3am Thu–Sun.")
+            "same 135+ flavours, open till 1am Thu–Sat.")
     hours = ' · '.join(f"{lbl}: {txt}" for _, _, _, lbl, txt in A['hours'])
     faqs = [
         (f"Is Wing-O {name} still open?", f"No. Wing-O {name} has closed. The closest Wing-O is Albert Street at {full_addr(A)}."),
@@ -489,7 +492,7 @@ def fried_chicken_post():
     slug = 'fried-chicken-regina'
     title = 'Where to Get Fried Chicken in Regina | Wing-O'
     headline = 'Where to Get Fried Chicken in Regina'
-    desc = "Craving fried chicken in Regina? Crispy bone-in wings, boneless wings, chicken fingers and hand-breaded fried chicken burgers at Wing-O — open till 3am Thu–Sun."
+    desc = "Craving fried chicken in Regina? Crispy bone-in wings, boneless wings, chicken fingers and hand-breaded fried chicken burgers at Wing-O — open every day till midnight, and till 1am Thu–Sat on Albert St."
     body = f"""<article class="post">
 <span class="post-tag">🍗 Regina Food Guide</span>
 <h2>{e(headline)}</h2>
@@ -511,7 +514,7 @@ def fried_chicken_post():
 <li><strong>The Sunset Crunch</strong> — sweet heat habanero mango and California ranch. $15.99</li>
 </ul>
 <h3>Late-night fried chicken in Regina</h3>
-<p>Our Regina locations stay open until <strong>1 AM Monday to Wednesday</strong> and <strong>3 AM Thursday to Sunday</strong> — so fried chicken after the bar or a late shift is covered. Order online for pickup, or get delivery anywhere in Regina for a flat $5.50.</p>
+<p>Our Regina locations stay open until <strong>midnight every day</strong>, and Albert Street until <strong>1 AM Thursday to Saturday</strong>, so fried chicken after the bar or a late shift is covered. Order online for pickup, or get delivery anywhere in Regina for a flat $5.50.</p>
 <div class="callout"><div class="label">Feeding a group?</div>Our combos (from $17.45 for one to $67.99 for four) and <a href="/catering.html">catering packages</a> mix wings, fingers and sides.</div>
 <a class="btn" href="/">Order Fried Chicken Online</a>
 </article>
@@ -695,7 +698,7 @@ def best_wings_post():
     n = flavour_count()
     title = 'Best Wings in Regina: 135+ Flavours & Daily Deals | Wing-O'
     desc = ('The best wings in Regina? Wing-O: 135+ flavours by heat level, bone-in and boneless from $7.99, '
-            'a different deal every day and open until 3 AM Thu–Sun.')
+            'a different deal every day and open until midnight, 1 AM Thu–Sat on Albert St.')
     headline = 'Where to Get the Best Chicken Wings in Regina (2026 Guide)'
     wings = [m for m in DATA['MENU'].get('wings', []) if m.get('price')]
     size_rows = ''.join(f'<div><span>{e(m["name"].replace(" — Wings", ""))}</span><b>{money(m["price"])}</b></div>' for m in wings)
@@ -732,14 +735,14 @@ def best_wings_post():
              ('Dare', 'Dead Angel', 'Made with Carolina Reaper. Sign the waiver in your head first.')]
     pick_html = ''.join(f'<div><b>{e(w)}: {e(f)}</b><small>{e(x)}</small></div>' for w, f, x in picks)
     faqs = [
-        ('What are the best wings in Regina?', 'Wing-O is a Regina favourite for wings: 135+ flavours, crispy bone-in and boneless wings from $7.99, a deal every day of the week and two Regina locations open until 3 AM Thursday to Sunday.'),
+        ('What are the best wings in Regina?', 'Wing-O is a Regina favourite for wings: 135+ flavours, crispy bone-in and boneless wings from $7.99, a deal every day of the week and two Regina locations open until midnight (Albert Street until 1 AM Thursday to Saturday).'),
         ('How many wings are in an order at Wing-O?', 'A full order is 9 wings and a half order is smaller. You can choose a different flavour for each order when you get two or more.'),
         ('How much are wings at Wing-O Regina?', 'A half order is $7.99 and a full order is $13.99, for bone-in or boneless. Sunday wings are 89¢ each (minimum 10), and Friday is 3 orders for $30.'),
         ('What is the hottest wing at Wing-O?', 'Dead Angel, made with Carolina Reaper. Spicy Mammilla (Caesar, Dead Angel and Ranch) and Devil\'s Kiss are close behind.'),
         ('Does Wing-O have dry rubs?', f'Yes. The Rub It list has dry seasonings like Salt & Pepper, Lemon Pepper, Dill Pickle and Cajun, shaken on with no sauce. All {n} sauces and rubs are on the flavours page.'),
         ('Does Wing-O have Honey Dill wings?', 'Yes. Honey Dill is on the menu, along with Creamy Dill Pickle and the Dill Pickle dry rub.'),
         ('Where are Wing-O locations in Regina?', 'Wing-O is at #3 – 155 Albert St N and 534 University Park Drive in Regina, plus a summer location at 110 Centre St in Regina Beach.'),
-        ('Is Wing-O open late?', 'Yes. Regina locations are open until 1 AM Monday to Wednesday and 3 AM Thursday to Sunday. Online orders after 11 PM get 10% off full-price items.'),
+        ('Is Wing-O open late?', 'Yes. Both Regina locations are open until midnight every day, and Albert Street stays open until 1 AM Thursday to Saturday. Online orders after 11 PM get 10% off full-price items.'),
         ('Does Wing-O deliver in Regina?', 'Yes. Order at wingorestaurants.com for delivery anywhere in Regina for a flat $5.50, or pickup in about 20 minutes.'),
         ('Is there a wing night in Regina?', 'Thursday is wing night at Wing-O: buy an order of wings and get the second 50% off. Tuesday is all-you-can-eat wings for $28.99 (dine-in, 5–10 PM).'),
     ]
@@ -778,7 +781,7 @@ Want the families instead? <a href="/flavours">Browse by flavour family →</a><
 <p><a href="/best-wing-night-deals-regina">More on Regina's wing night deals →</a></p>
 {img('wings-flying.jpg', 'Wing-O wings mid-toss above a checkered basket', 'Thursday is wing night: second order 50% off.')}
 <h3>Late-night wings in Regina</h3>
-<p>Both Regina stores are open until <strong>1 AM Monday to Wednesday</strong> and <strong>3 AM Thursday to Sunday</strong>.
+<p>Both Regina stores are open until <strong>midnight every day</strong>, and Albert Street until <strong>1 AM Thursday to Saturday</strong>.
 Online orders after 11 PM get <strong>10% off full-price items</strong> automatically (not on daily deals). <a href="/late-night-food-regina">Late-night guide →</a></p>
 <h3>Pickup, delivery or dine-in</h3>
 <p>Order at <a href="/order">wingorestaurants.com</a> for pickup in about 20 minutes, or delivery anywhere in Regina for a flat $5.50.
@@ -796,16 +799,16 @@ Feeding a crowd? <a href="/catering.html">Catering trays</a> mix wings, apps and
 
 
 def late_night_post():
-    return guide('late-night-food-regina', 'Late Night Food in Regina: Wings Open Until 3 AM | Wing-O',
-        'Hungry after midnight in Regina? Wing-O is open until 1 AM Mon–Wed and 3 AM Thu–Sun for wings, burgers and poutine, with 10% off full-price items on online orders after 11 PM.',
-        'Late Night Food in Regina: Where to Eat After Midnight', 'Late Night <span>Food</span> in Regina', 'Wings until 3 AM, Thursday to Sunday.', '🌙 Late Night Guide',
-        [('Open late, every night', 'Wing-O Albert Street and Wing-O East Regina are open until <strong>1 AM Monday to Wednesday</strong> and until <strong>3 AM Thursday to Sunday</strong>.'),
+    return guide('late-night-food-regina', 'Late Night Food in Regina: Wings Open Until 1 AM | Wing-O',
+        'Hungry after midnight in Regina? Wing-O is open until midnight every day, and until 1 AM Thu–Sat on Albert St, for wings, burgers and poutine, with 10% off full-price items on online orders after 11 PM.',
+        'Late Night Food in Regina: Where to Eat After Midnight', 'Late Night <span>Food</span> in Regina', 'Wings until 1 AM, Thursday to Saturday.', '🌙 Late Night Guide',
+        [('Open late, every night', 'Wing-O Albert Street and Wing-O East Regina are open until <strong>midnight every day</strong>, and Albert Street stays open until <strong>1 AM Thursday to Saturday</strong>.'),
          ('What to order after midnight', 'Crispy wings in any of our 135+ flavours, fried chicken burgers, loaded poutine, mozza sticks and deep-fried desserts like deep-fried Oreos and Mars bars. <a href="/menu">Full menu →</a>'),
          ('10% off late-night orders', 'Online orders placed after 11 PM get <strong>10% off full-price items automatically</strong> at checkout (not on daily deals).'),
          ('Pickup or delivery', 'Order at wingorestaurants.com for pickup in about 20 minutes, or delivery anywhere in Regina for a flat $5.50.')],
-        [('What food is open late in Regina?', 'Wing-O is open until 1 AM Monday to Wednesday and 3 AM Thursday to Sunday at 155 Albert St N and 534 University Park Drive, serving wings, burgers and poutine.'),
+        [('What food is open late in Regina?', 'Wing-O is open until midnight every day at 155 Albert St N and 534 University Park Drive, and until 1 AM Thursday to Saturday on Albert St, serving wings, burgers and poutine.'),
          ('Is there late-night delivery in Regina?', 'Yes. Wing-O delivers anywhere in Regina until close for a flat $5.50, and online orders after 11 PM get 10% off full-price items.'),
-         ('Where can I get wings at 2 AM in Regina?', 'Wing-O Albert Street and Wing-O East Regina are open until 3 AM Thursday to Sunday.')],
+         ('Where can I get wings after midnight in Regina?', 'Wing-O Albert Street (155 Albert St N) is open until 1 AM Thursday, Friday and Saturday.')],
         'Late Night Food in Regina')
 
 
@@ -822,21 +825,21 @@ WPG_DEALS = [('Sunday', '89¢ wings', '89¢ a wing, minimum 10 per flavour, up t
 def wpg_best_wings():
     n = flavour_count()
     return guide('best-wings-winnipeg', 'Best Chicken Wings in Winnipeg: 135+ Flavours | Wing-O',
-        'Wing-O at 1530 Dakota St in St. Vital: 135+ wing flavours, crispy bone-in and boneless wings from $7.99, daily deals, open until 3 AM Thu–Sun.',
+        'Wing-O at 1530 Dakota St in St. Vital: 135+ wing flavours, crispy bone-in and boneless wings from $7.99, daily deals, open every day until midnight.',
         'Looking for the Best Wings in Winnipeg? Meet Wing-O', 'Best <span>Wings</span> in Winnipeg', 'Regina\'s 135+ flavour wing spot, now on Dakota St.', '🏆 Winnipeg Food Guide',
         [('New in St. Vital', 'Wing-O\'s first Manitoba location is <strong>now open</strong> at <strong>1530 Dakota St, Unit 4001</strong>. If you\'ve searched for saucy wings in Winnipeg and come up short, this is the spot.'),
          ('More flavours than anyone', f'135+ flavours, with {n} sauces and dry rubs on the current menu, all made from scratch. Honey Dill fans: we have it, plus Creamy Dill Pickle and a Honey Dill burger. <a href="/flavours">See every flavour →</a>'),
          ('The wings', 'Crispy <strong>bone-in</strong> and <strong>boneless wings</strong>: half order $7.99, full order $13.99. Order two to five and pick a different flavour for each. Ribs, chicken fingers and cauliflower wings take every flavour too.'),
          ('The deals', '89¢ wing Sunday, all-you-can-eat Tuesday ($28.99, dine-in) and Thursday Wing Night with the second order 50% off. <a href="/best-wing-night-deals-winnipeg">All Winnipeg deals →</a>'),
-         ('Open late', 'Open until <strong>1 AM Monday to Wednesday</strong> and <strong>3 AM Thursday to Sunday</strong>, with pickup and delivery.'),
+         ('Open late', 'Open every day until <strong>midnight</strong>, with pickup and delivery.'),
          ('What to order on your first visit', 'Start with a <strong>full order of wings</strong> ($13.99) in Honey Garlic or Honey Dill. Two of you? <strong>Two orders</strong> are $25.99 with a different flavour on each. Not a wing person? <strong>The Dillinator</strong> is a crispy chicken burger with honey dill sauce, pickle chips and Swiss ($18.99 with fries and a drink).'),
          ('How hot can you go?', f'The {n} flavours run from no heat at all to the Hot As Hell list. The top of the scale is <strong>Dead Angel</strong>, made with Carolina Reaper. Feeling brave? Take on the <a href="/order#lord-of-flames">Lord of Flames challenge</a>: $18.99, and free if you finish.'),
          ('All-you-can-eat Tuesdays', 'Every Tuesday from 5 PM to 10 PM, all-you-can-eat wings are $28.99 (dine-in). The Winnipeg record so far is <strong>52 wings</strong>. <a href="/all-you-can-eat-wings">How AYCE works →</a>'),
          ('Game nights and big groups', 'Watching the Jets with the crew? The <strong>Too Much Platter</strong> is 4 orders of wings or ribs with 2 curly fries ($56.99), and the <strong>Combo for 4</strong> ($67.99) adds large fries, gravy, Caesar salad and a 2L pop. <a href="/catering.html">Catering →</a>'),
          ('In St. Vital, close to south Winnipeg', 'We\'re at 1530 Dakota St in St. Vital, a short drive from nearby neighbourhoods like Meadowood, Dakota Crossing, Southdale, Royalwood and Island Lakes. Order ahead online and it\'s ready when you get here.'),
          ('Free wings for regulars', 'Join <strong>Saucy Stamps</strong>, our free loyalty card: every order earns a stamp, and 10 stamps get you a free half order of wings.')],
-        [('Where can I get good wings in Winnipeg?', 'Wing-O at 1530 Dakota St, Unit 4001 (St. Vital) has 135+ wing flavours, bone-in and boneless wings from $7.99, and stays open until 3 AM Thursday to Sunday.'),
-         ('When is Wing-O Winnipeg open?', 'Every day from 11 AM: until 1 AM Monday to Wednesday and until 3 AM Thursday to Sunday.'),
+        [('Where can I get good wings in Winnipeg?', 'Wing-O at 1530 Dakota St, Unit 4001 (St. Vital) has 135+ wing flavours, bone-in and boneless wings from $7.99, and stays open until midnight every day.'),
+         ('When is Wing-O Winnipeg open?', 'Every day from 11 AM to midnight.'),
          ('How much are wings at Wing-O Winnipeg?', 'A half order is $7.99 and a full order is $13.99, bone-in or boneless. Same prices as our Regina locations.'),
          ('What is the phone number for Wing-O Winnipeg?', 'Call 204-255-4055.'),
          ('Where is Wing-O in Winnipeg?', 'At 1530 Dakota St, Unit 4001, in St. Vital.'),
@@ -864,20 +867,20 @@ def wpg_deals():
 
 
 def wpg_late_night():
-    return guide('late-night-food-winnipeg', 'Late Night Food in Winnipeg: Wings Until 3 AM on Dakota St | Wing-O',
-        'Hungry after midnight in Winnipeg? Wing-O at 1530 Dakota St is open until 1 AM Mon–Wed and 3 AM Thu–Sun for wings, fried chicken burgers and poutine.',
-        'Late Night Food in Winnipeg: Wings Until 3 AM', 'Late Night <span>Food</span> in Winnipeg', 'St. Vital wings until 3 AM, Thursday to Sunday.', '🌙 Winnipeg Late Night Guide',
-        [('Open until 3 AM', 'Wing-O Winnipeg at <strong>1530 Dakota St, Unit 4001</strong> is open until <strong>1 AM Monday to Wednesday</strong> and <strong>3 AM Thursday to Sunday</strong>.'),
-         ('What to order after midnight', 'Wings in any of our 135+ flavours, fried chicken burgers, loaded poutine, mozza sticks and deep-fried Oreos and Mars bars. <a href="/menu">Full menu →</a>'),
+    return guide('late-night-food-winnipeg', 'Late Night Food in Winnipeg: Wings Until Midnight on Dakota St | Wing-O',
+        'Hungry after midnight in Winnipeg? Wing-O at 1530 Dakota St is open every day until midnight for wings, fried chicken burgers and poutine.',
+        'Late Night Food in Winnipeg: Wings Until Midnight', 'Late Night <span>Food</span> in Winnipeg', 'St. Vital wings until midnight, every day.', '🌙 Winnipeg Late Night Guide',
+        [('Open until midnight', 'Wing-O Winnipeg at <strong>1530 Dakota St, Unit 4001</strong> is open <strong>every day from 11 AM to midnight</strong>.'),
+         ('What to order late', 'Wings in any of our 135+ flavours, fried chicken burgers, loaded poutine, mozza sticks and deep-fried Oreos and Mars bars. <a href="/menu">Full menu →</a>'),
          ('10% off late-night orders', 'Online orders placed after 11 PM get <strong>10% off full-price items automatically</strong> (not on daily deals).'),
          ('Pickup or delivery', 'Order at wingorestaurants.com for pickup in about 20 minutes, or delivery for a flat $5.50.'),
          ('Late-night deals', 'Pair the late hours with the deal of the day: Thursday is wing night (second order 50% off), Friday is 3 orders of wings for $30 and Saturday is 2 burgers with fries for $20. <a href="/best-wing-night-deals-winnipeg">All Winnipeg deals →</a>'),
-         ('Something sweet after midnight', 'Deep-fried Oreos (from 99¢), deep-fried cookie dough ($3.50) and deep-fried Mars bars.'),
-         ('Weekend nights', 'Thursday, Friday, Saturday and Sunday we\'re open until <strong>3 AM</strong>, the latest wings in St. Vital. Order ahead online so it\'s hot when you pull up.')],
-        [('What food is open late in Winnipeg?', 'Wing-O at 1530 Dakota St is open until 1 AM Monday to Wednesday and 3 AM Thursday to Sunday, serving wings, burgers and poutine.'),
-         ('Where can I get wings at 2 AM in Winnipeg?', 'Wing-O Winnipeg on Dakota St is open until 3 AM Thursday to Sunday.'),
+         ('Something sweet late', 'Deep-fried Oreos (from 99¢), deep-fried cookie dough ($3.50) and deep-fried Mars bars.'),
+         ('Every night', 'We\'re open until <strong>midnight</strong> seven nights a week. Order ahead online so it\'s hot when you pull up.')],
+        [('What food is open late in Winnipeg?', 'Wing-O at 1530 Dakota St is open every day until midnight, serving wings, burgers and poutine.'),
+         ('Where can I get wings at 11 PM in Winnipeg?', 'Wing-O Winnipeg on Dakota St is open until midnight every day.'),
          ('Is there late-night delivery in Winnipeg?', 'Yes. Order at wingorestaurants.com for delivery for a flat $5.50, and online orders after 11 PM get 10% off full-price items.'),
-         ('What is open late in St. Vital?', 'Wing-O at 1530 Dakota St: wings, fried chicken burgers and poutine until 1 AM Monday to Wednesday and 3 AM Thursday to Sunday.')],
+         ('What is open late in St. Vital?', 'Wing-O at 1530 Dakota St: wings, fried chicken burgers and poutine until midnight every day.')],
         'Late Night Food in Winnipeg', loc_block=WPG_BOX)
 
 
@@ -897,7 +900,7 @@ def wpg_fried_chicken():
         [('Where can I get fried chicken burgers in Winnipeg?', 'Wing-O at 1530 Dakota St, Unit 4001 serves five hand-breaded fried chicken burgers, from $15.99, with fries and a drink.'),
          ('Does Wing-O Winnipeg deliver?', 'Yes. Order at wingorestaurants.com for delivery for a flat $5.50, or pickup in about 20 minutes.'),
          ('What is the best fried chicken burger at Wing-O?', 'It depends on your heat level: The Dillinator (honey dill) for a prairie classic, The Tough Guy (Carolina Reaper) for the brave, and the Korean Fried Chicken for sweet and savoury.'),
-         ('Where can I get fried chicken in St. Vital?', 'Wing-O at 1530 Dakota St, Unit 4001: wings, boneless wings, chicken fingers and five fried chicken burgers, open until 3 AM Thursday to Sunday.')],
+         ('Where can I get fried chicken in St. Vital?', 'Wing-O at 1530 Dakota St, Unit 4001: wings, boneless wings, chicken fingers and five fried chicken burgers, open every day until midnight.')],
         'Fried Chicken in Winnipeg', loc_block=WPG_BOX)
 
 
@@ -1079,19 +1082,19 @@ FOOD_PAGES = [
             ('What burgers does Wing-O have?', 'The Tough Guy, The Dillinator, The Buffalo Stampede, Korean Fried Chicken (KFC) and The Sunset Crunch.')]),
  dict(slug='poutine', crumb='Poutine', tag='🍟 Poutine',
       title='Poutine in Regina & Winnipeg: Chicken, Rib & Classic | Wing-O',
-      desc='Poutine at Wing-O in Regina and Winnipeg: Classic from $8.99, Chicken, Rib, Beef and Perogy Poutine and loaded fries. Open till 3 AM Thu–Sun.',
+      desc='Poutine at Wing-O in Regina and Winnipeg: Classic from $8.99, Chicken, Rib, Beef and Perogy Poutine and loaded fries. Open late every night.',
       h1='Wing-O <span>Poutine</span>', hero='Fries, curds, gravy. And chicken.', headline='Poutine and loaded fries, late into the night',
       intro='Our poutine starts with crispy golden fries, cheese curds and rich gravy. Then we load it up: <strong>crispy chicken</strong>, <strong>dry ribs</strong>, grilled beef or mini perogies, finished with our <strong>sweet &amp; spicy Thai sauce</strong>.',
       photos=[('menu/poutine-overhead.jpg', 'Four Wing-O poutines on one table'),
               ('menu/perogy-poutine.jpg', 'Perogy Poutine with cheese sauce, sour cream, green onions and bacon bits'),
               ('menu/beef-poutine.jpg', 'Beef Poutine with sauteed veggies and sweet & spicy Thai sauce'),
               ('menu/chicken-poutine.jpg', 'Chicken Poutine at Wing-O')],
-      sections=[('Late-night poutine', 'Open until 1 AM Monday to Wednesday and <strong>3 AM Thursday to Sunday</strong> in Regina and Winnipeg. <a href="/late-night-food-regina">Late night in Regina →</a> · <a href="/late-night-food-winnipeg">Late night in Winnipeg →</a>'),
+      sections=[('Late-night poutine', 'Open until <strong>midnight every day</strong> in Regina and Winnipeg, and until <strong>1 AM Thursday to Saturday</strong> on Albert Street. <a href="/late-night-food-regina">Late night in Regina →</a> · <a href="/late-night-food-winnipeg">Late night in Winnipeg →</a>'),
                 ('Feeding a crowd?', 'The <strong>Hot \'n\' Heavy</strong> platter is 3 lbs of fries, 1 lb of cheese curds and 1 lb of gravy with a sauce drizzle. <a href="/party-platters">See platters →</a>')],
       menu=['loaded'], menu_title='Poutine & loaded fries: prices',
       faqs=[('How much is poutine at Wing-O?', 'Classic Poutine is $8.99 small or $13.99 large. Chicken and Beef Poutine are $14.99 and Rib Poutine is $15.99.'),
             ('What is on the Chicken Poutine?', 'Crispy fries loaded with chicken, rich gravy and our sweet & spicy Thai sauce.'),
-            ('Can I get poutine late at night?', 'Yes. Wing-O is open until 1 AM Monday to Wednesday and 3 AM Thursday to Sunday.')]),
+            ('Can I get poutine late at night?', 'Yes. Wing-O is open until midnight every day, and Albert Street in Regina until 1 AM Thursday to Saturday.')]),
  dict(slug='party-platters', crumb='Party Platters', tag='🎉 Platters',
       title='Party Platters & Wing Platters in Regina & Winnipeg | Wing-O',
       desc='Wing and appetizer platters at Wing-O in Regina and Winnipeg: A Bit of Other and Making Love platters $34.99, Too Much Platter $56.99, combos for 1 to 4 and catering.',
@@ -1111,12 +1114,12 @@ FOOD_PAGES = [
       h1='Deep Fried <span>Desserts</span>', hero='Midnight Ecstasy: dessert, but fried.', headline='Deep fried Oreos, Mars bars and cookie dough',
       intro='Our <strong>Midnight Ecstasy</strong> menu is dessert straight out of the fryer: warm, crispy outside, melty inside and dusted with powdered sugar.',
       photos=[('menu/deep-fried-oreos.jpg', 'Deep fried Oreos dusted with powdered sugar'), ('menu/deep-fried-cookie-dough.jpg', 'Deep fried cookie dough')],
-      sections=[('Built for late nights', 'Open until 3 AM Thursday to Sunday, so dessert can happen whenever it needs to.'),
+      sections=[('Built for late nights', 'Open until midnight every day (1 AM Thursday to Saturday on Albert Street), so dessert can happen whenever it needs to.'),
                 ('Add it to any order', 'One deep fried Oreo is $0.99, so it\'s an easy add-on to your wings.')],
       menu=['midnight'], menu_title='Desserts: prices',
       faqs=[('How much are deep fried Oreos at Wing-O?', '$0.99 for one, $5.99 for 6 and $10.49 for 12.'),
             ('What deep fried desserts does Wing-O have?', 'Deep fried Oreos, deep fried Mars bars and deep fried cookie dough (Peanut Butter, Double Chocolate or Monster), plus tiramisu cake.'),
-            ('Can I order dessert late?', 'Yes, until 1 AM Monday to Wednesday and 3 AM Thursday to Sunday.')]),
+            ('Can I order dessert late?', 'Yes, until midnight every day, and until 1 AM Thursday to Saturday on Albert Street.')]),
  dict(slug='lunch-specials', crumb='$10 Lunch', tag='☀️ Lunch',
       title='$10 Lunch Special in Regina & Winnipeg: Wings + Fries | Wing-O',
       desc='The Wing-O $10 lunch: one order of wings in any of 135+ flavours plus small fries. 7 days a week, 11 AM to 3:30 PM, pickup, in Regina and Winnipeg.',
@@ -1218,10 +1221,10 @@ def llms_txt():
 > Wing-O is a chicken wing restaurant from Regina, Saskatchewan, Canada, now also in Winnipeg, Manitoba, known for 135+ wing flavours (sauces and dry rubs made from scratch), crispy bone-in and boneless wings, fried chicken burgers, poutine and late-night hours. Tagline: "More Than Wings". Online ordering for pickup and delivery at https://wingorestaurants.com.
 
 ## Locations
-- Wing-O Albert Street: #3 - 155 Albert St N, Regina, SK. Phone 639-997-0553. Mon-Wed 11 AM-1 AM, Thu-Sun 11 AM-3 AM. Pickup and delivery. https://wingorestaurants.com/regina-albert-st
-- Wing-O East Regina: 534 University Park Drive, Regina, SK. Phone 306-522-2114. Mon-Wed 11 AM-1 AM, Thu-Sun 11 AM-3 AM. Pickup and delivery. https://wingorestaurants.com/regina-east
+- Wing-O Albert Street: #3 - 155 Albert St N, Regina, SK. Phone 639-997-0553. Sun-Wed 11 AM-12 AM, Thu-Sat 11 AM-1 AM. Pickup and delivery. https://wingorestaurants.com/regina-albert-st
+- Wing-O East Regina: 534 University Park Drive, Regina, SK. Phone 306-522-2114. Every day 11 AM-12 AM. Pickup and delivery. https://wingorestaurants.com/regina-east
 - Wing-O Regina Beach: 110 Centre St, Regina Beach, SK. Summer location (every day 11 AM-10 PM in season), currently closed for the season. https://wingorestaurants.com/regina-beach
-- Wing-O Winnipeg: 1530 Dakota St, Unit 4001, Winnipeg, MB (St. Vital). Phone 204-255-4055. Mon-Wed 11 AM-1 AM, Thu-Sun 11 AM-3 AM. Pickup and delivery. Open since November 5, 2026. https://wingorestaurants.com/winnipeg
+- Wing-O Winnipeg: 1530 Dakota St, Unit 4001, Winnipeg, MB (St. Vital). Phone 204-255-4055. Every day 11 AM-12 AM. Pickup and delivery. Open since November 5, 2026. https://wingorestaurants.com/winnipeg
 
 ## Menu and prices (CAD)
 - Prices and weekly deals are the same in Regina and Winnipeg.

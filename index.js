@@ -83,7 +83,7 @@ const LOCATIONS = {
     apiToken: envTrim('CLOVER_API_TOKEN_ALBERT'),
     address: "#3 - 155 Albert St N, Regina, SK",
     phone: "639-997-0553", // TEMP: Albert St line having technical issues. Revert to 306-522-2111.
-    hours: "Mon-Wed 11am-1am · Thu-Sun 11am-3am",
+    hours: "Sun-Wed 11am-12am · Thu-Sat 11am-1am",
     // Card payments at checkout (Clover Ecommerce). On only once both Ecommerce keys are set on Railway.
     onlinePayments: true,
     cloverPublicKey: envTrim('CLOVER_PUBLIC_KEY_ALBERT'),
@@ -95,7 +95,7 @@ const LOCATIONS = {
     apiToken: envTrim('CLOVER_API_TOKEN_EAST'),
     address: "534 University Park Drive, Regina, SK",
     phone: "306-522-2114",
-    hours: "Mon-Wed 11am-1am · Thu-Sun 11am-3am",
+    hours: "Every day 11am-12am",
     onlinePayments: true,   // on once its Clover Ecommerce keys are set on Railway
     cloverPublicKey: envTrim('CLOVER_PUBLIC_KEY_EAST'),
     cloverPrivateKey: envTrim('CLOVER_PRIVATE_KEY_EAST')
@@ -119,7 +119,7 @@ const LOCATIONS = {
     apiToken: envTrim('CLOVER_API_TOKEN_WINNIPEG'),
     address: "1530 Dakota St, Unit 4001, Winnipeg, MB",
     phone: process.env.WINNIPEG_PHONE || "204-255-4055",
-    hours: process.env.WINNIPEG_HOURS || "Mon-Wed 11am-1am · Thu-Sun 11am-3am",
+    hours: process.env.WINNIPEG_HOURS || "Every day 11am-12am",
     onlinePayments: true,   // on once its Clover keys (merchant ID, API token, Ecommerce keys) are set on Railway
     cloverPublicKey: envTrim('CLOVER_PUBLIC_KEY_WINNIPEG'),
     cloverPrivateKey: envTrim('CLOVER_PRIVATE_KEY_WINNIPEG'),
@@ -795,7 +795,8 @@ function signageMenuData(sections, soldOutIds) {
 }
 
 // Store hours (same as the ordering page): [open, close] in hours, close past 24 = after midnight
-const STORE_HOURS = { default: { 0: [11, 27], 1: [11, 25], 2: [11, 25], 3: [11, 25], 4: [11, 27], 5: [11, 27], 6: [11, 27] },
+const STORE_HOURS = { default: { 0: [11, 24], 1: [11, 24], 2: [11, 24], 3: [11, 24], 4: [11, 24], 5: [11, 24], 6: [11, 24] },
+  'albert-st': { 0: [11, 24], 1: [11, 24], 2: [11, 24], 3: [11, 24], 4: [11, 25], 5: [11, 25], 6: [11, 25] },
   'regina-beach': { 0: [11, 22], 1: [11, 22], 2: [11, 22], 3: [11, 22], 4: [11, 22], 5: [11, 22], 6: [11, 22] } };
 function storeLocalNow(loc) {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: locTz(LOCATIONS[loc]), year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' })
