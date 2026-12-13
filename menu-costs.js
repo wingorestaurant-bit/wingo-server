@@ -52,11 +52,11 @@ const ING = {
   syrupL: [14.00, 0.75, 'L', 'Drink syrup, $14 per 750 ml bottle'],
   cocoL: [24.70, 4.8, 'L', 'Coconut milk, 12 × 400 ml'],
   limeL: [27.76, 5.28, 'L', 'ReaLime lime juice, 12 × 440 ml'],
-  // Not on the Pratts invoice yet: price 0 until the owner types the case price on the dashboard.
+  // Owner's prices (Dec 2026); bacon and green onions not priced yet: price 0 until the owner types it on the dashboard.
   // An item whose main ingredient has no price uses the "other food %" instead of a recipe.
-  empanadaPc: [0, 1, 'piece', 'Empanadas'],
-  springRollPc: [0, 1, 'piece', 'Spring rolls'],
-  dumplingPc: [0, 1, 'piece', 'Dumplings'],
+  empanadaPc: [36.00, 88, 'piece', 'Empanadas, 2 × 5.5 lb (about 88 at 2 oz each, count to confirm)'],
+  springRollPc: [25.00, 100, 'piece', 'Spring rolls, 100 pc'],
+  dumplingPc: [20.49, 125, 'piece', 'Dumplings, 2.5 kg (about 125 at 20 g each, count to confirm)'],
   baconLb: [0, 1, 'lb', 'Bacon bits'],
   greenOnion: [0, 1, 'bunch', 'Green onions'],
 };
