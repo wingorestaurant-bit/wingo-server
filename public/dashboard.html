@@ -476,6 +476,7 @@ body.report #alerts{display:none;}
       <div id="r-note"></div>
       <div class="kpis" id="r-kpis"></div>
       <div class="panel" style="margin-bottom:1rem;"><div class="ph"><div><div class="pt" id="r-chart-t">DAY BY DAY</div><div class="ps" id="r-chart-s"></div></div><div class="legend" id="r-leg"></div></div><div class="pb" id="r-chart"></div></div>
+      <div class="panel" style="margin-bottom:1rem;" id="r-foodwrap"><div class="ph"><div><div class="pt">FOOD COST</div><div class="ps" id="r-food-s">This store, these dates</div></div></div><div class="pb" id="r-food"></div></div>
       <div class="panel" style="margin-bottom:1rem;" id="r-storewrap"><div class="ph"><div class="pt">BY STORE</div><div class="ps">Whole period</div></div><div class="scroll"><table class="tbl" id="r-stores"></table></div></div>
       <div class="row r2e" id="r-mixwrap">
         <div class="panel"><div class="ph"><div class="pt">HOW IT WAS PAID</div><div class="ps">Incl. tax, after refunds</div></div><div class="pb" id="r-tender"></div></div>
@@ -1077,7 +1078,15 @@ function renderReport(){
   k+=kpi('Website sales',money2(W.cur.sales),'y',`${chg(R.vs.web,word)}<br>Previous ${money(W.prev.sales)}`)+kpi('Website orders',num(W.cur.orders),'g',`${chg(R.vs.webOrders,word)}<br>Avg ${money2(W.cur.aov)}`)+
     kpi('Wings sold online',num(W.cur.wings),'r',`${chg(pctOf(W.cur.wings,W.prev.wings),word)}`)+kpi('Pay at pickup',money2(W.cur.payAtPickup),'y',`${W.cur.unpaidCount} orders · ${money2(W.cur.paidOnline)} paid online`)+
     kpi('Website customers',num(W.customers.count),'p',`${W.customers.repeat} ordered 2+ times`)+kpi('Discounts given',money2(W.cur.discounts),'r','Website orders');
+  const F=R.food;
+  if(F&&!F.error&&F.sales)k+=kpi('Food cost',F.pct!==null?F.pct+'%':'—',F.pct<=32?'g':F.pct<=38?'y':'r',`${money2(F.food)} of ${money(F.sales)} sold<br>You keep ${money(F.keep)}`);
   $('r-kpis').innerHTML=k;
+  // food cost
+  $('r-food-s').textContent=`${R.storeName} · ${R.days===1?fmtKey(R.from):fmtKey(R.from)+' – '+fmtKey(R.to)} · ${SRC_ITEMS[W.itemsSource]||'Website orders'}`;
+  $('r-food').innerHTML=!F?'<div class="empty">Food cost isn\'t available yet. Refresh in a minute.</div>':F.error?`<div class="empty">${esc(F.error)}</div>`:!F.sales?'<div class="empty">No items sold in this period.</div>':
+    `<div class="kpis" style="margin-bottom:.7rem;">${kpi('Food cost',F.pct!==null?F.pct+'%':'—',F.pct<=32?'g':F.pct<=38?'y':'r','Of item sales, before tax')+kpi('Food spent',money2(F.food),'r',`On ${money(F.sales)} of items`)+kpi('You keep',money2(F.keep),'g','Before staff, rent and app fees')+kpi('Recipe-costed',F.coverage+'%','b',`The rest at your other food % (${F.otherPct}%)`)}</div>`+
+    (F.top&&F.top.length?`<div class="scroll"><table class="tbl"><tr><th>Biggest food costs</th><th>Sold</th><th>Sales</th><th>Food</th><th>Cost %</th></tr>`+F.top.map(t=>`<tr><td class="nm">${esc(t.name)}</td><td>${num(t.qty)}</td><td>${money(t.sales)}</td><td>${money(t.food)}</td><td><b class="${t.pct<=32?'g':t.pct<=38?'y':'r'}">${t.pct}%</b></td></tr>`).join('')+'</table></div>':'')+
+    `<div class="note">Same costs as Menu &amp; Deals: each item's recipe from the Pratts invoice (food + sauce + oil + packaging). Items without a recipe use your other food % from Plan &amp; Goals.${F.skipped?` ${money(F.skipped)} of lines marked "skip" left out.`:''}</div>`;
   // chart
   const useAll=A.enabled;
   $('r-chart-t').textContent=useAll?'ALL SALES DAY BY DAY':'WEBSITE SALES DAY BY DAY';

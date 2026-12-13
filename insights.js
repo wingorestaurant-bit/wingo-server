@@ -282,7 +282,7 @@ module.exports = function setupInsights(ctx) {
     web.hourLabels = hl;
 
     // all sales (Clover)
-    let allS = { enabled: false };
+    let allS = { enabled: false }, foodLines = null;
     if (cloverSales && cloverSales.range) {
       // While the background fill runs, answer from what's saved; a long period reads only a few days now so the page answers quickly
       const R2 = await cloverSales.range(prevFrom, to, stores, rangeFill ? 0 : (n > 92 ? 15 : 90));
@@ -298,14 +298,18 @@ module.exports = function setupInsights(ctx) {
         }
         // items and deals sold: every Clover ticket where Clover has the day, website orders otherwise
         { const keys = Array.from({ length: n }, (_, i) => addDays(from, i)), IL = itemLines({ byDay: R2.byDay }, cur, stores, () => keys);
-          web.items = lineItems(IL.lines, 15); web.deals = lineDeals(IL.lines); web.itemsSource = IL.source;
+          web.items = lineItems(IL.lines, 15); web.deals = lineDeals(IL.lines); web.itemsSource = IL.source; foodLines = IL.lines;
           const FLr = lineFlavours({ byDay: R2.byDay }, cur, stores, () => keys, 12); web.flavours = FLr.list; web.flavoursSource = FLr.source; }
         // keep filling any days Clover hasn't given us yet, in the background, so the next look is complete
         // (the asked-for period first, then the period before it that the comparison uses)
         if (R2.missing.length && !rangeFill) { rangeFill = cloverSales.range(from, to, stores, 1200).then(() => cloverSales.range(prevFrom, prevTo, stores, 1200)).catch(() => {}).finally(() => { rangeFill = null; }); }
       } else allS = { enabled: false, status: R2.status || {} };
     }
-    return { success: true, store: store || 'all', storeName: store && store !== 'all' ? shortName(store) : 'All stores', stores: stores.map(l => ({ id: l, name: shortName(l) })),
+    // food cost for this store and these dates: every item's recipe cost (set by command-extras.js), the rest at the other food %
+    if (!foodLines) foodLines = cur.flatMap(r => (r.o.items || []).map(it => { const q = Number(it.qty) || 1; return { name: it.name, id: it.id, qty: q, sales: (Number(it.price) || 0) * q }; }));
+    let food = null;
+    if (API.foodCost) { try { food = await API.foodCost(foodLines); } catch (e) { food = { error: e.message }; } }
+    return { success: true, food, store: store || 'all', storeName: store && store !== 'all' ? shortName(store) : 'All stores', stores: stores.map(l => ({ id: l, name: shortName(l) })),
       from, to, days: n, prevFrom, prevTo, web, allSales: allS,
       vs: { web: pct(web.cur.sales, web.prev.sales), webOrders: pct(web.cur.orders, web.prev.orders), all: allS.enabled && !allS.prevMissing && !allS.missing.length ? pct(allS.cur.net, allS.prev.net) : null } };
   }
@@ -680,6 +684,7 @@ module.exports = function setupInsights(ctx) {
   setInterval(() => liveAlerts().catch(e => console.warn('Live alerts:', e.message)), 5 * 60e3);
   setTimeout(() => nightly().catch(() => {}), 60e3);
 
-  return { compute, report, helpers: { round2, STORES, tzOf, shortName, local, bizKey, bizMins, addDays, dowOf, wingsIn, baseName, dealOf, custKey, custName,
+  const API = { compute, report, foodCost: null, helpers: { round2, STORES, tzOf, shortName, local, bizKey, bizMins, addDays, dowOf, wingsIn, baseName, dealOf, custKey, custName,
     discountOf, sales, unpaid, kitchenMins, median, pct, PROJ, aggItems, aggDeals } };
+  return API;
 };
