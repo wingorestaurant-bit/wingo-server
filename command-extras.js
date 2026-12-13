@@ -85,8 +85,8 @@ module.exports = function setupCommandExtras(ctx) {
 
   // ── owner settings ──
   // wings: Pratts, Nov 2026 ($166.99 / 40 lb box = 35 orders of 9 wings = 315 wings, so 7.875 wings per lb)
-  // Wings: $141.99 a case = 48 full orders of 9 = 432 wings ($0.329 a wing). Shown per lb at 9 wings a lb (2.958 × ... = same cost per wing).
-  const DEFAULT_COSTS = { wingLb: 2.958, wingsPerLb: 9, foodPct: 30, packPerOrder: 0.30, appFeePct: 25 };
+  // Wings: $141.99 a case = 43 full orders of 9 = 387 wings ($0.367 a wing), shown per lb at 9 wings a lb ($3.302 a lb).
+  const DEFAULT_COSTS = { wingLb: 3.302, wingsPerLb: 9, foodPct: 30, packPerOrder: 0.30, appFeePct: 25 };
   async function settings() {
     const db = await connectDB();
     const d = db ? await db.collection('settings').findOne({ key: 'command_center' }) : null;
