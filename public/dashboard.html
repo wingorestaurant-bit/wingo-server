@@ -212,7 +212,7 @@ body.report #alerts{display:none;}
 .hrlab{display:flex;gap:3px;font-size:.62rem;color:var(--muted);margin-top:3px;}.hrlab span{flex:1;text-align:center;}
 .xbtn{background:none;border:0;color:var(--muted);cursor:pointer;font-size:.9rem;padding:0 .2rem;}
 .ghost{background:none;border:1px solid var(--border2);color:var(--text);padding:.4rem .8rem;border-radius:5px;font-family:var(--fh);font-size:.72rem;letter-spacing:1px;text-transform:uppercase;cursor:pointer;}
-#ing-form input,#ex-form input{background:var(--surface2);border:1px solid var(--border2);color:var(--text);border-radius:5px;padding:.45rem .55rem;font-size:1rem;}
+#ing-form input,#ex-form input,#por-form input{background:var(--surface2);border:1px solid var(--border2);color:var(--text);border-radius:5px;padding:.45rem .55rem;font-size:1rem;}
 .ingbox summary{list-style:none;}
 </style>
 </head>
@@ -461,6 +461,10 @@ body.report #alerts{display:none;}
           <div class="ps" style="margin:.4rem 0 .6rem;">Type the case price and how many units come in a case, straight from your supplier invoice. Every item, deal and food cost % on the dashboard uses these. Clear both boxes to go back to the first Pratts invoice price. Wings use the "Raw wings $ per lb" above.</div>
           <div class="scroll"><table class="tbl" id="ing-form"></table></div>
           <div class="dst" style="margin-top:.8rem;">Per order</div><div class="mform" id="ex-form"></div>
+        </details>
+        <details class="ingbox" style="margin-top:.6rem;"><summary class="dst" style="cursor:pointer;">▸ Portions: how much goes in each order (tap to open)</summary>
+          <div class="ps" style="margin:.4rem 0 .6rem;">How many wings, pieces, lb, oz or cups go into one order of each item and deal. Change a number to match what your kitchen really serves; the food cost of that item (and every deal built on it) follows. Grey numbers are the current recipe.</div>
+          <div class="scroll"><table class="tbl" id="por-form"></table></div>
         </details>
         <div class="dst" style="margin-top:1rem;">Average hourly wage per store (with extras)</div><div class="mform" id="w-form"></div>
         <div class="dst" style="margin-top:1rem;">Fixed costs per month per store (rent, utilities, insurance, phone, loan…)</div><div class="mform" id="fx-form"></div>
@@ -815,7 +819,7 @@ function fillForms(){
   $('w-form').innerHTML=stores.map(([l,n])=>`<label>${esc(n)} $/h<input type="number" data-w="${l}" min="0" step="0.25" inputmode="decimal" value="${S.wages[l]??''}"></label>`).join('');
   $('fx-form').innerHTML=stores.map(([l,n])=>`<label>${esc(n)} $/month<input type="number" data-fx="${l}" min="0" step="50" inputmode="decimal" value="${(S.fixed||{})[l]??''}"></label>`).join('');
   ['wingLb','wingsPerLb','foodPct','packPerOrder','appFeePct'].forEach(k=>{const v=S.costs[k];$('k-'+k).value=v===null||v===undefined?'':v;});
-  fillIngredients();
+  fillIngredients();fillPortions();
   const cs=$('c-store');if(cs.options.length<2)stores.forEach(([l,n])=>{const o=document.createElement('option');o.value=l;o.textContent=n;cs.appendChild(o);});
 }
 function fillIngredients(){const I=X.ingredients;if(!I){$('ing-form').innerHTML='<tr><td class="flat">Loading…</td></tr>';return;}
@@ -824,11 +828,21 @@ function fillIngredients(){const I=X.ingredients;if(!I){$('ing-form').innerHTML=
     <td><input type="number" data-ingq="${r.key}" min="0" step="any" inputmode="decimal" value="${r.qty}" style="width:6.5em" oninput="ingPer('${r.key}')"></td>
     <td id="ingper-${r.key}" style="white-space:nowrap">$${r.per.toFixed(3)} / ${esc(r.unit)}</td></tr>`).join('');
   $('ex-form').innerHTML=I.extra.map(e=>`<label>${esc(e.what)} (${esc(e.unit)})<input type="number" data-ex="${e.key}" min="0" step="any" inputmode="decimal" value="${e.value}" placeholder="${e.def}"></label>`).join('');}
+const POR_CAT={wings:'Wings',boneless:'Boneless',ribs:'Ribs',chickenfingers:'Chicken fingers',burgers:'Burgers',combos:'Combos',sides:'Sides',loaded:'Loaded Affairs',salads:'Salads',platters:'Platters',midnight:'Midnight Ecstasy (desserts)',drinks:'Drinks',deals:'Deals',extras:'Extras (Clover only)'};
+function fillPortions(){const P=X.ingredients&&X.ingredients.portions;if(!P){$('por-form').innerHTML='';return;}
+  const cats=[...new Set(P.map(r=>r.cat))];let h='<tr><th>Item</th><th>What goes in one order</th><th>Food cost</th></tr>';
+  for(const c of cats){h+=`<tr><td colspan="3" class="dst" style="padding-top:.9rem;">${esc(POR_CAT[c]||c)}</td></tr>`;
+    h+=P.filter(r=>r.cat===c).map(r=>{const pc=r.price?Math.round(r.cost/r.price*100):null,ch=r.parts.some(x=>x.changed);
+      return `<tr><td class="nm">${esc(r.name)}${ch?' <span class="pill" style="background:rgba(245,168,0,.15);color:var(--yellow);">changed</span>':''}<div class="ps">$${r.price.toFixed(2)}</div></td>
+      <td><div style="display:flex;flex-wrap:wrap;gap:.35rem .8rem;">${r.parts.map(x=>`<label style="display:flex;align-items:center;gap:.35rem;font-size:.82rem;white-space:nowrap;"><input type="number" data-por="${r.key}|${x.k}" min="0" step="any" inputmode="decimal" value="${x.qty}" style="width:4.6em"><span>${esc(x.unit)} ${esc(x.name)}${x.changed?` <span class="ps">(was ${x.def})</span>`:''}</span></label>`).join('')}</div></td>
+      <td style="white-space:nowrap">$${r.cost.toFixed(2)}${pc!==null?`<div class="ps ${pc<=32?'g':pc<=38?'y':'r'}">${pc}%</div>`:''}</td></tr>`;}).join('');}
+  $('por-form').innerHTML=h;}
 function ingPer(k){const p=Number(document.querySelector(`[data-ingp="${k}"]`).value),q=Number(document.querySelector(`[data-ingq="${k}"]`).value),r=(X.ingredients.ing.find(x=>x.key===k)||{});$('ingper-'+k).textContent=p>0&&q>0?`$${(p/q).toFixed(3)} / ${r.unit||''}`:'invoice price';}
 async function saveGoals(){const g={month:X.goals.month,all:$('g-all').value};document.querySelectorAll('[data-g]').forEach(i=>g[i.dataset.g]=i.value);
   try{await api('/api/command/settings',{goals:g});$('g-msg').textContent='Saved ✓';loadExtras(true);}catch(e){$('g-msg').textContent=e.message;}}
 async function saveCosts(){const c={},w={};['wingLb','wingsPerLb','foodPct','packPerOrder','appFeePct'].forEach(k=>c[k]=$('k-'+k).value);
-  if(X.ingredients){c.ing={};document.querySelectorAll('[data-ingp]').forEach(i=>{const k=i.dataset.ingp;c.ing[k]=[i.value,document.querySelector(`[data-ingq="${k}"]`).value];});c.extra={};document.querySelectorAll('[data-ex]').forEach(i=>c.extra[i.dataset.ex]=i.value);}document.querySelectorAll('[data-w]').forEach(i=>w[i.dataset.w]=i.value);const fx={};document.querySelectorAll('[data-fx]').forEach(i=>fx[i.dataset.fx]=i.value);
+  if(X.ingredients){c.ing={};document.querySelectorAll('[data-ingp]').forEach(i=>{const k=i.dataset.ingp;c.ing[k]=[i.value,document.querySelector(`[data-ingq="${k}"]`).value];});c.extra={};document.querySelectorAll('[data-ex]').forEach(i=>c.extra[i.dataset.ex]=i.value);
+    c.portions={};document.querySelectorAll('[data-por]').forEach(i=>{const [key,k]=i.dataset.por.split('|');(c.portions[key]||(c.portions[key]={}))[k]=i.value;});}document.querySelectorAll('[data-w]').forEach(i=>w[i.dataset.w]=i.value);const fx={};document.querySelectorAll('[data-fx]').forEach(i=>fx[i.dataset.fx]=i.value);
   try{await api('/api/command/settings',{costs:c,wages:w,fixed:fx});$('k-msg').textContent='Saved ✓ · food costs update in about 30 seconds';setTimeout(()=>loadExtras(true),1500);}catch(e){$('k-msg').textContent=e.message;}}
 
 function renderAlerts(){

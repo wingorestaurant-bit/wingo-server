@@ -666,7 +666,7 @@ module.exports = function setupCommandExtras(ctx) {
       refunds: refunds(ser.S),
       labour: await safe(() => labour(ser.S, cfg.wages)),
       margins: margins(rows28, cfg.costs),
-      ingredients: MC.ingredients(cfg.costs),
+      ingredients: { ...MC.ingredients(cfg.costs), portions: MC.portions(cfg.costs) },
       ...(await (async () => {
         try { const lines = menuLines(ser); return { menu: MC.table(lines, cfg.costs, ALIASES), profit: await safe(() => profit(ser, cfg, lines)) }; }
         catch (e) { return { menu: { error: e.message }, profit: { error: e.message } }; }
@@ -716,6 +716,11 @@ module.exports = function setupCommandExtras(ctx) {
       if (b.costs.extra && typeof b.costs.extra === 'object') { const ex = { ...(c.extra || {}) };
         for (const [k, v] of Object.entries(b.costs.extra)) { if (!(k in MC.EXTRA)) continue; const n = num(v, 0, 100); if (n !== null && n !== MC.EXTRA[k]) ex[k] = n; else delete ex[k]; }
         c.extra = ex; }
+      // portions: how much of each part goes in one order (menu-costs.js recipes); default amount = not stored
+      if (b.costs.portions && typeof b.costs.portions === 'object') { const cat = MC.catalog({ ...c, portions: {} }), por = {};
+        for (const [key, parts] of Object.entries(b.costs.portions)) { const it = cat[key]; if (!it || !parts || typeof parts !== 'object') continue;
+          for (const [k, def] of it.base.parts) { if (!(k in parts)) continue; const n = num(parts[k], 0, 1000); if (n !== null && Math.abs(n - def) > 1e-9) (por[key] || (por[key] = {}))[k] = n; } }
+        c.portions = por; }
       set.costs = c; }
     if (b.wages) { const w = { ...cur.wages }; for (const l of STORES()) if (l in b.wages) w[l] = num(b.wages[l], 0, 200); set.wages = w; }
     if (b.royalty) { const r = { ...cur.royalty }; for (const l of STORES()) if (l in b.royalty) r[l] = num(b.royalty[l], 0, 50); set.royalty = r; }
