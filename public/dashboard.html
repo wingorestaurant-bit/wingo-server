@@ -451,8 +451,8 @@ body.report #alerts{display:none;}
       </div>
       <div class="panel"><div class="ph"><div><div class="pt">COSTS &amp; WAGES</div><div class="ps">Used for food cost, deal profit and labour %. Only you see these.</div></div></div><div class="pb">
         <div class="mform">
-          <label>Raw wings $ per lb<input type="number" id="k-wingLb" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 4.20"></label>
-          <label>Wings per lb<input type="number" id="k-wingsPerLb" min="1" step="any" inputmode="decimal" placeholder="7.875"></label>
+          <label>Raw wings $ per lb<input type="number" id="k-wingLb" min="0" step="0.01" inputmode="decimal" placeholder="2.96"></label>
+          <label>Wings per lb<input type="number" id="k-wingsPerLb" min="1" step="any" inputmode="decimal" placeholder="9"></label>
           <label>Other food cost %<input type="number" id="k-foodPct" min="0" max="100" step="1" inputmode="decimal" placeholder="30"></label>
           <label>Packaging $ per order<input type="number" id="k-packPerOrder" min="0" step="0.05" inputmode="decimal" placeholder="0.75"></label>
           <label>Delivery app fee %<input type="number" id="k-appFeePct" min="0" max="60" step="1" inputmode="decimal" placeholder="25"></label>
@@ -823,10 +823,10 @@ function fillForms(){
   const cs=$('c-store');if(cs.options.length<2)stores.forEach(([l,n])=>{const o=document.createElement('option');o.value=l;o.textContent=n;cs.appendChild(o);});
 }
 function fillIngredients(){const I=X.ingredients;if(!I){$('ing-form').innerHTML='<tr><td class="flat">Loading…</td></tr>';return;}
-  $('ing-form').innerHTML=`<tr><th>Ingredient</th><th>Case price $</th><th>Units per case</th><th>Cost per unit</th></tr>`+I.ing.map(r=>`<tr><td class="nm">${esc(r.what)}${r.changed?' <span class="pill" style="background:rgba(245,168,0,.15);color:var(--yellow);">changed</span>':''}<div class="ps">Invoice: $${r.def[0]} for ${r.def[1]} ${esc(r.unit)}</div></td>
+  $('ing-form').innerHTML=`<tr><th>Ingredient</th><th>Case price $</th><th>Units per case</th><th>Cost per unit</th></tr>`+I.ing.map(r=>`<tr><td class="nm">${esc(r.what)}${r.changed?' <span class="pill" style="background:rgba(245,168,0,.15);color:var(--yellow);">changed</span>':''}<div class="ps">${r.def[0]>0?`Invoice: $${r.def[0]} for ${r.def[1]} ${esc(r.unit)}`:'<b class="y">Not priced yet: type the case price and units from your invoice</b>'}</div></td>
     <td><input type="number" data-ingp="${r.key}" min="0" step="0.01" inputmode="decimal" value="${r.price}" style="width:7.5em" oninput="ingPer('${r.key}')"></td>
     <td><input type="number" data-ingq="${r.key}" min="0" step="any" inputmode="decimal" value="${r.qty}" style="width:6.5em" oninput="ingPer('${r.key}')"></td>
-    <td id="ingper-${r.key}" style="white-space:nowrap">$${r.per.toFixed(3)} / ${esc(r.unit)}</td></tr>`).join('');
+    <td id="ingper-${r.key}" style="white-space:nowrap">${r.unpriced?'—':`$${r.per.toFixed(3)} / ${esc(r.unit)}`}</td></tr>`).join('');
   $('ex-form').innerHTML=I.extra.map(e=>`<label>${esc(e.what)} (${esc(e.unit)})<input type="number" data-ex="${e.key}" min="0" step="any" inputmode="decimal" value="${e.value}" placeholder="${e.def}"></label>`).join('');}
 const POR_CAT={wings:'Wings',boneless:'Boneless',ribs:'Ribs',chickenfingers:'Chicken fingers',burgers:'Burgers',combos:'Combos',sides:'Sides',loaded:'Loaded Affairs',salads:'Salads',platters:'Platters',midnight:'Midnight Ecstasy (desserts)',drinks:'Drinks',deals:'Deals',extras:'Extras (Clover only)'};
 function fillPortions(){const P=X.ingredients&&X.ingredients.portions;if(!P){$('por-form').innerHTML='';return;}
