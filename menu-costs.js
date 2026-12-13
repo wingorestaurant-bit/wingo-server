@@ -22,12 +22,12 @@ const ING = {
   curlyLb: [65.35, 24, 'lb', 'Spiral spicy fries, 6 × 4 lb'],
   bitesLb: [58.19, 30, 'lb', 'Potato bites, 6 × 5 lb'],
   ringsLb: [84.14, 19.84, 'lb', 'Onion rings, 6 × 1.5 kg'],
-  mozzaPc: [47.95, 80, 'stick', 'Mozza sticks, 5 lb (about 80)'],
+  mozzaPc: [47.95, 67, 'stick', 'Mozza sticks, 5 lb (1.2 oz each = 67)'],
   picklePc: [66.39, 160, 'spear', 'Pickle spears, 4 × 4 lb (about 40 a bag)'],
   popperPc: [41.79, 120, 'piece', 'Jalapeño poppers, 2 × 60'],
   caulLb: [60.95, 12, 'lb', 'Cauliflower bites, 6 × 2 lb'],
-  macPc: [132.35, 288, 'piece', 'Mac & cheese wedges, 6 × 3 lb (about 48 a bag)'],
-  perogyPc: [22.55, 300, 'piece', 'Mini perogies, 2 × 2.5 kg (about 150 a bag)'],
+  macPc: [132.35, 360, 'piece', 'Mac & cheese wedges, 6 × 3 lb (0.8 oz each = 360)'],
+  perogyPc: [20.49, 147, 'piece', 'Mini perogies, 2.5 kg (0.6 oz each = 147)'],
   corndog: [122.74, 120, 'each', 'Pogo corn dogs, 6 × 20'],
   cookie: [68.12, 128, 'each', 'Cookie dough, 128 × 2 oz'],
   oreo: [140.75, 500, 'cookie', 'Oreo, 250 × 2-packs'],
@@ -54,9 +54,9 @@ const ING = {
   limeL: [27.76, 5.28, 'L', 'ReaLime lime juice, 12 × 440 ml'],
   // Owner's prices (Dec 2026); bacon and green onions not priced yet: price 0 until the owner types it on the dashboard.
   // An item whose main ingredient has no price uses the "other food %" instead of a recipe.
-  empanadaPc: [36.00, 88, 'piece', 'Empanadas, 2 × 5.5 lb (about 88 at 2 oz each, count to confirm)'],
+  empanadaPc: [36.00, 176, 'piece', 'Empanadas, 2 × 5.5 lb (1 oz each = 176)'],
   springRollPc: [25.00, 100, 'piece', 'Spring rolls, 100 pc'],
-  dumplingPc: [20.49, 125, 'piece', 'Dumplings, 2.5 kg (about 125 at 20 g each, count to confirm)'],
+  dumplingPc: [64.00, 176, 'piece', 'Dumplings, 4 kg (0.8 oz each = 176)'],
   baconLb: [0, 1, 'lb', 'Bacon bits'],
   greenOnion: [0, 1, 'bunch', 'Green onions'],
 };
