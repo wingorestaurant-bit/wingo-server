@@ -102,8 +102,8 @@ const RECIPES = {
 const SIZE_WORDS = { m3: ['1', '6', '12'] };
 // Deals (not menu items), with the price customers pay
 const DEALS = [
-  { key: 'bogo-boneless', name: 'Boneless BOGO (2nd 50% off)', price: 20.99, recipe: () => mul(RECIPES.b2[0], 2) },
-  { key: 'bogo-ribs', name: 'Ribs BOGO (2nd 50% off)', price: 20.99, recipe: () => mul(RECIPES.r2[0], 2) },
+  { key: 'bogo-boneless', name: 'Boneless BOGO (2nd 50% off)', price: 20.99, recipe: P => mul(P('b2:0', RECIPES.b2[0]), 2) },
+  { key: 'bogo-ribs', name: 'Ribs BOGO (2nd 50% off)', price: 20.99, recipe: P => mul(P('r2:0', RECIPES.r2[0]), 2) },
   { key: '3for30', name: 'Friday 3 for $30 (3 orders wings)', price: 30, recipe: () => R([['wing', 27], ['sauce', 3]], 3) },
   { key: 'sun89', name: '89¢ Sunday wings (10 wings)', price: 8.90, recipe: () => R([['wing', 10], ['sauce', 1]]) },
   { key: 'lunch', name: 'Lunch deal (half wings + small fries)', price: 10, recipe: () => R([['wing', 5], ['sauce', 1], ['friesLb', 0.5]], 2) },
@@ -157,17 +157,38 @@ const RULES = [
 ];
 const COUNT = { half: 1, '1': 2, full: 2, single: 2, '2': 3, double: 3, '3': 4, '4': 5, '5': 6 };
 
+// The owner can change any ingredient's case price and units per case, and the per-order extras, on the dashboard
+// (Plan & Goals → Costs & Wages). Saved in settings 'command_center' as costs.ing { key: [price, units] } and costs.extra.
+const ingOf = (k, C) => { const o = C && C.ing && C.ing[k]; const d = ING[k]; if (!d) return null; return o && o[0] > 0 && o[1] > 0 ? [o[0], o[1], d[2], d[3]] : d; };
+const ex = (C, k) => { const v = C && C.extra && C.extra[k]; return typeof v === 'number' && v >= 0 ? v : EXTRA[k]; };
+const EXTRA_INFO = { sauceOz: ['oz', 'Sauce cup per order'], dipOz: ['oz', 'Dip cup'], oil: ['$', 'Fryer oil per fried item'], pack: ['$', 'Packaging per container'], pop: ['$', 'Can of pop'], pop2L: ['$', '2 L pop'] };
+// Everything the owner can edit, with the price in use now and the invoice default
+function ingredients(C) {
+  const r2 = n => Math.round(n * 1000) / 1000;
+  return {
+    ing: Object.entries(ING).filter(([k]) => k !== 'wing').map(([k, d]) => { const u = ingOf(k, C); return { key: k, what: d[3], unit: d[2], price: u[0], qty: u[1], def: [d[0], d[1]], changed: u !== d,
+      per: r2(u[0] / u[1]) }; }),
+    extra: Object.entries(EXTRA).map(([k, v]) => ({ key: k, unit: EXTRA_INFO[k][0], what: EXTRA_INFO[k][1], value: ex(C, k), def: v, changed: ex(C, k) !== v })),
+  };
+}
+
+// Portions the owner changed (Plan & Goals → Portions): costs.portions { 'b2:0': { bonelessPc: 10 }, '3for30': { wing: 27 } }
+const withPortions = (key, rec, C) => { const o = C && C.portions && C.portions[key]; if (!o) return rec;
+  return { ...rec, parts: rec.parts.map(([k, q]) => [k, typeof o[k] === 'number' && o[k] >= 0 ? o[k] : q]) }; };
+const PART_UNIT = k => k === 'sauce' || k === 'dip' ? 'cup' : k === 'pop' ? 'can' : k === 'pop2L' ? 'bottle' : k.endsWith('L') ? 'oz' : (ING[k] ? ING[k][2] : '');
+const PART_NAME = k => ({ sauce: 'Sauce cups', dip: 'Dip cups', pop: 'Cans of pop', pop2L: '2 L pop', wing: 'Wings' })[k] || (ING[k] ? ING[k][3].split(',')[0] : k);
+
 module.exports = function menuCosts({ siteMenu }) {
   const unit = (k, C) => {
     if (k === 'wing' && C && C.wingLb && C.wingsPerLb) return C.wingLb / C.wingsPerLb;
-    if (k === 'sauce') return EXTRA.sauceOz * unit('sauceL');   // unit('…L') is already per oz
-    if (k === 'dip') return EXTRA.dipOz * unit('ranchL');
-    if (k === 'pop') return EXTRA.pop;
-    if (k === 'pop2L') return EXTRA.pop2L;
-    const i = ING[k]; if (!i) return 0;
+    if (k === 'sauce') return ex(C, 'sauceOz') * unit('sauceL', C);   // unit('…L') is already per oz
+    if (k === 'dip') return ex(C, 'dipOz') * unit('ranchL', C);
+    if (k === 'pop') return ex(C, 'pop');
+    if (k === 'pop2L') return ex(C, 'pop2L');
+    const i = ingOf(k, C); if (!i) return 0;
     return i[0] / i[1] * (k.endsWith('L') ? OZ : 1);   // liquids are used by the ounce
   };
-  const costOfRecipe = (r, C) => r.parts.reduce((s, [k, q]) => s + q * unit(k, C), 0) + r.oil * EXTRA.oil + r.pack * EXTRA.pack;
+  const costOfRecipe = (r, C) => r.parts.reduce((s, [k, q]) => s + q * unit(k, C), 0) + r.oil * ex(C, 'oil') + r.pack * ex(C, 'pack');
   const r2 = n => Math.round(n * 100) / 100;
 
   let idxCache = null;
@@ -189,10 +210,17 @@ module.exports = function menuCosts({ siteMenu }) {
   // Every key that has a cost: 'id:size', deal keys and extra keys
   function catalog(C) {
     const idx = menuIndex(), out = {};
-    for (const e of idx.items) (RECIPES[e.id] || []).forEach((rec, s) => { if (e.prices[s] !== undefined) out[`${e.id}:${s}`] = { key: `${e.id}:${s}`, name: labelOf(e, s), cat: e.cat, price: e.prices[s], cost: costOfRecipe(rec, C) }; });
-    for (const d of DEALS) out[d.key] = { key: d.key, name: d.name, cat: 'deals', price: d.price, cost: costOfRecipe(d.recipe(), C) };
-    for (const d of EXTRAS) out[d.key] = { key: d.key, name: d.name, cat: 'extras', price: d.price, cost: costOfRecipe(d.recipe(), C) };
+    const P = (key, rec) => withPortions(key, rec, C);
+    for (const e of idx.items) (RECIPES[e.id] || []).forEach((rec, s) => { const key = `${e.id}:${s}`; if (e.prices[s] !== undefined) out[key] = { key, name: labelOf(e, s), cat: e.cat, price: e.prices[s], cost: costOfRecipe(P(key, rec), C), base: rec, recipe: P(key, rec) }; });
+    for (const d of DEALS) { const base = d.recipe(k => RECIPES[k.split(':')[0]][+k.split(':')[1]]), rec = P(d.key, d.recipe(P)); out[d.key] = { key: d.key, name: d.name, cat: 'deals', price: d.price, cost: costOfRecipe(rec, C), base, recipe: rec }; }
+    for (const d of EXTRAS) { const rec = P(d.key, d.recipe()); out[d.key] = { key: d.key, name: d.name, cat: 'extras', price: d.price, cost: costOfRecipe(rec, C), base: d.recipe(), recipe: rec }; }
     return out;
+  }
+  // Every item's portions for the dashboard: what goes in one order, the default, and the cost of one order
+  function portions(C) {
+    const r2 = n => Math.round(n * 100) / 100, r3 = n => Math.round(n * 1000) / 1000;
+    return Object.values(catalog(C)).map(c => ({ key: c.key, name: c.name, cat: c.cat, price: r2(c.price), cost: r2(c.cost),
+      parts: c.base.parts.map(([k, q], i) => ({ k, name: PART_NAME(k), unit: PART_UNIT(k), def: r3(q), qty: r3(c.recipe.parts[i][1]), changed: Math.abs(c.recipe.parts[i][1] - q) > 1e-9 })) }));
   }
   // pick the size of a menu item from words in the name, else the price
   function sized(e, words, price) {
@@ -259,7 +287,7 @@ module.exports = function menuCosts({ siteMenu }) {
     const pctOf = (f, s) => (s ? Math.round(f / s * 1000) / 10 : null);
     return {
       rows: Object.values(rows).map(r => ({ ...r, sold: Math.round(r.sold * 10) / 10, sales: r2(r.sales), profit: r2(r.profit) })),
-      extras: EXTRA,
+      extras: { ...EXTRA, ...Object.fromEntries(Object.keys(EXTRA).map(k => [k, ex(C, k)])) },
       total: { sales: r2(tot.sales), matchedSales: r2(tot.matched), coverage: tot.sales - tot.skipped > 0 ? Math.round(tot.matched / (tot.sales - tot.skipped) * 100) : 0, foodCost: r2(tot.food), foodPct: pctOf(tot.food, tot.matched), skipped: r2(tot.skipped) },
       stores: Object.values(stores).map(st => ({ ...st, sales: r2(st.sales), matched: r2(st.matched), food: r2(st.food), skipped: r2(st.skipped), foodPct: pctOf(st.food, st.matched), coverage: st.sales - st.skipped > 0 ? Math.round(st.matched / (st.sales - st.skipped) * 100) : 0 })),
       unmatched: Object.values(unmatched).sort((a, b) => b.sales - a.sales).slice(0, 40).map(u => ({ norm: u.norm, name: u.name, sales: r2(u.sales), qty: Math.round(u.qty * 10) / 10, stores: Object.keys(u.stores) })),
@@ -276,5 +304,5 @@ module.exports = function menuCosts({ siteMenu }) {
     }
     return { food, matchedSales: m, sales: s };
   }
-  return { table, orderCost, matchLine, norm, cleanName, catalog, ING, EXTRA };
+  return { table, orderCost, matchLine, norm, cleanName, catalog, ING, EXTRA, ingredients, portions };
 };
