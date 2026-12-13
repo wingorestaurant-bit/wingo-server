@@ -212,6 +212,8 @@ body.report #alerts{display:none;}
 .hrlab{display:flex;gap:3px;font-size:.62rem;color:var(--muted);margin-top:3px;}.hrlab span{flex:1;text-align:center;}
 .xbtn{background:none;border:0;color:var(--muted);cursor:pointer;font-size:.9rem;padding:0 .2rem;}
 .ghost{background:none;border:1px solid var(--border2);color:var(--text);padding:.4rem .8rem;border-radius:5px;font-family:var(--fh);font-size:.72rem;letter-spacing:1px;text-transform:uppercase;cursor:pointer;}
+#ing-form input,#ex-form input{background:var(--surface2);border:1px solid var(--border2);color:var(--text);border-radius:5px;padding:.45rem .55rem;font-size:1rem;}
+.ingbox summary{list-style:none;}
 </style>
 </head>
 <body>
@@ -455,6 +457,11 @@ body.report #alerts{display:none;}
           <label>Packaging $ per order<input type="number" id="k-packPerOrder" min="0" step="0.05" inputmode="decimal" placeholder="0.75"></label>
           <label>Delivery app fee %<input type="number" id="k-appFeePct" min="0" max="60" step="1" inputmode="decimal" placeholder="25"></label>
         </div>
+        <details class="ingbox" style="margin-top:1rem;"><summary class="dst" style="cursor:pointer;">▸ Ingredient prices: boneless, ribs, fries, curds, sauces and everything else (tap to open)</summary>
+          <div class="ps" style="margin:.4rem 0 .6rem;">Type the case price and how many units come in a case, straight from your supplier invoice. Every item, deal and food cost % on the dashboard uses these. Clear both boxes to go back to the first Pratts invoice price. Wings use the "Raw wings $ per lb" above.</div>
+          <div class="scroll"><table class="tbl" id="ing-form"></table></div>
+          <div class="dst" style="margin-top:.8rem;">Per order</div><div class="mform" id="ex-form"></div>
+        </details>
         <div class="dst" style="margin-top:1rem;">Average hourly wage per store (with extras)</div><div class="mform" id="w-form"></div>
         <div class="dst" style="margin-top:1rem;">Fixed costs per month per store (rent, utilities, insurance, phone, loan…)</div><div class="mform" id="fx-form"></div>
         <button class="btn" style="margin-top:.7rem;font-size:1rem;padding:.7rem;" onclick="saveCosts()">SAVE COSTS</button><div class="ps" id="k-msg" style="margin-top:.5rem;"></div></div></div>
@@ -808,12 +815,21 @@ function fillForms(){
   $('w-form').innerHTML=stores.map(([l,n])=>`<label>${esc(n)} $/h<input type="number" data-w="${l}" min="0" step="0.25" inputmode="decimal" value="${S.wages[l]??''}"></label>`).join('');
   $('fx-form').innerHTML=stores.map(([l,n])=>`<label>${esc(n)} $/month<input type="number" data-fx="${l}" min="0" step="50" inputmode="decimal" value="${(S.fixed||{})[l]??''}"></label>`).join('');
   ['wingLb','wingsPerLb','foodPct','packPerOrder','appFeePct'].forEach(k=>{const v=S.costs[k];$('k-'+k).value=v===null||v===undefined?'':v;});
+  fillIngredients();
   const cs=$('c-store');if(cs.options.length<2)stores.forEach(([l,n])=>{const o=document.createElement('option');o.value=l;o.textContent=n;cs.appendChild(o);});
 }
+function fillIngredients(){const I=X.ingredients;if(!I){$('ing-form').innerHTML='<tr><td class="flat">Loading…</td></tr>';return;}
+  $('ing-form').innerHTML=`<tr><th>Ingredient</th><th>Case price $</th><th>Units per case</th><th>Cost per unit</th></tr>`+I.ing.map(r=>`<tr><td class="nm">${esc(r.what)}${r.changed?' <span class="pill" style="background:rgba(245,168,0,.15);color:var(--yellow);">changed</span>':''}<div class="ps">Invoice: $${r.def[0]} for ${r.def[1]} ${esc(r.unit)}</div></td>
+    <td><input type="number" data-ingp="${r.key}" min="0" step="0.01" inputmode="decimal" value="${r.price}" style="width:7.5em" oninput="ingPer('${r.key}')"></td>
+    <td><input type="number" data-ingq="${r.key}" min="0" step="any" inputmode="decimal" value="${r.qty}" style="width:6.5em" oninput="ingPer('${r.key}')"></td>
+    <td id="ingper-${r.key}" style="white-space:nowrap">$${r.per.toFixed(3)} / ${esc(r.unit)}</td></tr>`).join('');
+  $('ex-form').innerHTML=I.extra.map(e=>`<label>${esc(e.what)} (${esc(e.unit)})<input type="number" data-ex="${e.key}" min="0" step="any" inputmode="decimal" value="${e.value}" placeholder="${e.def}"></label>`).join('');}
+function ingPer(k){const p=Number(document.querySelector(`[data-ingp="${k}"]`).value),q=Number(document.querySelector(`[data-ingq="${k}"]`).value),r=(X.ingredients.ing.find(x=>x.key===k)||{});$('ingper-'+k).textContent=p>0&&q>0?`$${(p/q).toFixed(3)} / ${r.unit||''}`:'invoice price';}
 async function saveGoals(){const g={month:X.goals.month,all:$('g-all').value};document.querySelectorAll('[data-g]').forEach(i=>g[i.dataset.g]=i.value);
   try{await api('/api/command/settings',{goals:g});$('g-msg').textContent='Saved ✓';loadExtras(true);}catch(e){$('g-msg').textContent=e.message;}}
-async function saveCosts(){const c={},w={};['wingLb','wingsPerLb','foodPct','packPerOrder','appFeePct'].forEach(k=>c[k]=$('k-'+k).value);document.querySelectorAll('[data-w]').forEach(i=>w[i.dataset.w]=i.value);const fx={};document.querySelectorAll('[data-fx]').forEach(i=>fx[i.dataset.fx]=i.value);
-  try{await api('/api/command/settings',{costs:c,wages:w,fixed:fx});$('k-msg').textContent='Saved ✓';loadExtras(true);}catch(e){$('k-msg').textContent=e.message;}}
+async function saveCosts(){const c={},w={};['wingLb','wingsPerLb','foodPct','packPerOrder','appFeePct'].forEach(k=>c[k]=$('k-'+k).value);
+  if(X.ingredients){c.ing={};document.querySelectorAll('[data-ingp]').forEach(i=>{const k=i.dataset.ingp;c.ing[k]=[i.value,document.querySelector(`[data-ingq="${k}"]`).value];});c.extra={};document.querySelectorAll('[data-ex]').forEach(i=>c.extra[i.dataset.ex]=i.value);}document.querySelectorAll('[data-w]').forEach(i=>w[i.dataset.w]=i.value);const fx={};document.querySelectorAll('[data-fx]').forEach(i=>fx[i.dataset.fx]=i.value);
+  try{await api('/api/command/settings',{costs:c,wages:w,fixed:fx});$('k-msg').textContent='Saved ✓ · food costs update in about 30 seconds';setTimeout(()=>loadExtras(true),1500);}catch(e){$('k-msg').textContent=e.message;}}
 
 function renderAlerts(){
   const icon={bad:'🚨',warn:'⚠️',good:'🔥',info:'ℹ️'};

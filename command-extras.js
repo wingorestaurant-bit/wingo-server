@@ -666,6 +666,7 @@ module.exports = function setupCommandExtras(ctx) {
       refunds: refunds(ser.S),
       labour: await safe(() => labour(ser.S, cfg.wages)),
       margins: margins(rows28, cfg.costs),
+      ingredients: MC.ingredients(cfg.costs),
       ...(await (async () => {
         try { const lines = menuLines(ser); return { menu: MC.table(lines, cfg.costs, ALIASES), profit: await safe(() => profit(ser, cfg, lines)) }; }
         catch (e) { return { menu: { error: e.message }, profit: { error: e.message } }; }
@@ -706,7 +707,16 @@ module.exports = function setupCommandExtras(ctx) {
       const g = {}; for (const k of ['all', ...STORES()]) { const n = num(b.goals[k], 0, 1e7); if (n !== null) g[k] = n; }
       set.goals = { ...cur.goals, [b.goals.month]: g };
     }
-    if (b.costs) { const c = { ...cur.costs }; for (const [k, lo, hi] of [['wingLb', 0, 50], ['wingsPerLb', 1, 30], ['foodPct', 0, 100], ['packPerOrder', 0, 20], ['appFeePct', 0, 60]]) if (k in b.costs) c[k] = num(b.costs[k], lo, hi); set.costs = c; }
+    if (b.costs) { const c = { ...cur.costs }; for (const [k, lo, hi] of [['wingLb', 0, 50], ['wingsPerLb', 1, 30], ['foodPct', 0, 100], ['packPerOrder', 0, 20], ['appFeePct', 0, 60]]) if (k in b.costs) c[k] = num(b.costs[k], lo, hi);
+      // ingredient case prices / units per case (menu-costs.js ING), and per-order extras; blank = back to the invoice price
+      if (b.costs.ing && typeof b.costs.ing === 'object') { const ing = { ...(c.ing || {}) };
+        for (const [k, v] of Object.entries(b.costs.ing)) { if (!(k in MC.ING) || k === 'wing') continue; const p = num(v && v[0], 0.01, 100000), q = num(v && v[1], 0.001, 100000);
+          if (p !== null && q !== null && (p !== MC.ING[k][0] || q !== MC.ING[k][1])) ing[k] = [p, q]; else delete ing[k]; }
+        c.ing = ing; }
+      if (b.costs.extra && typeof b.costs.extra === 'object') { const ex = { ...(c.extra || {}) };
+        for (const [k, v] of Object.entries(b.costs.extra)) { if (!(k in MC.EXTRA)) continue; const n = num(v, 0, 100); if (n !== null && n !== MC.EXTRA[k]) ex[k] = n; else delete ex[k]; }
+        c.extra = ex; }
+      set.costs = c; }
     if (b.wages) { const w = { ...cur.wages }; for (const l of STORES()) if (l in b.wages) w[l] = num(b.wages[l], 0, 200); set.wages = w; }
     if (b.royalty) { const r = { ...cur.royalty }; for (const l of STORES()) if (l in b.royalty) r[l] = num(b.royalty[l], 0, 50); set.royalty = r; }
     if (b.adFund) { const r = { ...cur.adFund }; for (const l of STORES()) if (l in b.adFund) r[l] = num(b.adFund[l], 0, 50); set.adFund = r; }
