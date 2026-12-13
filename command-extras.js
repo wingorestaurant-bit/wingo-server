@@ -26,6 +26,25 @@ module.exports = function setupCommandExtras(ctx) {
     ALIASES = (d && d.map) || {};
     return ALIASES;
   }
+  // Food cost of any set of item lines ({ name, id?, qty, sales }), used by the report for one store and any dates.
+  // Items with a recipe use their real cost; the rest use the "other food %" (Plan & Goals → Costs), like "How much we're making".
+  insights.foodCost = async lines => {
+    const cfg = await settings(); await loadAliases().catch(() => {});
+    const C = cfg.costs, cat = MC.catalog(C), top = {};
+    let sale = 0, food = 0, matched = 0, skipped = 0;
+    for (const L of lines || []) {
+      const q = Number(L.qty) || 0, s = Number(L.sales) || 0;
+      if ((!q && !s) || /^\s*(gst|pst|hst|tax)\b/i.test(String(L.name || ''))) continue;
+      const m = MC.matchLine({ name: L.name, id: L.id, price: q ? s / q : 0 }, C, ALIASES, cat);
+      if (m && m.skip) { skipped += s; continue; }
+      const f = m ? m.cost * q : s * C.foodPct / 100;
+      sale += s; food += f; if (m) matched += s;
+      if (m) { const t = top[m.key] || (top[m.key] = { name: cat[m.key].name, qty: 0, sales: 0, food: 0 }); t.qty += q * m.per; t.sales += s; t.food += f; }
+    }
+    return { sales: round2(sale), food: round2(food), pct: sale ? Math.round(food / sale * 1000) / 10 : null, coverage: sale ? Math.round(matched / sale * 100) : 0,
+      otherPct: C.foodPct, skipped: round2(skipped), keep: round2(sale - food),
+      top: Object.values(top).sort((a, b) => b.food - a.food).slice(0, 8).map(t => ({ name: t.name, qty: Math.round(t.qty * 10) / 10, sales: round2(t.sales), food: round2(t.food), pct: t.sales ? Math.round(t.food / t.sales * 100) : null })) };
+  };
   // Every item sold in the last 28 business days at every store. A store-day read from Clover counts every
   // ticket (in store, website and delivery apps); a day Clover hasn't read yet, or a store without Clover,
   // counts the website's own orders.
