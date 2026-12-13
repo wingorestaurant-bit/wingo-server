@@ -72,7 +72,7 @@ function render({ name, unsubUrl }) {
   <div style="padding:20px 24px 4px;">
     <table role="presentation" style="width:100%;border-collapse:collapse;font-size:15px;color:#0D1B2E;background:#E3EAF4;border-radius:12px;">
       <tr><td style="padding:12px 14px 6px;width:86px;"><b>📍 Pickup</b></td><td style="padding:12px 14px 6px 0;">1530 Dakota St, Unit 4001, Winnipeg</td></tr>
-      <tr><td style="padding:6px 14px;"><b>🕚 Open</b></td><td style="padding:6px 14px 6px 0;">11 AM to 1 AM tonight</td></tr>
+      <tr><td style="padding:6px 14px;"><b>🕚 Open</b></td><td style="padding:6px 14px 6px 0;">11 AM to midnight</td></tr>
       <tr><td style="padding:6px 14px 12px;"><b>📞 Call</b></td><td style="padding:6px 14px 12px 0;"><a href="tel:+12042554055" style="color:#C8102E;font-weight:bold;text-decoration:none;">204-255-4055</a></td></tr>
     </table>
   </div>
