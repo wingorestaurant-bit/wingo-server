@@ -12,7 +12,7 @@
 const OZ = 0.02957;   // litres per fluid ounce
 // key: [case price, units per case, unit, what]
 const ING = {
-  wing: [141.99, 432, 'wing', 'Chicken wings, $141.99 a case = 48 full orders of 9 (Albert St & East Regina supplier, Dec 2026)'],
+  wing: [141.99, 387, 'wing', 'Chicken wings, $141.99 a case = 43 full orders of 9 (Albert St & East Regina supplier, Dec 2026)'],
   bonelessPc: [88.02, 120, 'piece', 'Boneless breaded chunks, 2 × 2 kg (60 per bag, counted)'],
   fingerPc: [80.57, 160, 'piece', 'Chicken fingers, 2 × 2 kg (80 per bag, counted)'],
   breast: [98.76, 28, 'piece', 'Buttermilk breaded breast 5 oz, 2 × 2 kg (about 28)'],
