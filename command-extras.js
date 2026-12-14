@@ -352,7 +352,7 @@ module.exports = function setupCommandExtras(ctx) {
   const DEAL_NAMES = [
     [/89\s*¢|\b89 ?c(ents?)?\b|\b89\b.*wing|wing.*\b89\b/i, '89¢ Wing Sunday'], [/lunch/i, '$10 Lunch'], [/3\s*for\s*\$?30/i, '3 for $30'], [/2\s*for\s*\$?20/i, '2 for $20 Burgers'],
     [/(bogo|buy one).*rib|rib.*(bogo|buy one)/i, 'Ribs BOGO'], [/bogo|buy one/i, 'Boneless BOGO'], [/wing night/i, 'Wing Night'],
-    [/ayce|all you can eat/i, 'All You Can Eat'], [/game\s*(night|day)/i, 'Game Night'], [/main event/i, 'Main Event Box'], [/combo/i, 'Combo for 1'],
+    [/ayce|all you can eat/i, 'All You Can Eat'], [/game\s*(night|day)/i, 'Game Night'], [/main event/i, 'Main Event Box'], [/single sauce session/i, 'Single Sauce Session (Uber)'], [/combo/i, 'Combo for 1'],
   ];
   const dealName = n => { for (const [re, label] of DEAL_NAMES) if (re.test(String(n || ''))) return label; return null; };
   async function dealCardAll(ser, C) {
