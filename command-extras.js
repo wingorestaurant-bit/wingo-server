@@ -392,6 +392,8 @@ module.exports = function setupCommandExtras(ctx) {
           const c = lineCost(l, doc.day, name); food += c.cost * q; lineVal += c.price * q; if (c.matched) matchedVal += c.price * q;
           const d = dealName(name) || DEAL_KEY[c.key]; if (d) found.add(d); else extras = true;
         }
+        // a ticket whose lines carry no price (an app order rung in as one $0 "UberEats Order" line) uses the other food %
+        if (!food && net > 0) food = net * C.foodPct / 100;
         const fee = ['uber', 'skip', 'doordash'].includes(t.channel) ? net * C.appFeePct / 100 : 0;
         D.tickets++; D.sales += net; D.food += food; D.fees += fee;
         if (!found.size) { add(base, l, net, food, fee, t.channel, false); continue; }

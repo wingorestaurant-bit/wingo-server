@@ -122,7 +122,8 @@ const DEALS = [
   { key: 'bogo-ribs', name: 'Ribs BOGO (2nd 50% off)', price: 20.99, recipe: P => mul(P('r2:0', RECIPES.r2[0]), 2) },
   { key: '3for30', name: 'Friday 3 for $30 (3 orders wings)', price: 30, recipe: () => R([['wing', 27], ['sauce', 3]], 3) },
   { key: 'sun89', name: '89¢ Sunday wings (10 wings)', price: 8.90, recipe: () => R([['wing', 10], ['sauce', 1]]) },
-  { key: 'burgers2', name: '2 for $20 Burgers (2 burgers + fries)', price: 20, recipe: P => { const b = P('bu3:0', RECIPES.bu3[0]); return { parts: [...b.parts.map(([k, q]) => [k, q * 2]), ['friesLb', 1]], oil: b.oil * 2 + 2, pack: b.pack * 2 + 2 }; } },
+  // Saturday: 2 burgers and one order of fries (owner, Dec 2026: the fries are about $0.90), 2 burger boxes
+  { key: 'burgers2', name: '2 for $20 Burgers (2 burgers + fries)', price: 20, recipe: P => { const b = P('bu3:0', RECIPES.bu3[0]); return { parts: [...b.parts.map(([k, q]) => [k, q * 2]), ['friesLb', 0.5]], oil: b.oil * 2 + 1, pack: b.pack * 2 }; } },
   { key: 'uber20', name: 'Single Sauce Session (Uber: 20 wings, one sauce)', price: 24.99, recipe: () => R([['wing', 20], ['sauce', 2]], 2, 1) },
   { key: 'lunch', name: 'Lunch deal (half wings + small fries)', price: 10, recipe: () => R([['wing', 5], ['sauce', 1], ['friesLb', 0.5]], 2) },
 ];
