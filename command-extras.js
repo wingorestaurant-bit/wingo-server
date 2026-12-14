@@ -344,6 +344,77 @@ module.exports = function setupCommandExtras(ctx) {
         grade: e.sales ? (profit / e.sales >= 0.6 ? 'A' : profit / e.sales >= 0.5 ? 'B' : profit / e.sales >= 0.4 ? 'C' : 'D') : '-' };
     }).sort((a, b) => b.sales - a.sales) };
   }
+  // Deal profit from EVERY sale Clover saw (in store, website and delivery apps), last 28 full business days.
+  // Each Clover ticket is counted at what the customer actually paid before tax (after any discount), minus the
+  // food cost of everything on it (recipes in menu-costs.js, the other food % for anything without one) and the
+  // delivery apps' cut. Deals are found by the names rung in ("WING NIGHT", "3 for $30", "BOGO"...).
+  const DEAL_DAY = ['89¢ Wing Sunday', 'Boneless BOGO', 'All You Can Eat', 'Ribs BOGO', 'Wing Night', '3 for $30', '2 for $20 Burgers'];
+  const DEAL_NAMES = [
+    [/89\s*¢|\b89 ?c(ents?)?\b/i, '89¢ Wing Sunday'], [/lunch/i, '$10 Lunch'], [/3\s*for\s*\$?30/i, '3 for $30'], [/2\s*for\s*\$?20/i, '2 for $20 Burgers'],
+    [/(bogo|buy one).*rib|rib.*(bogo|buy one)/i, 'Ribs BOGO'], [/bogo|buy one/i, 'Boneless BOGO'], [/wing night/i, 'Wing Night'],
+    [/ayce|all you can eat/i, 'All You Can Eat'], [/game\s*(night|day)/i, 'Game Night'], [/main event/i, 'Main Event Box'], [/combo/i, 'Combo for 1'],
+  ];
+  const dealName = n => { for (const [re, label] of DEAL_NAMES) if (re.test(String(n || ''))) return label; return null; };
+  async function dealCardAll(ser, C) {
+    const clover = ser.stores.filter(l => ser.byStore[l].source === 'clover');
+    if (!clover.length) return { stores: [], deals: [], days: [], note: 'No store has Clover sales yet.' };
+    const db = await connectDB(); if (!db) throw new Error('Database unavailable');
+    const from = {}, to = {}; let minDay = null;
+    for (const l of clover) { to[l] = ser.byStore[l].today; from[l] = addDays(to[l], -28); if (!minDay || from[l] < minDay) minDay = from[l]; }
+    const docs = await db.collection('clover_tickets').find({ loc: { $in: clover }, day: { $gte: minDay } }, { projection: { loc: 1, day: 1, tickets: 1 } }).toArray();
+    const cat = MC.catalog(C), memo = {};
+    // food cost of one unit of a line, priced from that day's Clover item totals
+    const lineCost = (l, day, name) => {
+      const v = (((ser.S.byDay || {})[l] || {})[day] || {}).items, it = v && v[name], price = it && it.qty ? it.sales / it.qty : 0;
+      const k = `${name}|${price.toFixed(2)}`;
+      if (!(k in memo)) { const m = MC.matchLine({ name, price }, C, ALIASES, cat); memo[k] = m && m.skip ? { cost: 0, price, matched: true } : m ? { cost: m.cost, price, matched: true } : { cost: price * C.foodPct / 100, price, matched: false }; }
+      return memo[k];
+    };
+    const blank = () => ({ tickets: 0, sales: 0, food: 0, fees: 0, instore: 0, extras: 0, byStore: {} });
+    const deals = {}, base = blank(), days = {}, seen = new Set();
+    let lineVal = 0, matchedVal = 0;
+    const add = (e, l, net, food, fee, ch, extras) => {
+      e.tickets++; e.sales += net; e.food += food; e.fees += fee; if (ch === 'instore') e.instore++; if (extras) e.extras++;
+      const s = e.byStore[l] || (e.byStore[l] = { tickets: 0, sales: 0, profit: 0 }); s.tickets++; s.sales += net; s.profit += net - food - fee;
+    };
+    for (const doc of docs) {
+      const l = doc.loc; if (!from[l] || doc.day < from[l] || doc.day >= to[l]) continue;
+      const dk = `${l}|${doc.day}`, dow = dowOf(doc.day);
+      const D = days[dow] || (days[dow] = { dow, deal: DEAL_DAY[dow], storeDays: 0, sales: 0, food: 0, fees: 0, tickets: 0 });
+      if (!seen.has(dk)) { seen.add(dk); D.storeDays++; }
+      for (const t of doc.tickets || []) {
+        const net = Number(t.net) || 0; if (net <= 0) continue;
+        let food = 0, extras = false; const found = new Set();
+        for (const raw of t.items || []) {
+          const m = /^(\d+) × (.+)$/.exec(raw), q = m ? Number(m[1]) : 1, name = m ? m[2] : raw;
+          const c = lineCost(l, doc.day, name); food += c.cost * q; lineVal += c.price * q; if (c.matched) matchedVal += c.price * q;
+          const d = dealName(name); if (d) found.add(d); else extras = true;
+        }
+        const fee = ['uber', 'skip', 'doordash'].includes(t.channel) ? net * C.appFeePct / 100 : 0;
+        D.tickets++; D.sales += net; D.food += food; D.fees += fee;
+        if (!found.size) { add(base, l, net, food, fee, t.channel, false); continue; }
+        for (const d of found) add(deals[d] || (deals[d] = { name: d, ...blank() }), l, net, food, fee, t.channel, extras);
+      }
+    }
+    const baseAvg = base.tickets ? base.sales / base.tickets : null, baseMargin = base.sales ? (base.sales - base.food - base.fees) / base.sales * 100 : null;
+    const fin = e => {
+      const profit = e.sales - e.food - e.fees, m = e.sales ? profit / e.sales * 100 : null, av = e.tickets ? e.sales / e.tickets : null;
+      return { tickets: e.tickets, sales: round2(e.sales), food: round2(e.food), fees: round2(e.fees), profit: round2(profit), marginPct: m === null ? null : round2(m),
+        foodPct: e.sales ? round2(e.food / e.sales * 100) : null, avgTicket: av === null ? null : round2(av), vsNoDeal: baseAvg && av !== null ? pct(av, baseAvg) : null,
+        instorePct: e.tickets ? Math.round(e.instore / e.tickets * 100) : null, extrasRate: e.tickets ? Math.round(e.extras / e.tickets * 100) : null,
+        grade: m === null ? '-' : m >= 60 ? 'A' : m >= 50 ? 'B' : m >= 40 ? 'C' : 'D',
+        byStore: Object.entries(e.byStore || {}).map(([l, s]) => ({ store: shortName(l), tickets: s.tickets, sales: round2(s.sales), profit: round2(s.profit), marginPct: s.sales ? round2(s.profit / s.sales * 100) : null })) };
+    };
+    return {
+      stores: clover.map(shortName), webOnly: ser.stores.filter(l => !clover.includes(l)).map(shortName),
+      coverage: lineVal ? Math.round(matchedVal / lineVal * 100) : 0, otherPct: C.foodPct, appFeePct: C.appFeePct,
+      base: { ...fin(base), byStore: undefined }, baseMarginPct: baseMargin === null ? null : round2(baseMargin),
+      deals: Object.values(deals).map(e => ({ name: e.name, ...fin(e) })).sort((a, b) => b.sales - a.sales),
+      days: [1, 2, 3, 4, 5, 6, 0].filter(d => days[d]).map(d => { const D = days[d], profit = D.sales - D.food - D.fees;
+        return { dow: d, deal: D.deal, storeDays: D.storeDays, tickets: D.tickets, salesPerDay: round2(D.sales / D.storeDays), profitPerDay: round2(profit / D.storeDays),
+          foodPct: D.sales ? round2(D.food / D.sales * 100) : null, marginPct: D.sales ? round2(profit / D.sales * 100) : null }; }),
+    };
+  }
   function attach(rows) {
     const { catOf } = menuIndex(), n = rows.length;
     const out = ADDONS.map(([label, catRe, nameRe]) => {
@@ -673,6 +744,7 @@ module.exports = function setupCommandExtras(ctx) {
         catch (e) { return { menu: { error: e.message }, profit: { error: e.message } }; }
       })()),
       deals: dealCard(rows28, cfg.costs),
+      dealsAll: await safe(() => dealCardAll(ser, cfg.costs)),
       attach: attach(rows28),
       campaigns: await safe(() => campaigns(ser), []),
       reviews: await safe(() => reviews()),
