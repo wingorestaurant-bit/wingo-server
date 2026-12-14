@@ -368,7 +368,9 @@ body.report #alerts{display:none;}
         <div class="panel"><div class="ph"><div><div class="pt">FOOD COST BY STORE</div><div class="ps">Last 28 days · every sale Clover saw, or website orders</div></div></div><div class="scroll" id="x-mmstores"></div></div>
         <div class="panel"><div class="ph"><div><div class="pt">MATCH THESE NAMES</div><div class="ps">Items rung in under a name we couldn't match · pick once, it's remembered</div></div></div><div class="pb" id="x-mmmatch"></div></div>
       </div>
-      <div class="panel" style="margin-bottom:1rem;"><div class="ph"><div><div class="pt">DEAL REPORT CARD</div><div class="ps">Website orders, last 28 days · profit is an estimate from your costs (Plan &amp; Goals tab)</div></div></div><div class="scroll" id="x-deals"></div></div>
+      <div class="panel" style="margin-bottom:1rem;"><div class="ph"><div><div class="pt">DEAL PROFIT · EVERY SALE</div><div class="ps">Clover: in store, website &amp; delivery apps · last 28 full days · what customers paid, minus food and app fees</div></div></div><div class="scroll" id="x-dealsall"></div></div>
+      <div class="panel" style="margin-bottom:1rem;"><div class="ph"><div><div class="pt">DEAL DAYS</div><div class="ps">Each day of the week and its deal · average per store per day · every Clover sale</div></div></div><div class="scroll" id="x-dealdays"></div></div>
+      <div class="panel" style="margin-bottom:1rem;"><div class="ph"><div><div class="pt">DEAL REPORT CARD · WEBSITE</div><div class="ps">Website orders only, last 28 days · shows new customers from first-order offers · estimate from your costs (Plan &amp; Goals tab)</div></div></div><div class="scroll" id="x-deals"></div></div>
       <div class="row r2e">
         <div class="panel"><div class="ph"><div><div class="pt">FOOD COST &amp; WING MARGIN</div><div class="ps">Website orders, last 28 days · estimate</div></div></div><div class="pb" id="x-margin"></div></div>
         <div class="panel"><div class="ph"><div><div class="pt">ADD-ON RATE</div><div class="ps">How many orders also had… · last 28 days</div></div></div><div class="pb" id="x-attach"></div></div>
@@ -585,7 +587,7 @@ const pc=v=>v===null||v===undefined?'—':`<span class="${v>=0?'up':'down'}">${v
 function xsafe(f){try{f();}catch(e){console.warn(e);}}
 function renderExtras(){
   if(REPORT_ON)return;
-  [renderKB,renderGoalMini,renderMenuMargins,renderProfit,frRates,renderLabour,renderRefunds,renderSoldOut,renderStoreCheck,renderDealCard,renderMargin,renderAttach,renderCamps,renderReviews,renderWorking,renderWinback,renderImpact,renderForecast,renderGoals,renderSwift,fillForms].forEach(xsafe);
+  [renderKB,renderGoalMini,renderMenuMargins,renderProfit,frRates,renderLabour,renderRefunds,renderSoldOut,renderStoreCheck,renderDealCard,renderDealAll,renderMargin,renderAttach,renderCamps,renderReviews,renderWorking,renderWinback,renderImpact,renderForecast,renderGoals,renderSwift,fillForms].forEach(xsafe);
 }
 function renderKB(){
   const K=X.kitchen||{},C={};(X.storeCheck||[]).forEach(s=>C[s.loc]=s);
@@ -625,6 +627,16 @@ function renderSoldOut(){const S=X.soldOut;if(!S||S.error){$('x-soldout').innerH
   $('x-soldout').innerHTML=h;}
 function renderStoreCheck(){const S=X.storeCheck||[];const ic={ok:'✅',warn:'⚠️',bad:'🚨',idle:'·'};
   $('x-storecheck').innerHTML=`<table class="tbl"><tr><th>Store</th><th>Status</th><th>First sale</th><th>Last sale</th><th>Clover orders</th><th>Website orders</th></tr>`+S.map(s=>`<tr><td class="nm">${sw(s.store)}${esc(s.store)}</td><td>${ic[s.level]} ${esc(s.note)}</td><td>${esc(s.firstSale||'—')}</td><td>${esc(s.lastSale||'—')}</td><td>${s.cloverOrders??'—'}</td><td>${s.webOrders}</td></tr>`).join('')+'</table>';}
+function renderDealAll(){const A=X.dealsAll;
+  if(!A||A.error){$('x-dealsall').innerHTML=`<div class="empty">${A&&A.error?esc(A.error):'Not available yet.'}</div>`;$('x-dealdays').innerHTML='';return;}
+  if(!A.deals.length){$('x-dealsall').innerHTML=`<div class="empty">${esc(A.note||'No deal sales found in Clover in the last 28 days.')}</div>`;}
+  else{const bs=d=>d.byStore&&d.byStore.length>1?'<br><small>'+d.byStore.map(s=>`${esc(s.store)} ${s.marginPct??'—'}%`).join(' · ')+'</small>':'';
+  $('x-dealsall').innerHTML=`<table class="tbl"><tr><th>Grade</th><th>Deal</th><th>Tickets</th><th>Sales</th><th>Food</th><th>App fees</th><th>Profit</th><th>Margin</th><th>Avg ticket</th><th>vs no-deal</th><th>In store</th><th>Added extras</th></tr>`+
+    A.deals.map(d=>`<tr><td><span class="grade ${d.grade}">${d.grade}</span></td><td class="nm">${esc(d.name)}${bs(d)}</td><td>${d.tickets}</td><td>${money(d.sales)}</td><td>${d.foodPct??'—'}%</td><td>${money(d.fees)}</td><td>${money(d.profit)}</td><td>${d.marginPct??'—'}%</td><td>${money2(d.avgTicket)}</td><td>${pc(d.vsNoDeal)}</td><td>${d.instorePct??'—'}%</td><td>${d.extrasRate??'—'}%</td></tr>`).join('')+
+    `<tr style="opacity:.8"><td></td><td class="nm">No deal (everything else)</td><td>${A.base.tickets}</td><td>${money(A.base.sales)}</td><td>${A.base.foodPct??'—'}%</td><td>${money(A.base.fees)}</td><td>${money(A.base.profit)}</td><td>${A.base.marginPct??'—'}%</td><td>${money2(A.base.avgTicket)}</td><td>—</td><td>${A.base.instorePct??'—'}%</td><td>—</td></tr></table>`+
+    `<div class="pb note" style="padding-top:0;">Margin = (what customers paid before tax − food cost − delivery-app cut of ${A.appFeePct}%) ÷ sales, for every ticket with that deal on it (extras on the same ticket included). Grade: A 60%+, B 50%+, C 40%+, D under 40%. Labour and rent are not in it. ${A.coverage}% of sales matched a recipe; the rest uses your other food % (${A.otherPct}%). Stores: ${esc(A.stores.join(', '))}${A.webOnly&&A.webOnly.length?` · not on Clover yet: ${esc(A.webOnly.join(', '))}`:''}. A deal rung in as a discount on regular items (no deal button) shows under "No deal": see Deal Days below.</div>`;}
+  const D=A.days||[];$('x-dealdays').innerHTML=D.length?`<table class="tbl"><tr><th>Day</th><th>Deal</th><th>Sales / store / day</th><th>Profit / store / day</th><th>Food</th><th>Margin</th><th>Store-days</th></tr>`+
+    D.map(d=>`<tr><td class="nm">${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.dow]}</td><td>${esc(d.deal)}</td><td>${money(d.salesPerDay)}</td><td>${money(d.profitPerDay)}</td><td>${d.foodPct??'—'}%</td><td>${d.marginPct??'—'}%</td><td>${d.storeDays}</td></tr>`).join('')+'</table><div class="pb note" style="padding-top:0;">Profit here is before labour and rent. A deal day that sells more but keeps less per day may not be worth it.</div>':'<div class="empty">No Clover days yet.</div>';}
 function renderDealCard(){const D2=X.deals;if(!D2||!D2.deals.length){$('x-deals').innerHTML='<div class="empty">No deal orders in the last 28 days.</div>';return;}
   const set=X.margins&&X.margins.costsSet;
   $('x-deals').innerHTML=`<table class="tbl"><tr><th>Grade</th><th>Deal</th><th>Orders</th><th>Sales</th><th>Avg ticket</th><th>vs no-deal orders</th><th>Est. profit</th><th>Margin</th><th>Added extras</th><th>New customers</th></tr>`+
