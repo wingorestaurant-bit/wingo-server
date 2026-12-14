@@ -115,6 +115,7 @@ const DEALS = [
   { key: 'bogo-ribs', name: 'Ribs BOGO (2nd 50% off)', price: 20.99, recipe: P => mul(P('r2:0', RECIPES.r2[0]), 2) },
   { key: '3for30', name: 'Friday 3 for $30 (3 orders wings)', price: 30, recipe: () => R([['wing', 27], ['sauce', 3]], 3) },
   { key: 'sun89', name: '89¢ Sunday wings (10 wings)', price: 8.90, recipe: () => R([['wing', 10], ['sauce', 1]]) },
+  { key: 'burgers2', name: '2 for $20 Burgers (2 burgers + fries)', price: 20, recipe: P => { const b = P('bu3:0', RECIPES.bu3[0]); return { parts: [...b.parts.map(([k, q]) => [k, q * 2]), ['friesLb', 1]], oil: b.oil * 2 + 2, pack: b.pack * 2 + 2 }; } },
   { key: 'lunch', name: 'Lunch deal (half wings + small fries)', price: 10, recipe: () => R([['wing', 5], ['sauce', 1], ['friesLb', 0.5]], 2) },
 ];
 // Things rung in on Clover that aren't on the website menu
@@ -144,12 +145,13 @@ const SIZE = { small: 0, sm: 0, sml: 0, reg: 0, regular: 0, med: 1, md: 1, mediu
 // Each gives a menu id (size picked from the words or the price) or a deal/extra key.
 const RULES = [
   [/\b(89|89c|cent)\b.*wing|wing.*\b89\b/, 'sun89'],
-  [/\b3 for 30\b/, '3for30'],
+  [/\b3 for 30\b/, '3for30'], [/\b2 for 20\b.*burger|burger.*\b2 for 20\b/, 'burgers2'], [/\bdelivery charges?\b|\bdelivery fee\b/, 'skip'],
+  [/\bdumpling|\bpot ?stickers?\b/, 's11'], [/\bempanada/, 's5'],
   [/\blunch\b/, 'lunch'],
   [/\bbogo\b.*bone|bone.*\bbogo\b/, 'bogo-boneless'],
   [/\bbogo\b.*rib|rib.*\bbogo\b/, 'bogo-ribs'],
   [/\bperog.*poutine|poutine.*perog/, 'la5'],
-  [/\bchicken poutine\b/, 'la2'], [/\brib poutine\b/, 'la3'], [/\bbeef poutine\b/, 'la4'], [/\bpoutine\b/, 'la1'],
+  [/\bchicken poutine\b/, 'la2'], [/\brib poutine\b/, 'la3'], [/\bbeef poutine\b/, 'la4'], [/\bpoutines?\b/, 'la1'],
   [/\btinsel/, 'p4'], [/\bhot n heavy|hot and heavy\b/, 'p5'], [/\btoo much\b/, 'p3'],
   [/\bnacho teaser|\bnacho\b/, 'la6'], [/\bloaded tat|\btater/, 'la7'],
   [/\bcorn ?dog combo\b/, 'c5'], [/\bcombo 1\b|\bcombo for 1\b/, 'c1'],
@@ -255,7 +257,8 @@ module.exports = function menuCosts({ siteMenu }) {
     // website deal lines
     if (/BOGO/i.test(raw) && /Order\s*#\d/i.test(raw)) { const k = /RIB/i.test(raw) ? 'bogo-ribs' : 'bogo-boneless'; return out(k, 0.5, cat[k].cost / 2); }
     if (/89\s*¢|89 ?cent/i.test(raw)) {
-      const w = Number((/(\d+)\s*x\s/i.exec(raw) || [])[1]) || 10;
+      // Clover rings Sunday wings by the piece (about $0.89 each); the website sells them in tens
+      const w = Number((/(\d+)\s*x\s/i.exec(raw) || [])[1]) || (price > 0 && price < 3 ? 1 : 10);
       return out('sun89', w / 10, costOfRecipe(R([['wing', w], ['sauce', w / 10]], w / 10, w / 10), C));
     }
     // an exact menu name or id
@@ -268,6 +271,8 @@ module.exports = function menuCosts({ siteMenu }) {
     for (const [re, k] of RULES) {
       if (!re.test(n)) continue;
       if (k === null) return null;
+      if (k === 'skip') return { skip: true };
+      if (k === 'sun89') { const w = price > 0 && price < 3 ? 1 : 10; return out('sun89', w / 10, costOfRecipe(R([['wing', w], ['sauce', w / 10]], w / 10, w / 10), C)); }
       if (k === 'WING' || k === 'RIB') {
         let c = 2; for (const w of words) if (w in COUNT) { c = COUNT[w]; break; }
         if (!words.some(w => w in COUNT) && price > 0) { const base = k === 'WING' ? 'w' : 'r'; let best = 2, d = 1e9; for (let i = 1; i <= 6; i++) { const m = idx.byId[base + i]; if (m && Math.abs(m.prices[0] - price) < d) { d = Math.abs(m.prices[0] - price); best = i; } } if (d < 2.5) c = best; }

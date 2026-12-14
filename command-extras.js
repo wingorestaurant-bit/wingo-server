@@ -350,7 +350,7 @@ module.exports = function setupCommandExtras(ctx) {
   // delivery apps' cut. Deals are found by the names rung in ("WING NIGHT", "3 for $30", "BOGO"...).
   const DEAL_DAY = ['89¢ Wing Sunday', 'Boneless BOGO', 'All You Can Eat', 'Ribs BOGO', 'Wing Night', '3 for $30', '2 for $20 Burgers'];
   const DEAL_NAMES = [
-    [/89\s*¢|\b89 ?c(ents?)?\b/i, '89¢ Wing Sunday'], [/lunch/i, '$10 Lunch'], [/3\s*for\s*\$?30/i, '3 for $30'], [/2\s*for\s*\$?20/i, '2 for $20 Burgers'],
+    [/89\s*¢|\b89 ?c(ents?)?\b|\b89\b.*wing|wing.*\b89\b/i, '89¢ Wing Sunday'], [/lunch/i, '$10 Lunch'], [/3\s*for\s*\$?30/i, '3 for $30'], [/2\s*for\s*\$?20/i, '2 for $20 Burgers'],
     [/(bogo|buy one).*rib|rib.*(bogo|buy one)/i, 'Ribs BOGO'], [/bogo|buy one/i, 'Boneless BOGO'], [/wing night/i, 'Wing Night'],
     [/ayce|all you can eat/i, 'All You Can Eat'], [/game\s*(night|day)/i, 'Game Night'], [/main event/i, 'Main Event Box'], [/combo/i, 'Combo for 1'],
   ];
@@ -386,7 +386,7 @@ module.exports = function setupCommandExtras(ctx) {
         const net = Number(t.net) || 0; if (net <= 0) continue;
         let food = 0, extras = false; const found = new Set();
         for (const raw of t.items || []) {
-          const m = /^(\d+) × (.+)$/.exec(raw), q = m ? Number(m[1]) : 1, name = m ? m[2] : raw;
+          const m = /^([\d.]+) × (.+)$/.exec(raw), q = m ? Number(m[1]) : 1, name = m ? m[2] : raw;
           const c = lineCost(l, doc.day, name); food += c.cost * q; lineVal += c.price * q; if (c.matched) matchedVal += c.price * q;
           const d = dealName(name); if (d) found.add(d); else extras = true;
         }
