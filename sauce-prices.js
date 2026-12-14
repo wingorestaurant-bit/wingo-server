@@ -2,11 +2,15 @@
 // Price = cost x 1.25 (owner's cost + 25%). Costs: the Wing-O sauce costing (25 house recipes, batch = 4 L),
 // supplier invoices, and $26.70 a jug (invoice average) for sauces without a cost yet. A combo is equal parts of
 // its sauces. Owner's changes: Buffalo set at $31.00; Tangy Thai, Parmesan Prestige and Sizzle Caesar +15%.
-// Loaded once into franchise invoicing (settings 'invoicing' catalog, group "Sauces", 0% GST as food);
+// Also other supplies (OTHER). Loaded once into franchise invoicing (settings 'invoicing' catalog, group "Sauces", 0% GST as food);
 // after that the owner edits prices on /invoices → Settings. Change VERSION to load a new list.
 module.exports = {
   VERSION: '2026-12-14',
   UNIT: '4 L jug',
+  // Other supplies we sell the franchise: [name, price, unit, group, GST %]
+  OTHER: [
+    ['Marination flour', 45.80, '16 kg bag', 'Supplies', 0],   // owner, Dec 14 2026; flour is food, 0% GST
+  ],
   LIST: [
   ["Devil's Kiss", 30.65],
   ["Honey Garlic", 38.40],

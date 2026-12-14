@@ -68,6 +68,11 @@ module.exports = function setupInvoices({ app, connectDB, isAdmin, sendEmail }) 
         if (hit) Object.assign(hit, { price: cents(price), unit: SAUCES.UNIT, group: 'Sauces', gst: 0 });
         else cat.push({ id: 's-' + key(name).slice(0, 30), name, unit: SAUCES.UNIT, group: 'Sauces', price: cents(price), gst: 0 });
       }
+      for (const [name, price, unit, group, gst] of SAUCES.OTHER || []) {
+        const hit = cat.find(i => key(i.name) === key(name));
+        if (hit) Object.assign(hit, { price: cents(price), unit, group, gst });
+        else cat.push({ id: 'o-' + key(name).slice(0, 30), name, unit, group, price: cents(price), gst });
+      }
       if (cat.length <= 200) {
         await (await db()).collection('settings').updateOne({ key: KEY }, { $set: { catalog: cat, saucePrices: SAUCES.VERSION } }, { upsert: true });
         s.catalog = cat; s.saucePrices = SAUCES.VERSION;
