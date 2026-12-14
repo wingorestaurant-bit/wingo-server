@@ -355,7 +355,7 @@ module.exports = function setupCommandExtras(ctx) {
     [/ayce|all you can eat/i, 'All You Can Eat'], [/game\s*(night|day)/i, 'Game Night'], [/main event/i, 'Main Event Box'], [/single sauce session/i, 'Single Sauce Session (Uber)'], [/combo/i, 'Combo for 1'],
   ];
   // a Clover button the owner matched to a deal (Match these names) counts as that deal
-  const DEAL_KEY = { sun89: '89¢ Wing Sunday', '3for30': '3 for $30', lunch: '$10 Lunch', 'bogo-boneless': 'Boneless BOGO', 'bogo-ribs': 'Ribs BOGO', burgers2: '2 for $20 Burgers', uber20: 'Single Sauce Session (Uber)' };
+  const DEAL_KEY = { sun89: '89¢ Wing Sunday', '3for30': '3 for $30', lunch: '$10 Lunch', 'bogo-boneless': 'Boneless BOGO', 'bogo-ribs': 'Ribs BOGO', burgers2: '2 for $20 Burgers', ayce: 'All You Can Eat', uber20: 'Single Sauce Session (Uber)' };
   const dealName = n => { for (const [re, label] of DEAL_NAMES) if (re.test(String(n || ''))) return label; return null; };
   async function dealCardAll(ser, C) {
     const clover = ser.stores.filter(l => ser.byStore[l].source === 'clover');
@@ -392,6 +392,8 @@ module.exports = function setupCommandExtras(ctx) {
           const c = lineCost(l, doc.day, name); food += c.cost * q; lineVal += c.price * q; if (c.matched) matchedVal += c.price * q;
           const d = dealName(name) || DEAL_KEY[c.key]; if (d) found.add(d); else extras = true;
         }
+        // a ticket whose lines carry no price (an app order rung in as one $0 "UberEats Order" line) uses the other food %
+        if (!food && net > 0) food = net * C.foodPct / 100;
         const fee = ['uber', 'skip', 'doordash'].includes(t.channel) ? net * C.appFeePct / 100 : 0;
         D.tickets++; D.sales += net; D.food += food; D.fees += fee;
         if (!found.size) { add(base, l, net, food, fee, t.channel, false); continue; }
