@@ -299,7 +299,7 @@ module.exports = function setupInsights(ctx) {
         // items and deals sold: every Clover ticket where Clover has the day, website orders otherwise
         { const keys = Array.from({ length: n }, (_, i) => addDays(from, i)), IL = itemLines({ byDay: R2.byDay }, cur, stores, () => keys);
           web.items = lineItems(IL.lines, 15); web.deals = lineDeals(IL.lines); web.itemsSource = IL.source; foodLines = IL.lines;
-          const FLr = lineFlavours({ byDay: R2.byDay }, cur, stores, () => keys, 12); web.flavours = FLr.list; web.flavoursSource = FLr.source; }
+          const FLr = lineFlavours({ byDay: R2.byDay }, cur, stores, () => keys, 20); web.flavours = FLr.list; web.flavoursSource = FLr.source; }
         // keep filling any days Clover hasn't given us yet, in the background, so the next look is complete
         // (the asked-for period first, then the period before it that the comparison uses)
         if (R2.missing.length && !rangeFill) { rangeFill = cloverSales.range(from, to, stores, 1200).then(() => cloverSales.range(prevFrom, prevTo, stores, 1200)).catch(() => {}).finally(() => { rangeFill = null; }); }
