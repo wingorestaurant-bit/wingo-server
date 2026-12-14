@@ -355,7 +355,7 @@ module.exports = function setupCommandExtras(ctx) {
     [/ayce|all you can eat/i, 'All You Can Eat'], [/game\s*(night|day)/i, 'Game Night'], [/main event/i, 'Main Event Box'], [/single sauce session/i, 'Single Sauce Session (Uber)'], [/combo/i, 'Combo for 1'],
   ];
   // a Clover button the owner matched to a deal (Match these names) counts as that deal
-  const DEAL_KEY = { sun89: '89¢ Wing Sunday', '3for30': '3 for $30', lunch: '$10 Lunch', 'bogo-boneless': 'Boneless BOGO', 'bogo-ribs': 'Ribs BOGO', burgers2: '2 for $20 Burgers', uber20: 'Single Sauce Session (Uber)' };
+  const DEAL_KEY = { sun89: '89¢ Wing Sunday', '3for30': '3 for $30', lunch: '$10 Lunch', 'bogo-boneless': 'Boneless BOGO', 'bogo-ribs': 'Ribs BOGO', burgers2: '2 for $20 Burgers', ayce: 'All You Can Eat', uber20: 'Single Sauce Session (Uber)' };
   const dealName = n => { for (const [re, label] of DEAL_NAMES) if (re.test(String(n || ''))) return label; return null; };
   async function dealCardAll(ser, C) {
     const clover = ser.stores.filter(l => ser.byStore[l].source === 'clover');

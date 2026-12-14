@@ -125,6 +125,8 @@ const DEALS = [
   // Saturday: 2 burgers and one order of fries (owner, Dec 2026: the fries are about $0.90), 2 burger boxes
   { key: 'burgers2', name: '2 for $20 Burgers (2 burgers + fries)', price: 20, recipe: P => { const b = P('bu3:0', RECIPES.bu3[0]); return { parts: [...b.parts.map(([k, q]) => [k, q * 2]), ['friesLb', 0.5]], oil: b.oil * 2 + 1, pack: b.pack * 2 }; } },
   { key: 'uber20', name: 'Single Sauce Session (Uber: 20 wings, one sauce)', price: 24.99, recipe: () => R([['wing', 20], ['sauce', 2]], 2, 1) },
+  // Tuesday All You Can Eat, per person (owner, Dec 2026: a guest eats 30–35 wings on average, so 32.5), dine-in
+  { key: 'ayce', name: 'All You Can Eat (per person, about 32 wings)', price: 28.99, recipe: () => R([['wing', 32.5], ['sauce', 3.5]], 3.5, 0) },
   { key: 'lunch', name: 'Lunch deal (half wings + small fries)', price: 10, recipe: () => R([['wing', 5], ['sauce', 1], ['friesLb', 0.5]], 2) },
 ];
 // Things rung in on Clover that aren't on the website menu
@@ -155,6 +157,7 @@ const SIZE = { small: 0, sm: 0, sml: 0, reg: 0, regular: 0, med: 1, md: 1, mediu
 // Each gives a menu id (size picked from the words or the price) or a deal/extra key.
 const RULES = [
   [/\b(89|89c|cent)\b.*wing|wing.*\b89\b/, 'sun89'],
+  [/\bayce\b|\ball you can eat\b/, 'ayce'],
   [/\b3 for 30\b/, '3for30'], [/\bsingle sauce session\b/, 'uber20'], [/\bbit (other )?platter\b|\bbit other\b/, 'p1'], [/\bmaking love\b/, 'p2'], [/\bbeer\b/, 'x-beer'], [/\b2 for 20\b.*burger|burger.*\b2 for 20\b/, 'burgers2'], [/\bdelivery charges?\b|\bdelivery fee\b/, 'skip'],
   [/\bdumpling|\bpot ?stickers?\b/, 's11'], [/\bempanada/, 's5'],
   [/\blunch\b/, 'lunch'],
