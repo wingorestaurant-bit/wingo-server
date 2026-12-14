@@ -31,6 +31,8 @@ const ING = {
   corndog: [122.74, 120, 'each', 'Pogo corn dogs, 6 × 20'],
   cookie: [68.12, 128, 'each', 'Cookie dough, 128 × 2 oz'],
   oreo: [140.75, 500, 'cookie', 'Oreo, 250 × 2-packs'],
+  mars: [50, 48, 'bar', 'Mars bars, $50 for 48 (owner, Dec 2026)'],
+  beer: [3, 1, 'bottle', 'Bottle of beer, about $3 (owner, Dec 2026)'],
   batterKg: [51.29, 10, 'kg', 'Pancake mix (batter), 10 kg'],
   curdsLb: [190.59, 22.05, 'lb', 'Cheese curds, 5 × 2 kg'],
   cheddar: [155.65, 428, 'slice', 'Cheddar slices 14 g, 12 × 500 g'],
@@ -102,10 +104,15 @@ const RECIPES = {
   la5: [R([['perogyPc', 20], ['nachoL', 3], ['sourL', 2], ['baconLb', 1 / 16], ['greenOnion', 0.05]])], la6: [R([['curlyLb', 0.5], ['nachoL', 4], ['sourL', 2], ['jalL', 1]])],
   la7: [R([['bitesLb', 0.5], ['beefLb', 0.25], ['nachoL', 3], ['sourL', 2]])],
   sal1: [R([['romaine', 1 / 3], ['caesarL', 1.5], ['parmKg', 0.014]], 0), R([['romaine', 0.5], ['caesarL', 2], ['parmKg', 0.02]], 0), R([['romaine', 1], ['caesarL', 4], ['parmKg', 0.042]], 0)],
+  // Platters (owner, Dec 2026). A Bit of Other: 1 order ribs, large curly fries, pickle spears, pot stickers, perogies, mozza sticks.
+  // Making Love: 1 order wings, large fries, 6 empanadas, mozza sticks, poppers. Side portions as sold on their own.
+  p1: [R([['ribsLb', 14 / 16], ['sauce', 1], ['curlyLb', 1], ['picklePc', 5], ['dumplingPc', 6], ['perogyPc', 20], ['sourL', 2], ['mozzaPc', 6], ['dip', 2]], 5, 1)],
+  p2: [R([['wing', 9], ['sauce', 1], ['friesLb', 1], ['empanadaPc', 6], ['mozzaPc', 6], ['popperPc', 6], ['dip', 2]], 5, 1)],
   p3: [R([['wing', 36], ['sauce', 4], ['curlyLb', 1]], 3, 2)],
   p4: [R([['curlyLb', 3], ['nachoL', 12], ['sourL', 4], ['jalL', 2]], 3)],
   p5: [R([['friesLb', 3], ['curdsLb', 1], ['gravyL', 16], ['sauce', 1]], 3)],
   m2: [R([['cookie', 1], ['batterKg', 0.03]])],
+  m4: [R([['mars', 1], ['batterKg', 0.015]], 0.3, 0)],   // one deep fried Mars bar (sold by the piece, $2.50)
   m3: [R([['oreo', 1], ['batterKg', 0.015]], 0.3, 0), R([['oreo', 6], ['batterKg', 0.09]]), R([['oreo', 12], ['batterKg', 0.18]], 1, 1)],
 };
 const SIZE_WORDS = { m3: ['1', '6', '12'] };
@@ -115,12 +122,15 @@ const DEALS = [
   { key: 'bogo-ribs', name: 'Ribs BOGO (2nd 50% off)', price: 20.99, recipe: P => mul(P('r2:0', RECIPES.r2[0]), 2) },
   { key: '3for30', name: 'Friday 3 for $30 (3 orders wings)', price: 30, recipe: () => R([['wing', 27], ['sauce', 3]], 3) },
   { key: 'sun89', name: '89¢ Sunday wings (10 wings)', price: 8.90, recipe: () => R([['wing', 10], ['sauce', 1]]) },
+  { key: 'burgers2', name: '2 for $20 Burgers (2 burgers + fries)', price: 20, recipe: P => { const b = P('bu3:0', RECIPES.bu3[0]); return { parts: [...b.parts.map(([k, q]) => [k, q * 2]), ['friesLb', 1]], oil: b.oil * 2 + 2, pack: b.pack * 2 + 2 }; } },
+  { key: 'uber20', name: 'Single Sauce Session (Uber: 20 wings, one sauce)', price: 24.99, recipe: () => R([['wing', 20], ['sauce', 2]], 2, 1) },
   { key: 'lunch', name: 'Lunch deal (half wings + small fries)', price: 10, recipe: () => R([['wing', 5], ['sauce', 1], ['friesLb', 0.5]], 2) },
 ];
 // Things rung in on Clover that aren't on the website menu
 const EXTRAS = [
   { key: 'x-sauce', name: 'Side sauce / dip cup', price: 0.99, recipe: () => R([['sauce', 1]], 0, 0) },
   { key: 'x-pop', name: 'Can of pop', price: 1.99, recipe: () => R([['pop', 1]], 0, 0) },
+  { key: 'x-beer', name: 'Bottle of beer', price: 5.95, recipe: () => R([['beer', 1]], 0, 0) },
 ];
 function mul(r, n) { return { parts: r.parts.map(([k, q]) => [k, q * n]), oil: r.oil * n, pack: r.pack * n }; }
 
@@ -144,12 +154,13 @@ const SIZE = { small: 0, sm: 0, sml: 0, reg: 0, regular: 0, med: 1, md: 1, mediu
 // Each gives a menu id (size picked from the words or the price) or a deal/extra key.
 const RULES = [
   [/\b(89|89c|cent)\b.*wing|wing.*\b89\b/, 'sun89'],
-  [/\b3 for 30\b/, '3for30'],
+  [/\b3 for 30\b/, '3for30'], [/\bsingle sauce session\b/, 'uber20'], [/\bbit (other )?platter\b|\bbit other\b/, 'p1'], [/\bmaking love\b/, 'p2'], [/\bbeer\b/, 'x-beer'], [/\b2 for 20\b.*burger|burger.*\b2 for 20\b/, 'burgers2'], [/\bdelivery charges?\b|\bdelivery fee\b/, 'skip'],
+  [/\bdumpling|\bpot ?stickers?\b/, 's11'], [/\bempanada/, 's5'],
   [/\blunch\b/, 'lunch'],
   [/\bbogo\b.*bone|bone.*\bbogo\b/, 'bogo-boneless'],
   [/\bbogo\b.*rib|rib.*\bbogo\b/, 'bogo-ribs'],
   [/\bperog.*poutine|poutine.*perog/, 'la5'],
-  [/\bchicken poutine\b/, 'la2'], [/\brib poutine\b/, 'la3'], [/\bbeef poutine\b/, 'la4'], [/\bpoutine\b/, 'la1'],
+  [/\bchicken poutine\b/, 'la2'], [/\brib poutine\b/, 'la3'], [/\bbeef poutine\b/, 'la4'], [/\bpoutines?\b/, 'la1'],
   [/\btinsel/, 'p4'], [/\bhot n heavy|hot and heavy\b/, 'p5'], [/\btoo much\b/, 'p3'],
   [/\bnacho teaser|\bnacho\b/, 'la6'], [/\bloaded tat|\btater/, 'la7'],
   [/\bcorn ?dog combo\b/, 'c5'], [/\bcombo 1\b|\bcombo for 1\b/, 'c1'],
@@ -255,9 +266,12 @@ module.exports = function menuCosts({ siteMenu }) {
     // website deal lines
     if (/BOGO/i.test(raw) && /Order\s*#\d/i.test(raw)) { const k = /RIB/i.test(raw) ? 'bogo-ribs' : 'bogo-boneless'; return out(k, 0.5, cat[k].cost / 2); }
     if (/89\s*¢|89 ?cent/i.test(raw)) {
-      const w = Number((/(\d+)\s*x\s/i.exec(raw) || [])[1]) || 10;
+      // Clover rings Sunday wings by the piece (about $0.89 each); the website sells them in tens
+      const w = Number((/(\d+)\s*x\s/i.exec(raw) || [])[1]) || (price > 0 && price < 3 ? 1 : 10);
       return out('sun89', w / 10, costOfRecipe(R([['wing', w], ['sauce', w / 10]], w / 10, w / 10), C));
     }
+    // deep fried Mars bars, by the piece ("Deep Fried Mars Bars 6 pc", or counted from the price at $2.50 each)
+    if (/\bmars\b/.test(n) && cat['m4:0']) { const pc = Number((/(\d+)\s*(pc|pcs|piece)/i.exec(raw) || [])[1]) || (price > 0 ? Math.max(1, Math.round(price / 2.5)) : 1); return out('m4:0', pc, cat['m4:0'].cost * pc); }
     // an exact menu name or id
     const e = (it.id && idx.byId[String(it.id)]) || idx.byNorm[n] || idx.byNorm[norm(raw.split(' — ')[0])];
     if (e && RECIPES[e.id]) return out(sized(e, words, price));
@@ -268,6 +282,8 @@ module.exports = function menuCosts({ siteMenu }) {
     for (const [re, k] of RULES) {
       if (!re.test(n)) continue;
       if (k === null) return null;
+      if (k === 'skip') return { skip: true };
+      if (k === 'sun89') { const w = price > 0 && price < 3 ? 1 : 10; return out('sun89', w / 10, costOfRecipe(R([['wing', w], ['sauce', w / 10]], w / 10, w / 10), C)); }
       if (k === 'WING' || k === 'RIB') {
         let c = 2; for (const w of words) if (w in COUNT) { c = COUNT[w]; break; }
         if (!words.some(w => w in COUNT) && price > 0) { const base = k === 'WING' ? 'w' : 'r'; let best = 2, d = 1e9; for (let i = 1; i <= 6; i++) { const m = idx.byId[base + i]; if (m && Math.abs(m.prices[0] - price) < d) { d = Math.abs(m.prices[0] - price); best = i; } } if (d < 2.5) c = best; }
