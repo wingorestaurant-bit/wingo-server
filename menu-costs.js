@@ -261,15 +261,20 @@ module.exports = function menuCosts({ siteMenu }) {
     cat = cat || catalog(C);
     const out = (key, per = 1, cost) => (cat[key] ? { key, per, cost: cost !== undefined ? cost : cat[key].cost } : null);
     const al = aliases && aliases[n];
+    // 89¢ Sunday wings: Clover rings them by the piece (about $0.89 each, a line under $3), the website in tens
+    const sun89 = () => {
+      const w = Number((/(\d+)\s*x\s/i.exec(raw) || [])[1]) || (price > 0 && price < 3 ? 1 : 10);
+      return out('sun89', w / 10, costOfRecipe(R([['wing', w], ['sauce', w / 10]], w / 10, w / 10), C));
+    };
+    // a wing order matched to a line priced like a single wing is one wing
+    const oneWing = k => out(k, 1 / 9, costOfRecipe(R([['wing', 1], ['sauce', 1 / 9]], 1 / 9, 1 / 9), C));
     if (al === 'skip') return { skip: true };
+    if (al === 'sun89') return sun89();
+    if (al && /^w\d/.test(al) && cat[al] && price > 0 && price < 3) return oneWing(al);
     if (al && cat[al]) return out(al);
     // website deal lines
     if (/BOGO/i.test(raw) && /Order\s*#\d/i.test(raw)) { const k = /RIB/i.test(raw) ? 'bogo-ribs' : 'bogo-boneless'; return out(k, 0.5, cat[k].cost / 2); }
-    if (/89\s*¢|89 ?cent/i.test(raw)) {
-      // Clover rings Sunday wings by the piece (about $0.89 each); the website sells them in tens
-      const w = Number((/(\d+)\s*x\s/i.exec(raw) || [])[1]) || (price > 0 && price < 3 ? 1 : 10);
-      return out('sun89', w / 10, costOfRecipe(R([['wing', w], ['sauce', w / 10]], w / 10, w / 10), C));
-    }
+    if (/89\s*¢|89 ?cent/i.test(raw)) return sun89();
     // deep fried Mars bars, by the piece ("Deep Fried Mars Bars 6 pc", or counted from the price at $2.50 each)
     if (/\bmars\b/.test(n) && cat['m4:0']) { const pc = Number((/(\d+)\s*(pc|pcs|piece)/i.exec(raw) || [])[1]) || (price > 0 ? Math.max(1, Math.round(price / 2.5)) : 1); return out('m4:0', pc, cat['m4:0'].cost * pc); }
     // an exact menu name or id
@@ -283,7 +288,7 @@ module.exports = function menuCosts({ siteMenu }) {
       if (!re.test(n)) continue;
       if (k === null) return null;
       if (k === 'skip') return { skip: true };
-      if (k === 'sun89') { const w = price > 0 && price < 3 ? 1 : 10; return out('sun89', w / 10, costOfRecipe(R([['wing', w], ['sauce', w / 10]], w / 10, w / 10), C)); }
+      if (k === 'sun89') return sun89();
       if (k === 'WING' || k === 'RIB') {
         let c = 2; for (const w of words) if (w in COUNT) { c = COUNT[w]; break; }
         if (!words.some(w => w in COUNT) && price > 0) { const base = k === 'WING' ? 'w' : 'r'; let best = 2, d = 1e9; for (let i = 1; i <= 6; i++) { const m = idx.byId[base + i]; if (m && Math.abs(m.prices[0] - price) < d) { d = Math.abs(m.prices[0] - price); best = i; } } if (d < 2.5) c = best; }
