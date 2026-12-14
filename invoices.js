@@ -16,6 +16,7 @@ module.exports = function setupInvoices({ app, connectDB, isAdmin, sendEmail }) 
   const crypto = require('crypto');
   const { ObjectId } = require('mongodb');
   const KEY = 'invoicing';
+  const SAUCES = require('./sauce-prices');
   const cents = n => Math.round((Number(n) || 0) * 100);
   const money = c => (c < 0 ? '-$' : '$') + (Math.abs(c) / 100).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -35,7 +36,7 @@ module.exports = function setupInvoices({ app, connectDB, isAdmin, sendEmail }) 
       email: 'dakota@wingorestaurants.com', gst: '771812039 RT0001', rstExempt: '176530-4', terms: 15,
     }],
     // Packaging bought from United Import for Winnipeg (their invoice of Nov 4, 2026), at our cost.
-    // Sauces have no price yet: the owner adds them in Settings.
+    // Sauces come from sauce-prices.js (added once, see settings()).
     catalog: [
       ['1200ml Kraft Box', 27.90], ['16oz / 473ml PET cup', 69.30], ['Gloves - Large', 60.00], ['4oz cup Sugarcane', 108.00], ['4oz cup Sugarcane Lid', 42.00],
       ['2oz cup Sugarcane', 66.00], ['2oz cup Sugarcane Lid', 33.00], ['Square Napkin', 28.05], ['98mm strawless PET lid', 48.40],
@@ -57,7 +58,22 @@ module.exports = function setupInvoices({ app, connectDB, isAdmin, sendEmail }) 
     if (!s.seller.etransfer) s.seller.etransfer = DEFAULTS.seller.etransfer;
     if (!Array.isArray(s.customers) || !s.customers.length) s.customers = DEFAULTS.customers;
     if (!Array.isArray(s.catalog)) s.catalog = DEFAULTS.catalog;
-    delete s._id; delete s.key; delete s.seq;
+    // The sauce price list (sauce-prices.js) goes into the catalog once per version: a sauce already on the
+    // list (same name) gets the new price, the rest are added. Saved, so later edits in Settings stay.
+    if (s.saucePrices !== SAUCES.VERSION) {
+      const key = n => String(n || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+      const cat = s.catalog.map(i => ({ ...i }));
+      for (const [name, price] of SAUCES.LIST) {
+        const hit = cat.find(i => key(i.name) === key(name));
+        if (hit) Object.assign(hit, { price: cents(price), unit: SAUCES.UNIT, group: 'Sauces', gst: 0 });
+        else cat.push({ id: 's-' + key(name).slice(0, 30), name, unit: SAUCES.UNIT, group: 'Sauces', price: cents(price), gst: 0 });
+      }
+      if (cat.length <= 200) {
+        await (await db()).collection('settings').updateOne({ key: KEY }, { $set: { catalog: cat, saucePrices: SAUCES.VERSION } }, { upsert: true });
+        s.catalog = cat; s.saucePrices = SAUCES.VERSION;
+      }
+    }
+    delete s._id; delete s.key; delete s.seq; delete s.saucePrices;
     return s;
   }
 
