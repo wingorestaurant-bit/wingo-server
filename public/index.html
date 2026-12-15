@@ -951,10 +951,18 @@ window.addEventListener('load',function(){setTimeout(function(){if(typeof restor
 .j99-btns a{background:transparent;color:#fff;}
 .j99-f{font-family:var(--font-head);font-size:.8rem;letter-spacing:1.5px;text-transform:uppercase;color:#A2AAAD;}
 .j99-f b{color:#fff;}
+.j99-sb{display:none;align-items:center;justify-content:center;gap:1rem;margin:1rem auto .2rem;background:rgba(0,0,0,.35);border:2px solid rgba(162,170,173,.6);border-radius:10px;padding:.55rem 1.2rem;width:max-content;max-width:100%;font-family:var(--font-display);letter-spacing:2px;}
+.j99-sb.on{display:flex;}
+.j99-sb .t{font-size:clamp(1.3rem,4vw,1.9rem);}
+.j99-sb .n{font-size:clamp(2rem,6vw,3rem);color:#FFE56A;line-height:1;min-width:1.2em;}
+.j99-sb .st{font-family:var(--font-head);font-size:.8rem;letter-spacing:2px;text-transform:uppercase;color:#DCE6F5;text-align:center;line-height:1.3;}
+.j99-sb .lv{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff3b3b;margin-right:5px;animation:j99p 1.2s infinite;}
+@keyframes j99p{50%{opacity:.25}}
 </style>
 <section class="j99" id="jets-99" aria-label="Jets game 99 cent wings, Winnipeg">
   <div class="j99-tag">🏒 Winnipeg · Jets Game Tonight</div>
   <h2 class="j99-h">GO JETS GO! <b>99¢ WINGS</b></h2>
+  <div class="j99-sb" id="j99-sb" aria-live="polite"></div>
   <div class="j99-s">During the game · <b>Dine-in &amp; takeout</b> · Min 10 per flavour</div>
   <div class="j99-btns"><button onclick="openJets99()">ORDER TAKEOUT 🏒</button><a href="tel:+12042554055">📞 CALL 204-255-4055</a></div>
   <div class="j99-f">📍 <b>1530 Dakota St, Unit 4001</b> · Winnipeg only</div>
@@ -964,6 +972,8 @@ var JETS99_DATES=['2026-12-15'];
 function jets99On(){var d=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Winnipeg'}));var t=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return JETS99_DATES.indexOf(t)>=0;}
 function jets99Show(){var s=document.getElementById('jets-99');if(!s)return;var st='';try{st=localStorage.getItem('wingo_store')||'';}catch(e){}s.classList.toggle('on',jets99On()&&(!st||st==='winnipeg'));}
 jets99Show();setInterval(jets99Show,2000);
+function j99Score(){var el=document.getElementById('j99-sb'),sec=document.getElementById('jets-99');if(!el||!sec||!sec.classList.contains('on'))return;fetch('/api/jets/live').then(function(r){return r.json();}).then(function(d){var g=d&&d.game;if(!g){el.classList.remove('on');return;}var oa=g.oppAbbr||g.opp,st=g.state||'',h;var t=g.start?new Date(g.start).toLocaleTimeString('en-US',{timeZone:'America/Winnipeg',hour:'numeric',minute:'2-digit'}):'';if(st==='FUT'||st==='PRE'||g.wpg==null){h='<span class="st">Tonight · Jets '+(g.home?'vs':'at')+' <b style="color:#fff">'+g.opp+'</b>'+(t?'<br>Puck drop '+t:'')+'</span>';}else{var fin=st==='FINAL'||st==='OFF';var lab=fin?'FINAL':(g.intermission?(g.period+' INT'):(g.period+(g.clock?' · '+g.clock:'')));h='<span class="t">WPG</span><span class="n">'+g.wpg+'</span><span class="st">'+(fin?'':'<span class="lv"></span>LIVE<br>')+lab+'</span><span class="n">'+g.oppScore+'</span><span class="t">'+oa+'</span>';}el.innerHTML=h;el.classList.add('on');}).catch(function(){});}
+setTimeout(j99Score,500);setInterval(j99Score,30000);
 function openJets99(){if(!jets99On()){toast('99¢ wings are on Jets game nights only 🏒');return;}openSunWings(true);}
 </script>
 
