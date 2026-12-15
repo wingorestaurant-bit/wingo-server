@@ -177,7 +177,7 @@ function renderWinback(){
   $('wb-pill').innerHTML = W.enabled ? '<span class="pill">ON · daily 11 AM</span>' : '<span class="pill off">OFF</span>';
   var w = WB || {};
   $('wb-stats').innerHTML = '<div class="stat"><b>'+(w.sent30||0)+'</b><span>sent, 30 days</span></div><div class="stat"><b>'+(w.redeemed30||0)+'</b><span>came back & ordered</span></div><div class="stat"><b>$'+(w.revenue30||0).toFixed(2)+'</b><span>from those orders</span></div>'+
-    (w.last ? '<div class="stat"><b>'+w.last.sent+'</b><span>last run '+new Date(w.last.started).toLocaleDateString('en-CA')+'</span></div>' : '')+
+    (w.last ? '<div class="stat"><b>'+w.last.sent+'</b><span>last run '+new Date(w.last.started).toLocaleDateString('en-CA')+(w.last.via==='onesignal'?' · OneSignal':'')+'</span></div>' : '')+
     (!w.emailReady ? '<p class="err">Email sending isn\'t set up (RESEND_API_KEY).</p>' : '');
 }
 function wbPatch(){ return { enabled:$('wb-on').checked, pct:Number($('wb-pct').value), minSubtotal:Number($('wb-min').value), validDays:Number($('wb-valid').value),

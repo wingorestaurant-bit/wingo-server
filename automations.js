@@ -193,6 +193,27 @@ module.exports = function setupAutomations(ctx) {
       : `${name ? name + ', w' : 'W'}e miss you — ${W.pct}% off your next Wing-O order`),
       html, headers: { 'List-Unsubscribe': `<${unsubUrl}>` } };
   }
+  // ── Sending through OneSignal ──
+  // Resend's plan caps how many emails go out a day, and order emails need that room. When ONESIGNAL_REST_API_KEY
+  // is set (it already is for the daily customer sync), win-back emails go out through OneSignal email instead:
+  // one message per customer (each email is personal), from the sender set in OneSignal, and not counted in the
+  // Resend budget. Without the key, Resend and its budget are used as before.
+  const OS_KEY = () => (process.env.ONESIGNAL_REST_API_KEY || process.env.ONESIGNAL_API_KEY || '').trim();
+  const OS_APP = () => (process.env.ONESIGNAL_APP_ID || '22633d46-7380-4873-beea-b1c24b8bd044').trim();
+  const viaOneSignal = () => !!OS_KEY();
+  async function oneSignalEmail(m) {
+    const k = OS_KEY();
+    const body = { app_id: OS_APP(), target_channel: 'email', include_email_tokens: m.to, email_subject: m.subject, email_body: m.html,
+      ...(m.reply_to ? { email_reply_to_address: m.reply_to } : {}) };
+    const r = await fetch('https://api.onesignal.com/notifications', { method: 'POST',
+      headers: { authorization: k.startsWith('os_v2_') ? `Key ${k}` : `Basic ${k}`, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.id) {
+      const err = d.errors && (Array.isArray(d.errors) ? d.errors[0] : (d.errors.invalid_email_tokens ? 'Email address not accepted by OneSignal (unsubscribed or invalid)' : JSON.stringify(d.errors)));
+      throw new Error(String(err || `OneSignal answered ${r.status}`).slice(0, 200));
+    }
+    return d.id;
+  }
   let winbackRunning = false, winbackLast = null;
   async function winbackCandidates(database, W) {
     const now = Date.now();
@@ -245,15 +266,16 @@ module.exports = function setupAutomations(ctx) {
   async function runWinback(reason) {
     if (winbackRunning) return { error: 'Already sending' };
     const W = (await settings(true)).winback;
-    if (!process.env.RESEND_API_KEY) return { error: 'Email is not set up (RESEND_API_KEY)' };
+    const OS = viaOneSignal();
+    if (!OS && !process.env.RESEND_API_KEY) return { error: 'Email is not set up (ONESIGNAL_REST_API_KEY or RESEND_API_KEY)' };
     const database = await connectDB(); if (!database) return { error: 'Database unavailable' };
     winbackRunning = true;
-    const run = { started: new Date(), reason, sent: 0, failed: 0, error: null };
+    const run = { started: new Date(), reason, sent: 0, failed: 0, error: null, via: OS ? 'onesignal' : 'resend' };
     winbackLast = run;
     try {
-      // Never more than the daily email budget allows: order emails come first (see EMAIL_DAILY_LIMIT in index.js).
-      // Whoever doesn't fit today is still eligible tomorrow.
-      const budget = bulkEmailBudget ? await bulkEmailBudget() : Infinity;
+      // Through Resend: never more than the daily email budget allows (order emails come first, see EMAIL_DAILY_LIMIT
+      // in index.js). Through OneSignal there is no such budget. Whoever doesn't fit today is still eligible tomorrow.
+      const budget = OS ? Infinity : (bulkEmailBudget ? await bulkEmailBudget() : Infinity);
       run.budget = Number.isFinite(budget) ? budget : null;
       // follow-ups first (fewer, and further along), then new step-1 emails, all inside one daily cap
       const cap = Math.min(budget, Math.max(1, Number(W.dailyLimit) || 200));
@@ -262,7 +284,20 @@ module.exports = function setupAutomations(ctx) {
       const list = [...follow, ...first].slice(0, cap);
       run.steps = { 1: 0, 2: 0, 3: 0 };
       if (!list.length && budget === 0) run.error = 'Daily email budget used up: kept for order emails. Win-back will try again tomorrow.';
-      for (let i = 0; i < list.length; i += 100) {
+      const record = r => ({ email_normalized: r.email_normalized, phone: r.phone, name: r.name, store: r.store, step: r.step,
+        ...offerFields(W, r.step), minSubtotal: W.minSubtotal, sentAt: new Date(), expiresAt: new Date(Date.now() + W.validDays * DAY), status: 'sent', via: 'onesignal' });
+      if (OS) {
+        // one personal email each; a failed address is skipped (and stays eligible), the rest still go
+        for (const r of list) {
+          try {
+            const id = await oneSignalEmail(winbackEmail(r, W, false, r.step));
+            await database.collection('winbacks').insertOne({ ...record(r), onesignalId: id });
+            run.sent++; run.steps[r.step]++;
+          } catch (e) { run.failed++; run.error = String(e.message).slice(0, 200); }
+          await sleep(120);
+        }
+      }
+      for (let i = 0; !OS && i < list.length; i += 100) {
         const batch = list.slice(i, i + 100);
         try {
           await wpgSendBatch(batch.map(r => winbackEmail(r, W, false, r.step)));
@@ -408,7 +443,7 @@ module.exports = function setupAutomations(ctx) {
         stores: stores().map(l => ({ id: l, name: LOCATIONS[l].name, clover: hasClover(l), manualWait: Number(((w && w.wait) || {})[l]) || 20,
           autoWait: autoWaits[l] || null, sync: syncStatus[l] || null })),
         siteItems: siteItems(),
-        winback: { ...(await winbackStats(database)), running: winbackRunning, last: winbackLast, emailReady: !!process.env.RESEND_API_KEY },
+        winback: { ...(await winbackStats(database)), running: winbackRunning, last: winbackLast, emailReady: !!(process.env.RESEND_API_KEY || viaOneSignal()), via: viaOneSignal() ? 'onesignal' : 'resend' },
         birthday: { members: await database.collection('loyalty').countDocuments({ 'birthday.m': { $exists: true } }), sent30: await database.collection('winbacks').countDocuments({ kind: 'birthday', sentAt: { $gte: new Date(Date.now() - 30 * DAY) } }),
           redeemed30: await database.collection('winbacks').countDocuments({ kind: 'birthday', status: 'redeemed', sentAt: { $gte: new Date(Date.now() - 30 * DAY) } }), last: birthdayLast },
       });
@@ -481,9 +516,14 @@ module.exports = function setupAutomations(ctx) {
     if (!guard(req, res)) return;
     const email = String((req.body || {}).email || '').trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
-    if (!process.env.RESEND_API_KEY) return res.status(503).json({ error: 'Email is not set up (RESEND_API_KEY).' });
+    const OS = viaOneSignal() && !req.body.birthday;   // the test goes the same way the real win-back emails do
+    if (!OS && !process.env.RESEND_API_KEY) return res.status(503).json({ error: 'Email is not set up (RESEND_API_KEY).' });
     const st = await settings(true), row = { email, name: '', store: 'albert-st', unsubscribe_token: '' }, step = [1, 2, 3].includes(Number(req.body.step)) ? Number(req.body.step) : 1;
-    try { await wpgSendBatch([req.body.birthday ? birthdayEmail(row, st.birthday, true) : winbackEmail(row, st.winback, true, step)], { test: true }); res.json({ success: true }); }
+    try {
+      if (OS) await oneSignalEmail(winbackEmail(row, st.winback, true, step));
+      else await wpgSendBatch([req.body.birthday ? birthdayEmail(row, st.birthday, true) : winbackEmail(row, st.winback, true, step)], { test: true });
+      res.json({ success: true, via: OS ? 'onesignal' : 'resend' });
+    }
     catch (e) { res.status(500).json({ error: String(e.message).slice(0, 200) }); }
   });
   app.post('/api/auto/winback/run', async (req, res) => {
