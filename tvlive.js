@@ -478,6 +478,17 @@ module.exports = function setupTvLive(ctx) {
     res.set('Cache-Control', 'public, max-age=15');
     res.json(await jetsLive());
   });
+  // Public game-day feed for the owner's phone widget: the next Jets games and the weather by city
+  // (both already kept fresh here for the TVs). Temperatures in °C.
+  app.get('/api/gameday', (req, res) => {
+    const now = Date.now(), w = loc => { const x = weather[loc]; return x && now - x.at < 3 * 3600e3 ? { temp: x.temp, feels: x.feels, wind: x.wind } : null; };
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json({
+      games: jets.games.filter(g => new Date(g.start).getTime() + 3 * 3600e3 > now).slice(0, 6).map(g => ({ id: g.id, home: g.home, opponent: g.opponent, start: g.start })),
+      weather: { regina: w('albert-st') || w('east-regina'), winnipeg: w('winnipeg') },
+      at: new Date(now).toISOString(),
+    });
+  });
 
   // ── schedule ──
   setTimeout(() => { refreshJets(); refreshWeather(); refreshInsta(); refreshAllStats(); }, 20e3);
