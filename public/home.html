@@ -718,6 +718,47 @@ footer a{color:var(--mustard);}
   <div class="mlinks"><a href="#menu">Menu</a><a href="#lunch">Lunch $10</a><a href="/catering.html">Catering</a><a href="/gift-cards">🎁 Gift Cards</a><a href="/merch">👕 Merch</a><a href="#lof">🔥 Challenge</a><a href="#wall">Sauce Wall</a><a href="#franchise">Own a Wing-O</a><a href="#locs">Stores</a></div>
 </nav>
 
+<!-- JETS 99¢ WINGS (Winnipeg): shows only on dates in J99D (Winnipeg time) and only if the visitor's store is Winnipeg or not picked.
+     Keep J99D in step with JETS99_DATES in index.html and tvlive.js. -->
+<style>
+#j99h{display:none;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% -30%,#0B4FA8 0%,#041E42 60%,#020F24 100%);color:#fff;text-align:center;padding:1.6rem 1rem 1.7rem;border-bottom:5px solid #C8102E;font-family:"Oswald","Bebas Neue",Impact,sans-serif;}
+#j99h.on{display:block;}
+#j99h .tg{display:inline-block;background:#C8102E;font-weight:700;font-size:.78rem;letter-spacing:3px;text-transform:uppercase;padding:.35rem .85rem;border-radius:3px;transform:rotate(-2deg);}
+#j99h h2{font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;font-size:clamp(2.4rem,8vw,5rem);letter-spacing:3px;line-height:.95;margin:.5rem 0 .2rem;}
+#j99h h2 b{color:#FFE56A;font-weight:inherit;}
+#j99h .sb{display:none;margin:.7rem auto .3rem;background:rgba(0,0,0,.35);border:2px solid rgba(162,170,173,.6);border-radius:10px;padding:.45rem 1.1rem;width:max-content;max-width:100%;font-size:clamp(1.1rem,3.6vw,1.6rem);letter-spacing:2px;}
+#j99h .sb.on{display:block;}
+#j99h .sb .lv{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff3b3b;margin-right:6px;vertical-align:middle;animation:j99hp 1.2s infinite;}
+@keyframes j99hp{50%{opacity:.25}}
+#j99h .s{font-size:clamp(.9rem,2.4vw,1.2rem);letter-spacing:2px;text-transform:uppercase;color:#DCE6F5;}
+#j99h .s b{color:#fff;}
+#j99h .bt{display:flex;gap:.7rem;justify-content:center;flex-wrap:wrap;margin:1rem 0 .7rem;}
+#j99h .bt a{font-family:"Bebas Neue",Impact,sans-serif;font-size:1.15rem;letter-spacing:2px;padding:.7rem 1.4rem;border-radius:6px;text-decoration:none;border:2px solid #fff;color:#fff;}
+#j99h .bt a.y{background:#FFE56A;color:#041E42;border-color:#FFE56A;}
+#j99h .f{font-size:.8rem;letter-spacing:1.5px;text-transform:uppercase;color:#A2AAAD;}
+#j99h .f b{color:#fff;}
+</style>
+<section id="j99h" aria-label="Jets game 99 cent wings, Winnipeg">
+  <div class="tg">🏒 Winnipeg · Jets Game Tonight</div>
+  <h2>GO JETS GO! <b>99¢ WINGS</b></h2>
+  <div class="sb" id="j99h-sb" aria-live="polite"></div>
+  <div class="s">During the game · <b>Dine-in &amp; takeout</b> · Min 10 per flavour</div>
+  <div class="bt"><a class="y" href="/order?store=winnipeg#jets99">ORDER TAKEOUT 🏒</a><a href="tel:+12042554055">📞 CALL 204-255-4055</a></div>
+  <div class="f">📍 <b>1530 Dakota St, Unit 4001</b> · Winnipeg only</div>
+</section>
+<script>
+(function(){
+  var J99D=['2026-12-15'];
+  function today(){var d=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Winnipeg'}));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function show(){var s=document.getElementById('j99h');if(!s)return false;var st='';try{st=localStorage.getItem('wingo_store')||'';}catch(e){}var on=J99D.indexOf(today())>=0&&(!st||st==='winnipeg');s.classList.toggle('on',on);return on;}
+  function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function score(){if(!show())return;var el=document.getElementById('j99h-sb');fetch('/api/jets/live').then(function(r){return r.json();}).then(function(d){var g=d&&d.game;if(!g){el.classList.remove('on');return;}var st=g.state||'',h;
+    if(st==='FUT'||st==='PRE'||g.wpg==null){var t=g.start?new Date(g.start).toLocaleTimeString('en-US',{timeZone:'America/Winnipeg',hour:'numeric',minute:'2-digit'}):'';h='Tonight · Jets '+(g.home?'vs':'at')+' '+esc(g.opp)+(t?' · Puck drop '+t:'');}
+    else{var fin=st==='FINAL'||st==='OFF';h=(fin?'FINAL · ':'<span class="lv"></span>')+'WPG '+g.wpg+' – '+g.oppScore+' '+esc(g.oppAbbr||g.opp)+(fin?'':' · '+(g.intermission?esc(g.period)+' INT':esc(g.period)+(g.clock?' '+esc(g.clock):'')));}
+    el.innerHTML=h;el.classList.add('on');}).catch(function(){});}
+  show();setInterval(show,2000);setTimeout(score,300);setInterval(score,30000);
+})();
+</script>
 <header id="mast" class="wrap">
   <div class="edline"><span>Vol. IV · No. <span id="issue">1</span></span><span id="today">—</span><span>Price: one napkin (or 12)</span></div>
   <div class="mh1" role="img" aria-label="The Sauce Boss Times">The Sauce Boss Times

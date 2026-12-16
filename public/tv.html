@@ -426,11 +426,24 @@
         '<div class="kick">'+(g.playoff ? '🚨 Playoff ' : '')+(g.sport === 'hockey' ? '🏒 ' : g.sport === 'football' ? '🏈 ' : '')+'Game day</div>'+
         '<div class="gd-vs">'+vs+'</div>'+
         '<div class="gd-when">'+esc(when(g.start))+'</div>'+
-        '<div class="gd-cd" data-start="'+esc(g.start)+'" data-word="'+esc(g.startWord || 'game time')+'"></div>'+
+        '<div class="gd-cd" data-start="'+esc(g.start)+'" data-word="'+esc(g.startWord || 'game time')+'" data-team="'+esc(g.team || '')+'"></div>'+
         (it.deal ? '<div class="gd-deal">'+esc(it.deal)+'</div>' : '')+
       '</div><div class="gd-photo"><img src="/images/wings-hero.jpg" alt=""><span class="stampbox">WINGS ✓ GAME ✓</span></div></div>';
     tickCountdowns(d);
     return d;
+  }
+  // Live Jets score for the game-day slide: "WPG 2 – 1 EDM · 2nd 12:34", "FINAL · WPG 4 – 2 EDM"
+  var jetsLive = null, jetsPoll = null, jetsBusy = false;
+  function fetchJets(){
+    if(jetsBusy) return; jetsBusy = true;
+    fetch('/api/jets/live').then(function(r){ return r.json(); }).then(function(d){ jetsLive = (d && d.game) || false; })
+      .catch(function(){}).then(function(){ jetsBusy = false; });
+  }
+  function jetsScore(){
+    var g = jetsLive; if(!g || g.wpg == null || g.state === 'FUT' || g.state === 'PRE') return '';
+    var line = 'WPG ' + g.wpg + ' – ' + g.oppScore + ' ' + (g.oppAbbr || g.opp);
+    if(g.state === 'FINAL' || g.state === 'OFF') return 'FINAL · ' + line;
+    return line + ' · ' + (g.intermission ? g.period + ' INT' : g.period + (g.clock ? ' ' + g.clock : ''));
   }
   // Every countdown on screen is redrawn each second
   function tickCountdowns(root){
@@ -438,7 +451,11 @@
       var left = Math.round((new Date(el.getAttribute('data-start')).getTime() - Date.now()) / 1000);
       var key = left > 0 ? 'cd' : 'live';
       if(left <= 0){
-        if(el.getAttribute('data-k') !== key){ el.setAttribute('data-k', key); el.innerHTML = '<div class="gd-live">GAME ON. WINGS UP.</div>'; }
+        // Jets games: the live score (from /api/jets/live) under "GAME ON"
+        var sc = el.getAttribute('data-team') === 'jets' ? jetsScore() : '';
+        if(sc){ key = 'live:' + sc; if(!jetsPoll) jetsPoll = setInterval(fetchJets, 30000); }
+        if(el.getAttribute('data-k') !== key){ el.setAttribute('data-k', key); el.innerHTML = '<div class="gd-live">GAME ON. WINGS UP.</div>' + (sc ? '<div class="gd-live" style="margin-top:.6vh;font-size:7vh;line-height:1;color:#fff">' + esc(sc) + '</div>' : ''); }
+        if(el.getAttribute('data-team') === 'jets' && !jetsLive) fetchJets();
         return;
       }
       var h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60), s = left % 60;
@@ -505,7 +522,7 @@
         (it.text ? '<div class="sp-p">'+esc(it.text)+'</div>' : '')+
         (it.tomorrow ? '<div class="sp-t">Tomorrow: '+esc(it.tomorrow.headline)+'</div>' : '')+
       '</div><div class="sp-r"><img src="'+esc(it.img)+'" alt="">'+
-        '<div class="sp-stamp"><small>TODAY</small><b>ONLY</b><small>'+esc(String(it.day).slice(0, 3).toUpperCase())+'</small></div>'+
+        '<div class="sp-stamp"><small>TODAY</small><b>ONLY</b><small>'+esc(it.stamp || String(it.day).slice(0, 3).toUpperCase())+'</small></div>'+
         (it.qr ? '<div class="sp-qr"><img src="'+esc(it.qr)+'" alt=""><p>SCAN · ORDER</p></div>' : '')+
       '</div>';
     return d;
