@@ -441,6 +441,37 @@ module.exports = function setupTvLive(ctx) {
     res.json(await state());
   });
 
+  // ── Jets live score for the website (public, cached 20s; one NHL call per 20s however many visitors) ──
+  let live = { at: 0, v: null };
+  async function jetsLive() {
+    if (Date.now() - live.at < 20000 && live.v) return live.v;
+    let v = { game: null };
+    try {
+      const d = await getJson('https://api-web.nhle.com/v1/score/now');
+      const g = (Array.isArray(d.games) ? d.games : []).find(x => x && x.homeTeam && x.awayTeam && (x.homeTeam.abbrev === 'WPG' || x.awayTeam.abbrev === 'WPG'));
+      if (g) {
+        const home = g.homeTeam.abbrev === 'WPG', us = home ? g.homeTeam : g.awayTeam, them = home ? g.awayTeam : g.homeTeam;
+        const pd = g.periodDescriptor || {}, clk = g.clock || {};
+        const pn = pd.number || g.period || 0;
+        const period = pd.periodType === 'SO' ? 'SO' : pd.periodType === 'OT' ? (pn > 4 ? (pn - 3) + 'OT' : 'OT') : pn ? ['', '1st', '2nd', '3rd'][pn] || pn + 'th' : '';
+        v = { game: { home, opp: (them.name && them.name.default) || NHL[them.abbrev] || them.abbrev, oppAbbr: them.abbrev,
+          start: g.startTimeUTC || null, state: g.gameState || '', wpg: us.score != null ? us.score : null, oppScore: them.score != null ? them.score : null,
+          period, clock: clk.timeRemaining || '', intermission: !!clk.inIntermission } };
+      } else {
+        // No game in today's NHL scoreboard: fall back to the schedule (today, Winnipeg time)
+        const today = localDate(new Date(), 'America/Winnipeg');
+        const s = jets.games.find(x => localDate(new Date(x.start), 'America/Winnipeg') === today);
+        if (s) v = { game: { home: s.home, opp: s.opponent, oppAbbr: '', start: s.start, state: s.state || 'FUT', wpg: null, oppScore: null, period: '', clock: '', intermission: false } };
+      }
+    } catch (e) { warn('Jets live', e); if (live.v) return live.v; }
+    live = { at: Date.now(), v };
+    return v;
+  }
+  app.get('/api/jets/live', async (req, res) => {
+    res.set('Cache-Control', 'public, max-age=15');
+    res.json(await jetsLive());
+  });
+
   // ── schedule ──
   setTimeout(() => { refreshJets(); refreshWeather(); refreshInsta(); refreshAllStats(); }, 20e3);
   setInterval(refreshJets, 6 * 3600e3);

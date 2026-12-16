@@ -1094,6 +1094,10 @@ app.post('/api/orders', async (req, res) => {
   } catch (e) { /* fail-open if DB check fails */ }
   if (!customer?.firstName || !customer?.phone) return res.status(400).json({ error: 'Missing customer info' });
   if (!items || !items.length) return res.status(400).json({ error: 'No items' });
+  // Winnipeg-only deals (Jets 99¢ wings, Game Night packs) can't be ordered from another store
+  if (locationId !== 'winnipeg' && items.some(i => i && (i.jets99 || i.gameNight || /^game-/i.test(String(i.id || '')) || /JETS 99¢|GAME NIGHT/i.test(String(i.name || ''))))) {
+    return res.status(400).json({ error: 'Jets 99¢ wings and Game Night deals are Winnipeg only. Switch your store to Winnipeg or remove them from your cart.' });
+  }
   // Items staff marked sold out today at this store can't be ordered
   try {
     const gone = (await getLiveSettings()).soldOut[locationId] || [];
