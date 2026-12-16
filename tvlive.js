@@ -338,10 +338,10 @@ module.exports = function setupTvLive(ctx) {
       const T = TEAM[g.team] || TEAM.other;
       out.slides.push({ id: 'auto-gameday', kind: 'gameday', seconds: 15, priority: true,
         game: { team: g.team, teamName: g.team === 'other' ? (g.label || 'Game') : T.name, opponent: g.opponent || '', home: g.home !== false, start: g.start, startWord: T.start, sport: T.sport, playoff: !!g.playoff },
-        deal: j99 && g.team === 'jets' ? '99¢ wings during the game · Dine-in & takeout' : (st.gameday.deal || '') });
+        deal: j99 && g.team === 'jets' ? '99¢ wings tonight · Pre-order for puck drop' : (st.gameday.deal || '') });
     }
     if (j99) out.slides.push({ id: 'auto-jets99', kind: 'special', seconds: 15, priority: true, day: 'Jets game', stamp: 'GAME',
-      headline: 'During the Jets game', text: 'Dine-in & takeout at Dakota St. Min 10 wings per flavour. Order ahead at wingorestaurants.com.',
+      headline: 'Jets game night', text: 'Dine-in & takeout at Dakota St. Min 10 wings per flavour. Order ahead at wingorestaurants.com.',
       big: ['99¢', 'WINGS'], img: '/images/wings-flying.jpg', qr: `/images/tv-qr-${loc}.svg`, tomorrow: null });
     if (sp) out.slides.push(sp);
     const w = weather[loc];
