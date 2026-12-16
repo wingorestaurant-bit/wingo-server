@@ -84,6 +84,8 @@ module.exports = function setupTvLive(ctx) {
     WSH: 'Washington Capitals', WPG: 'Winnipeg Jets' };
   const TEAM = { jets: { name: 'Jets', sport: 'hockey', start: 'puck drop' }, riders: { name: 'Riders', sport: 'football', start: 'kickoff' }, other: { name: 'Game', sport: 'game', start: 'game time' } };
   let jets = { games: [], at: 0, error: null };
+  // Winnipeg dates (YYYY-MM-DD) with 99¢ wings during the Jets game. Keep in step with JETS99_DATES in public/index.html.
+  const JETS99_DATES = ['2026-12-15'];
   async function refreshJets() {
     try {
       const d = await getJson('https://api-web.nhle.com/v1/club-schedule-season/WPG/now');
@@ -330,12 +332,17 @@ module.exports = function setupTvLive(ctx) {
     const g = await gameFor(loc).catch(() => null);
     // Today's special leads the loop (after the game, on game day) and comes back halfway through
     const sp = st.special.enabled ? specialFor(loc) : null;
+    // Jets 99¢ wings nights (Winnipeg): same dates as JETS99_DATES on the home page (public/index.html)
+    const j99 = loc === 'winnipeg' && JETS99_DATES.includes(localDate(new Date(), 'America/Winnipeg'));
     if (g) {
       const T = TEAM[g.team] || TEAM.other;
       out.slides.push({ id: 'auto-gameday', kind: 'gameday', seconds: 15, priority: true,
         game: { team: g.team, teamName: g.team === 'other' ? (g.label || 'Game') : T.name, opponent: g.opponent || '', home: g.home !== false, start: g.start, startWord: T.start, sport: T.sport, playoff: !!g.playoff },
-        deal: st.gameday.deal || '' });
+        deal: j99 && g.team === 'jets' ? '99¢ wings during the game · Dine-in & takeout' : (st.gameday.deal || '') });
     }
+    if (j99) out.slides.push({ id: 'auto-jets99', kind: 'special', seconds: 15, priority: true, day: 'Jets game', stamp: 'GAME',
+      headline: 'During the Jets game', text: 'Dine-in & takeout at Dakota St. Min 10 wings per flavour. Order ahead at wingorestaurants.com.',
+      big: ['99¢', 'WINGS'], img: '/images/wings-flying.jpg', qr: `/images/tv-qr-${loc}.svg`, tomorrow: null });
     if (sp) out.slides.push(sp);
     const w = weather[loc];
     if (st.weather.enabled && w && Date.now() - w.at < 3 * 3600e3 && w.feels <= Number(st.weather.threshold))
