@@ -3034,7 +3034,8 @@ app.post('/api/winnipeg/list', async (req, res) => {
 const wpgOpening = require('./winnipeg-opening-email');
 const wpgGameNight = require('./winnipeg-gamenight-email');
 // Newest first: the admin page picks the first one by default.
-const WPG_CAMPAIGNS = [wpgGameNight, wpgOpening];
+const wpgJets99 = require('./winnipeg-jets99-email');
+const WPG_CAMPAIGNS = [...wpgJets99.CAMPAIGNS, wpgGameNight, wpgOpening];
 const wpgCampaign = id => WPG_CAMPAIGNS.find(c => c.ID === id) || WPG_CAMPAIGNS[0];
 const WPG_FROM = 'Wing-O Restaurants <orders@wingorestaurants.com>';
 const wpgKey = c => `campaigns.${c.ID}`;
