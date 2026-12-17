@@ -538,5 +538,5 @@ module.exports = function setupAutomations(ctx) {
     res.json(await runBirthdays('manual'));
   });
 
-  return { waits, winbackDiscount, winbackRedeemed, _test: { refreshAutoWaits, syncSoldOut, runWinback, runBirthdays, winbackCandidates, followUpCandidates, similarity, tick } };
+  return { waits, winbackDiscount, winbackRedeemed, birthdayOn: async () => { try { return !!(await settings()).birthday.enabled; } catch (e) { return false; } }, _test: { refreshAutoWaits, syncSoldOut, runWinback, runBirthdays, winbackCandidates, followUpCandidates, similarity, tick } };
 };

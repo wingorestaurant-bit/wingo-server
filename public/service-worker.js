@@ -6,7 +6,7 @@
 // HTML files always check network first (so updates appear instantly).
 // Static assets (images/fonts) use cache-first (fast, rarely change).
 // ─────────────────────────────────────────────────────────────────
-const CACHE_VERSION = 'v23';
+const CACHE_VERSION = 'v24';
 const CACHE_NAME = `wingo-${CACHE_VERSION}`;
 
 // ── PUSH NOTIFICATION HANDLER ──────────────────────────────────
@@ -15,13 +15,15 @@ self.addEventListener('push', event => {
   try { data = event.data.json(); } catch(e) { data = { title: 'Wing-O 🍗', body: event.data?.text() || 'You have a new message!' }; }
   const options = {
     body: data.body || '',
-    icon: data.icon || '/images/logo.jpg',
-    badge: '/images/logo.jpg',
+    icon: data.icon || '/images/app-icon-192.png',
+    badge: '/images/app-icon-192.png',
     image: data.image || null,
     data: { url: data.url || '/' },
     vibrate: [200, 100, 200],
-    requireInteraction: false,
-    actions: [
+    requireInteraction: !!data.requireInteraction,
+    // An order alert ("your order is ready") replaces the earlier one for the same order instead of stacking
+    ...(data.tag ? { tag: data.tag, renotify: true } : {}),
+    actions: Array.isArray(data.actions) ? data.actions.slice(0, 2) : [
       { action: 'order', title: '🍗 Order Now' },
       { action: 'close', title: '✕ Dismiss' }
     ]

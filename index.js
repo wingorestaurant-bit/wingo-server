@@ -1278,11 +1278,13 @@ app.post('/api/orders', async (req, res) => {
   const paidLabel = payment ? `✅ PAID ONLINE${payment.last4 ? ` — ${escHtml(payment.brand || 'card')} ••${escHtml(payment.last4)}` : ''}` : '';
 
   let savedForKitchen = false;
+  // Private link for the live order tracker (/track/<token>); the order number alone is too easy to guess
+  const trackToken = require('crypto').randomBytes(10).toString('hex');
   try {
     const database = await connectDB();
     if (database) {
       await database.collection('orders').insertOne({
-        orderNum, locationId, locationName: loc.name, orderType,
+        orderNum, locationId, locationName: loc.name, orderType, trackToken, etaMins: orderType === 'delivery' ? waitMins + 15 : waitMins,
         customer: {
           firstName: customer.firstName, lastName: customer.lastName || '',
           phone: customer.phone, email: customer.email || '', address: customer.address || ''
@@ -1412,6 +1414,7 @@ app.post('/api/orders', async (req, res) => {
           <div style="background:#0D0D0D;color:white;padding:18px 20px;border-radius:8px;text-align:center;margin-bottom:20px;">
             <div style="font-size:11px;color:#F5A800;letter-spacing:2.5px;margin-bottom:8px;font-weight:bold;">WHAT'S NEXT?</div>
             <div style="font-size:14px;line-height:1.6;">${whatsNext}</div>
+            ${savedForKitchen ? `<a href="https://wingorestaurants.com/track/${trackToken}" style="display:inline-block;margin-top:14px;background:#E8190A;color:#fff;text-decoration:none;font-weight:bold;font-size:14px;letter-spacing:1px;padding:11px 22px;border-radius:6px;">📍 Track my order live</a>` : ''}
           </div>
 
           ${notes ? `<div style="background:#FFF8EE;border-left:4px solid #F5A800;border-radius:6px;padding:12px 14px;margin-bottom:16px;font-size:13px;color:#555;"><strong style="color:#1A1208;">Your note to kitchen:</strong> ${notes}</div>` : ''}
@@ -1440,7 +1443,7 @@ app.post('/api/orders', async (req, res) => {
   }
 
   res.json({
-    success: true, orderNum, cloverId, cloverSuccess,
+    success: true, orderNum, cloverId, cloverSuccess, trackToken: savedForKitchen ? trackToken : null,
     message: cloverSuccess ? `Order sent to ${loc.name} kitchen!` : 'Order recorded!',
     customer: customer.firstName, total: finalTotal.toFixed(2),
     phone: customer.phone, orderType, location: loc.name,
@@ -1693,6 +1696,8 @@ app.post('/api/kitchen/order/:id/notify-ready', async (req, res) => {
     if (!order) return res.status(404).json({ error: 'order not found' });
     // The dining-room TV shows ready orders, whether or not the customer gave an email
     await database.collection('orders').updateOne({ _id: order._id }, { $set: { readyAt: new Date() } });
+    // Phones following this order on the tracker get a "ready" alert
+    if (!order.readyAt) trackPush(order._id, 'ready').catch(() => {});
 
     // No email on file — nothing to send, but return success so button feels responsive
     if (!order.customer?.email || !order.customer.email.includes('@')) {
@@ -1932,6 +1937,8 @@ async function getLiveSettings(fresh) {
   return { wait: { ...liveCache.wait, ...(AUTO ? AUTO.waits() : {}) }, soldOut: activeSoldOut(liveCache.soldOutRaw) };
 }
 let AUTO = null;   // set up near the end of this file (require('./automations'))
+let APPX = null;   // set up near the end of this file (require('./app-features'))
+const trackPush = (id, kind) => APPX ? APPX.trackPush(id, kind) : Promise.resolve(0);
 let GIFT = null;   // set up near the end of this file (require('./giftcards'))
 let TVLIVE = null; // set up near the end of this file (require('./tvlive'))
 async function waitMinsFor(locId) {
@@ -2218,7 +2225,9 @@ app.post('/api/loyalty/admin/find', async (req, res) => {
   try {
     const database = await connectDB();
     if (!database) return res.json({ success: false, error: 'Database unavailable' });
-    const member = await database.collection('loyalty').findOne(q.includes('@') ? { email: q.toLowerCase() } : loyaltyPhoneQuery(loyaltyPhone(q)));
+    // A scanned Sauce Pass QR gives the card's private token (letters a-f and digits, 24 long)
+    const member = await database.collection('loyalty').findOne(q.includes('@') ? { email: q.toLowerCase() }
+      : /^[a-f0-9]{24}$/.test(q) ? { cardToken: q } : loyaltyPhoneQuery(loyaltyPhone(q)));
     if (!member) return res.json({ success: false, error: 'No card found' });
     await ensureCardToken(database, member);
     res.json({ success: true, member: Object.assign(publicCard(member), staffView(member)) });
@@ -2278,7 +2287,8 @@ app.post('/api/push/subscribe', async (req, res) => {
     const r = await database.collection('push_subs').updateOne(
       { endpoint: subscription.endpoint },
       {
-        $set: { subscription, updatedAt: new Date(), userAgent: info?.userAgent || '', location: info?.location || '', device: pushDevice(subscription.endpoint) },
+        // location = the customer's saved store, so store-only alerts (Jets 99¢ nights in Winnipeg) skip everyone else
+        $set: { subscription, updatedAt: new Date(), userAgent: String(info?.userAgent || '').slice(0, 300), location: LOCATIONS[info?.location] ? info.location : '', device: pushDevice(subscription.endpoint) },
         $setOnInsert: { createdAt: new Date() }
       },
       { upsert: true }
@@ -2328,13 +2338,14 @@ app.get('/api/push/count', async (req, res) => {
 });
 
 app.post('/api/push/send', async (req, res) => {
-  const { password, title, body, url, icon } = req.body;
+  const { password, title, body, url, icon, location } = req.body;
   if (!isAdmin(password)) return res.status(401).json({ error: 'Unauthorized' });
   if (!title || !body) return res.json({ success: false, error: 'Title and body required' });
   try {
     const database = await connectDB();
     if (!database) return res.json({ success: false, error: 'Database unavailable' });
-    const subs = await database.collection('push_subs').find({}).toArray();
+    // Optional: only subscribers whose saved store is this location
+    const subs = await database.collection('push_subs').find(LOCATIONS[location] ? { location } : {}).toArray();
     if (!subs.length) return res.json({ success: true, sent: 0, message: 'No subscribers yet' });
     if (!webpush) return res.json({ success: false, error: 'web-push not installed' });
     const payload = JSON.stringify({
@@ -3418,8 +3429,12 @@ require('./merch')({
 require('./challenge')({ app, connectDB, sendEmail, escHtml, clientIp, ownerEmail: ALERT_TO });
 
 // ── TV LIVE SLIDES (game day, cold weather, Clover stats, Instagram, pickup wait, phone alerts) ──
+// ── APP FEATURES (live order tracker, Sauce Pass, store push alerts) ──
+APPX = require('./app-features')({ app, connectDB, ObjectId, LOCATIONS, webpush, loyaltyPhone, publicCard, ensureCardToken, AUTO });
+
 TVLIVE = require('./tvlive')({
   app, connectDB, LOCATIONS, SEASON_CLOSED, locTz, signageAuth, storeLocalNow, storeOpenNow, getLiveSettings, fetch, fs, path,
+  pushStore: (loc, payload) => APPX.pushStore(loc, payload),
 });
 
 // ── CLOVER SALES (all channels: cash, debit, credit, Uber Eats, Skip, DoorDash, website) ──

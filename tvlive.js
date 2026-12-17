@@ -490,7 +490,40 @@ module.exports = function setupTvLive(ctx) {
     });
   });
 
+  // ── Jets 99¢ night phone alerts (Winnipeg subscribers only) ──
+  // 1) about 2 hours before puck drop: pre-order reminder. 2) 2nd intermission: the live score + "99¢ till the final buzzer".
+  // Each goes once per game (remembered in Mongo, so a restart doesn't resend).
+  async function jetsAlerts() {
+    if (!ctx.pushStore) return;
+    const today = localDate(new Date(), 'America/Winnipeg');
+    if (!JETS99_DATES.includes(today) || !(await settings()).gameday.enabled) return;
+    const g = jets.games.find(x => localDate(new Date(x.start), 'America/Winnipeg') === today);
+    if (!g) return;
+    const database = await connectDB(); if (!database) return;
+    const col = database.collection('settings'), key = 'jets99_alerts';
+    const doc = (await col.findOne({ key })) || {};
+    const sent = (doc.sent || {})[today] || [];
+    const mark = async what => col.updateOne({ key }, { $set: { [`sent.${today}`]: sent.concat(what) } }, { upsert: true });
+    const start = new Date(g.start).getTime(), now = Date.now();
+    const time = new Date(start).toLocaleTimeString('en-CA', { timeZone: 'America/Winnipeg', hour: 'numeric', minute: '2-digit' });
+    if (!sent.includes('pregame') && now > start - 2.25 * 3600e3 && now < start - 0.25 * 3600e3) {
+      await mark('pregame');
+      await ctx.pushStore('winnipeg', { title: '🏒 99¢ wings tonight!', body: `Jets ${g.home ? 'vs' : 'at'} ${g.opponent} at ${time}. 99¢ wings for dine-in & takeout at Dakota St. Pre-order for puck drop.`,
+        url: '/order?store=winnipeg#jets99', tag: 'jets99-' + today });
+    }
+    if (!sent.includes('inter2') && now > start && now < start + 3 * 3600e3) {
+      const v = (await jetsLive()).game;
+      if (v && v.intermission && v.period === '2nd' && v.wpg != null) {
+        await mark('inter2');
+        const lead = v.wpg > v.oppScore ? 'Jets up' : v.wpg < v.oppScore ? 'Jets down' : 'Tied';
+        await ctx.pushStore('winnipeg', { title: `🏒 WPG ${v.wpg}–${v.oppScore} after 2`, body: `${lead} going into the 3rd. 99¢ wings till the final buzzer at Dakota St. Order for pickup now.`,
+          url: '/order?store=winnipeg#jets99', tag: 'jets99-' + today });
+      }
+    }
+  }
+
   // ── schedule ──
+  setInterval(() => jetsAlerts().catch(e => warn('Jets alerts', e)), 3 * 60e3);
   setTimeout(() => { refreshJets(); refreshWeather(); refreshInsta(); refreshAllStats(); }, 20e3);
   setInterval(refreshJets, 6 * 3600e3);
   setInterval(refreshWeather, 20 * 60e3);

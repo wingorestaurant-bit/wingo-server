@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Track your order | Wing-O</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#E8190A">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" href="/images/app-icon-192.png">
+<link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@500;700&family=Inter:wght@400;600;700&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1A1208;--paper:#F2E8D3;--red:#E8190A;--gold:#F5A800;--muted:#7a6a55;--line:#d9c9a8;--green:#2D8A3E}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,sans-serif;background:var(--paper);color:var(--ink);min-height:100vh;padding-bottom:40px}
+.top{background:#0D0D0D;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:3px double var(--gold)}
+.top img{height:38px}.top a{color:#bbb;font-family:Oswald;font-size:13px;letter-spacing:1.5px;text-decoration:none;text-transform:uppercase}
+main{max-width:480px;margin:0 auto;padding:18px 16px}
+.kick{font-family:'Special Elite',monospace;font-size:13px;color:var(--muted);text-align:center}
+h1{font-family:'Bebas Neue';font-size:42px;letter-spacing:1px;text-align:center;line-height:1;margin:4px 0 2px}
+.meta{text-align:center;font-size:13px;color:var(--muted)}
+.eta{border-radius:16px;padding:18px;text-align:center;margin:16px 0 10px;color:#fff;background:var(--red);transition:background .4s}
+.eta.ready{background:var(--green)}.eta.done{background:#0D0D0D}.eta.late{background:#B5560A}
+.eta .l{font-size:12px;letter-spacing:2.5px;font-weight:700;opacity:.9}
+.eta .big{font-family:'Bebas Neue';font-size:58px;line-height:1;margin:4px 0 2px}
+.eta .s{font-size:14px;opacity:.95}
+.bar{height:8px;background:var(--line);border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--red);width:5%;transition:width .6s}
+.steps{margin:18px 0 6px}
+.step{display:flex;gap:14px;align-items:flex-start;padding:10px 0;position:relative}
+.step:not(:last-child):after{content:"";position:absolute;left:16px;top:44px;bottom:-6px;width:2px;background:var(--line)}
+.step b{width:34px;height:34px;border-radius:50%;background:#cfc2a8;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;z-index:1}
+.step.d b{background:var(--green)}.step.a b{background:var(--red);box-shadow:0 0 0 6px rgba(232,25,10,.18);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 10px rgba(232,25,10,.05)}}
+.step .x{font-weight:700;font-size:16px}.step .y{font-size:13px;color:var(--muted);margin-top:1px}
+.step:not(.d):not(.a) .x{color:#9a8b74}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:15px;font-family:Oswald;font-weight:700;font-size:17px;letter-spacing:1.5px;text-transform:uppercase;text-align:center;text-decoration:none;cursor:pointer;margin-top:10px}
+.btn.red{background:var(--red);color:#fff}.btn.ink{background:#0D0D0D;color:#fff}.btn.line{background:#fff;color:var(--ink);border:2px solid var(--ink)}
+.btn:disabled{opacity:.6}
+.row{display:flex;gap:10px}.row .btn{flex:1}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:16px}
+.card h3{font-family:Oswald;font-size:13px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin-bottom:8px}
+.it{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.it:last-child{border:0}.it .f{color:var(--red);font-size:12px;margin-top:2px}
+.note{font-size:13px;color:var(--muted);text-align:center;margin-top:10px;line-height:1.45}
+.err{text-align:center;padding:60px 10px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div class="top"><a href="/" style="display:flex"><img src="/images/wingo-logo-new.png" alt="Wing-O"></a><a href="/pass">Sauce Pass →</a></div>
+<main id="app">
+  <div class="err" id="loading"><div class="kick">Fetching your order…</div></div>
+</main>
+<script>
+(function(){
+var token=(location.pathname.split('/')[2]||new URLSearchParams(location.search).get('t')||'').replace(/[^a-f0-9]/g,'');
+var app=document.getElementById('app'), data=null, timer=null, tick=null;
+var VAPID='BE-f0tIsYd6Rd2Q8HWi9LRCv3rlHG8n6KlZ9MC3FdIrKqaBDi9vQakjJdmO41iioFFaOwWebU8QC41JkHGmMJBA';
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function hm(d){return new Date(d).toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'});}
+try{if(token)localStorage.setItem('wingo_active_track',JSON.stringify({token:token,at:Date.now()}));}catch(e){}
+
+function load(){
+  fetch('/api/track/'+token,{cache:'no-store'}).then(function(r){return r.json().then(function(j){return{ok:r.ok,status:r.status,j:j};});})
+  .then(function(x){
+    if(!x.ok){fail(x.status===410?'This tracking link has expired.':'We couldn\'t find that order.');return;}
+    data=x.j;render();
+    if(data.status==='done'){clearInterval(timer);try{localStorage.removeItem('wingo_active_track');}catch(e){}}
+  }).catch(function(){});
+}
+function fail(msg){clearInterval(timer);app.innerHTML='<div class="err"><h1>Hmm.</h1><p class="meta" style="margin:8px 0 20px">'+esc(msg)+'</p><a class="btn red" href="/order">Order wings</a></div>';try{localStorage.removeItem('wingo_active_track');}catch(e){}}
+
+function render(){
+  var d=data, del=d.orderType==='delivery', now=Date.now();
+  var placed=new Date(d.placedAt).getTime(), due=new Date(d.readyBy).getTime();
+  var minsLeft=Math.max(0,Math.ceil((due-now)/60000));
+  var cls='', label='', big='', sub='', pct=5;
+  var scheduledFuture=d.preOrder&&d.status==='received';
+  if(d.status==='done'){cls='done';label=del?'DELIVERED':'PICKED UP';big='ENJOY 🍗';sub='Thanks for ordering, '+esc(d.firstName||'friend')+'!';pct=100;}
+  else if(d.status==='ready'){cls='ready';label=del?'ON THE WAY':'READY NOW';big=del?'🛵 15–25 MIN':'COME GET IT';sub=del?'Your food just left '+esc(d.store.name):'Hot and waiting at '+esc(d.store.name);pct=90;}
+  else if(scheduledFuture){label='PRE-ORDER';big=esc(d.openTime||hm(due));sub='We\'ll have it '+(del?'on its way':'ready')+' then';pct=8;}
+  else if(minsLeft>0){label=del?'AT YOUR DOOR IN ABOUT':'READY IN ABOUT';big=minsLeft+' MIN';sub='Around '+hm(due)+(del?' (plus the drive)':'');pct=Math.min(85,Math.max(8,(now-placed)/(due-placed)*85));}
+  else{cls='late';label=del?'ALMOST THERE':'SHOULD BE READY';big=del?'ANY MINUTE':'HEAD ON OVER';sub=d.status==='cooking'?'Just finishing it up':'If it isn\'t out yet, it\'s seconds away';pct=88;}
+
+  var cookingDone=d.status==='ready'||d.status==='done';
+  var steps=[
+    {s:'d',i:'✓',x:'Order received',y:hm(d.placedAt)},
+    {s:cookingDone?'d':(d.status==='cooking'||(!scheduledFuture&&now-placed>3*60000))?'a':'',i:cookingDone?'✓':'🔥',x:'In the fryer',y:d.cookingAt?'Started '+hm(d.cookingAt):'Fresh, never sitting under a lamp'},
+    {s:d.status==='done'?'d':d.status==='ready'?'a':'',i:d.status==='done'?'✓':del?'🛵':'🛍️',x:del?'Out for delivery':'Ready for pickup',y:d.readyAt?hm(d.readyAt):(del?'We\'ll buzz your phone when it leaves':'We\'ll buzz your phone')},
+    {s:d.status==='done'?'d':'',i:d.status==='done'?'✓':'😋',x:del?'Delivered':'Picked up',y:d.doneAt?hm(d.doneAt):'Sauce on your fingers'}
+  ];
+  var canPush=('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);
+  var pushOn=false;try{pushOn=localStorage.getItem('wingo_track_push_'+token)==='1';}catch(e){}
+  var tel=String(d.store.phone||'').replace(/\D/g,'');
+  var maps='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('Wing-O '+(d.store.address||d.store.name));
+
+  app.innerHTML=
+    '<div class="kick">Order '+esc(d.orderNum)+'</div>'+
+    '<h1>'+(d.firstName?'Hey '+esc(d.firstName)+' 👋':'Your order')+'</h1>'+
+    '<div class="meta">'+esc(d.store.name)+' · '+(del?'Delivery':'Pickup')+(d.paid?' · Paid ✓':'')+'</div>'+
+    '<div class="eta '+cls+'"><div class="l">'+label+'</div><div class="big">'+big+'</div><div class="s">'+sub+'</div></div>'+
+    '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
+    '<div class="steps">'+steps.map(function(s){return '<div class="step '+s.s+'"><b>'+s.i+'</b><div><div class="x">'+s.x+'</div><div class="y">'+s.y+'</div></div></div>';}).join('')+'</div>'+
+    (d.status==='done'?'':(canPush?(pushOn?'<button class="btn line" disabled>🔔 We\'ll buzz this phone</button>':'<button class="btn ink" id="buzz">🔔 Buzz my phone when it\'s ready</button>'):'<div class="note">This page updates by itself. Keep it open.</div>'))+
+    '<div class="row">'+(tel?'<a class="btn line" href="tel:'+tel+'">📞 Call</a>':'')+(del?'':'<a class="btn line" href="'+maps+'" target="_blank" rel="noopener">📍 Directions</a>')+'</div>'+
+    '<div class="card"><h3>Your order</h3>'+d.items.map(function(i){return '<div class="it"><div><b>'+esc(i.name)+'</b> ×'+esc(i.qty)+(i.flavor?'<div class="f">'+esc(i.flavor)+'</div>':'')+'</div></div>';}).join('')+
+    '<div class="it"><div>Total</div><b>$'+Number(d.total||0).toFixed(2)+'</b></div></div>'+
+    (d.status==='done'?'<a class="btn red" href="/order">Order again 🍗</a>':'')+
+    '<a class="btn line" href="/pass" style="margin-top:10px">🎟️ My Sauce Pass</a>';
+  var b=document.getElementById('buzz');if(b)b.onclick=buzz;
+}
+
+function b64(s){var p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/')),o=new Uint8Array(r.length);for(var i=0;i<r.length;i++)o[i]=r.charCodeAt(i);return o;}
+function buzz(){
+  var b=document.getElementById('buzz');b.disabled=true;b.textContent='Asking your phone…';
+  Notification.requestPermission().then(function(p){
+    if(p!=='granted')throw new Error('denied');
+    return navigator.serviceWorker.register('/service-worker.js').then(function(){return navigator.serviceWorker.ready;});
+  }).then(function(reg){
+    return reg.pushManager.getSubscription().then(function(s){return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(VAPID)});});
+  }).then(function(sub){
+    return fetch('/api/track/'+token+'/push',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub})});
+  }).then(function(r){
+    if(!r.ok)throw new Error('save');
+    try{localStorage.setItem('wingo_track_push_'+token,'1');}catch(e){}
+    render();
+  }).catch(function(e){
+    b.disabled=false;b.textContent=e&&e.message==='denied'?'Alerts are blocked: turn them on in Settings':'Couldn\'t turn on alerts. Try again';
+  });
+}
+
+if(!token){fail('This tracking link is missing its code.');return;}
+load();timer=setInterval(load,15000);
+tick=setInterval(function(){if(data&&data.status!=='done')render();},30000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)load();});
+})();
+</script>
+</body>
+</html>
