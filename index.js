@@ -37,6 +37,20 @@ app.get('/order', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
+// Android app (Play Store, Trusted Web Activity) proves it owns this site through this file.
+// Fingerprints: the SHA-256 of the Play app signing key (Play Console > Test and release > App integrity).
+// Set ANDROID_SHA256 on Railway (comma-separated for several) or add them to the list below.
+const ANDROID_PACKAGE = 'com.wingorestaurants.app';
+const ANDROID_FINGERPRINTS = [];
+app.get('/.well-known/assetlinks.json', (req, res) => {
+  const fps = [...ANDROID_FINGERPRINTS, ...String(process.env.ANDROID_SHA256 || '').split(',')]
+    .map(s => s.trim().toUpperCase()).filter(s => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(s));
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.json(fps.length ? [{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: { namespace: 'android_app', package_name: ANDROID_PACKAGE, sha256_cert_fingerprints: [...new Set(fps)] }
+  }] : []);
+});
 // extensions: lets clean URLs like /regina-albert-st serve regina-albert-st.html (SEO pages)
 // Photos and fonts: phones keep them for a week instead of re-checking every visit.
 // Pages and the service worker: always re-checked, so site updates show up right away.

@@ -1,33 +1,27 @@
 {
   "name": "Wing-O — More Than Wings",
   "short_name": "Wing-O",
-  "description": "Order wings online from Wing-O. 125+ flavors, 5 SK locations. Regina's original wings eatery.",
-  "start_url": "/order",
+  "description": "Order wings, ribs and fried chicken from Wing-O. 135+ flavours, rewards and daily deals in Regina and Winnipeg.",
+  "start_url": "/order?source=app",
   "display": "standalone",
-  "background_color": "#0D0D0D",
+  "background_color": "#F2E8D3",
   "theme_color": "#E8190A",
   "orientation": "portrait-primary",
   "icons": [
-    {
-      "src": "images/logo.jpg",
-      "sizes": "192x192",
-      "type": "image/jpeg",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "images/logo.jpg",
-      "sizes": "512x512",
-      "type": "image/jpeg",
-      "purpose": "any maskable"
-    }
+    { "src": "/images/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/images/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/images/app-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "screenshots": [
-    {
-      "src": "images/wings-hero.jpg",
-      "sizes": "1280x720",
-      "type": "image/jpeg",
-      "form_factor": "wide"
-    }
+    { "src": "/images/app/shot-home.jpg", "sizes": "1080x1920", "type": "image/jpeg", "form_factor": "narrow", "label": "Daily deals and specials" },
+    { "src": "/images/app/shot-order.jpg", "sizes": "1080x1920", "type": "image/jpeg", "form_factor": "narrow", "label": "Order wings, ribs and more" },
+    { "src": "/images/app/shot-flavours.jpg", "sizes": "1080x1920", "type": "image/jpeg", "form_factor": "narrow", "label": "135+ flavours" },
+    { "src": "/images/wings-hero.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "Wing-O wings" }
+  ],
+  "shortcuts": [
+    { "name": "Order now", "short_name": "Order", "url": "/order?source=app-shortcut", "icons": [{ "src": "/images/app-icon-192.png", "sizes": "192x192" }] },
+    { "name": "Flavours", "short_name": "Flavours", "url": "/flavours?source=app-shortcut", "icons": [{ "src": "/images/app-icon-192.png", "sizes": "192x192" }] },
+    { "name": "Gift cards", "short_name": "Gift cards", "url": "/gift-cards?source=app-shortcut", "icons": [{ "src": "/images/app-icon-192.png", "sizes": "192x192" }] }
   ],
   "categories": ["food", "lifestyle", "shopping"],
   "lang": "en-CA",
