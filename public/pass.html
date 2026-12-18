@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Sauce Pass | Wing-O</title>
+<meta name="description" content="Your Wing-O Sauce Pass: rewards stamps, the Heat Ladder and birthday wings.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#E8190A">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" href="/images/app-icon-192.png">
+<link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@500;700&family=Inter:wght@400;600;700&family=Special+Elite&display=swap" rel="stylesheet">
+<script src="/vendor/qrcode-generator-1.4.4.js"></script>
+<script src="/flavour-heat.js?v=1"></script>
+<style>
+:root{--ink:#1A1208;--paper:#F2E8D3;--red:#E8190A;--gold:#F5A800;--muted:#7a6a55;--line:#d9c9a8;--green:#2D8A3E}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,sans-serif;background:var(--paper);color:var(--ink);min-height:100vh;padding-bottom:40px}
+.top{background:#0D0D0D;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:3px double var(--gold)}
+.top img{height:38px}.top a{color:#bbb;font-family:Oswald;font-size:13px;letter-spacing:1.5px;text-decoration:none;text-transform:uppercase}
+main{max-width:480px;margin:0 auto;padding:18px 16px}
+.kick{font-family:'Special Elite',monospace;font-size:13px;color:var(--muted)}
+h1{font-family:'Bebas Neue';font-size:44px;letter-spacing:1px;line-height:1;margin:2px 0 4px}
+h2{font-family:'Bebas Neue';font-size:30px;letter-spacing:1px;margin:26px 0 8px;display:flex;justify-content:space-between;align-items:baseline}
+h2 small{font-family:Inter;font-size:13px;color:var(--muted);letter-spacing:0}
+.live{display:flex;align-items:center;gap:10px;background:var(--green);color:#fff;text-decoration:none;border-radius:14px;padding:13px 16px;margin:12px 0;font-weight:600}
+.live span:last-child{margin-left:auto;color:#fff;font-weight:700}
+.card{background:#0D0D0D;border-radius:20px;padding:18px;color:#fff;margin-top:12px;box-shadow:0 10px 26px rgba(0,0,0,.22);position:relative;overflow:hidden}
+.card:before{content:"";position:absolute;right:-60px;top:-60px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(232,25,10,.35),transparent 70%)}
+.card .hd{display:flex;justify-content:space-between;font-size:12px;color:var(--gold);font-weight:700;letter-spacing:1.5px}
+.stamps{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin:14px 0 10px}
+.stamps i{aspect-ratio:1;border-radius:50%;border:2px dashed #555;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px}
+.stamps i.on{border:2px solid var(--red);background:rgba(232,25,10,.15)}
+.stamps i.gift{border-color:var(--gold)}
+.reward{background:var(--gold);color:var(--ink);border-radius:12px;padding:12px;text-align:center;margin:10px 0}
+.reward b{display:block;font-family:'Bebas Neue';font-size:34px;letter-spacing:2px}
+.qr{background:#fff;border-radius:12px;width:170px;height:170px;margin:14px auto 6px;padding:10px;display:flex;align-items:center;justify-content:center}
+.qr img,.qr svg{width:100%;height:100%;image-rendering:pixelated}
+.cap{font-size:12px;color:#aaa;text-align:center;line-height:1.4}
+.acts{display:flex;gap:10px;margin-top:14px}
+.btn{flex:1;display:block;border:0;border-radius:12px;padding:14px 10px;font-family:Oswald;font-weight:700;font-size:16px;letter-spacing:1.2px;text-transform:uppercase;text-align:center;text-decoration:none;cursor:pointer}
+.btn.red{background:var(--red);color:#fff}.btn.line{background:#fff;color:var(--ink);border:2px solid var(--ink)}
+.box{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.lad{display:flex;gap:6px;margin:10px 0 6px}
+.lad div{flex:1;border-radius:10px;padding:8px 2px 6px;text-align:center;color:#fff;font-size:10px;font-weight:700;letter-spacing:.5px;opacity:.28;filter:grayscale(.6)}
+.lad div.on{opacity:1;filter:none}
+.lad div span{display:block;font-size:20px;margin-bottom:2px}
+.pbar{height:9px;background:#eadfc8;border-radius:9px;overflow:hidden;margin:8px 0 4px}.pbar i{display:block;height:100%;background:linear-gradient(90deg,#f4c430,#E8190A,#5b0f0a)}
+.muted{font-size:13px;color:var(--muted)}
+.try{margin-top:12px;background:#FFF8EE;border:1.5px dashed var(--gold);border-radius:12px;padding:12px;font-size:14px}
+.badges{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.bd{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 6px;text-align:center}
+.bd .e{font-size:30px;line-height:1}.bd .n{font-weight:700;font-size:12px;margin-top:6px}.bd .h{font-size:10.5px;color:var(--muted);margin-top:2px;line-height:1.3}
+.bd.lock{opacity:.45}.bd.lock .e{filter:grayscale(1)}
+.bday select{font:16px Inter;padding:10px;border-radius:10px;border:1.5px solid var(--line);background:#fff;flex:1}
+.bday .r{display:flex;gap:8px;margin-top:10px}
+.hist div{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.hist div:last-child{border:0}
+.empty{text-align:center;padding:30px 6px}
+.empty .big{font-size:64px}
+.out{display:block;text-align:center;margin-top:24px;color:var(--muted);font-size:13px}
+.err{color:var(--red);font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="top"><a href="/" style="display:flex"><img src="/images/wingo-logo-new.png" alt="Wing-O"></a><a href="/order">Order →</a></div>
+<main id="app"><div class="empty"><div class="kick">Loading your pass…</div></div></main>
+<script>
+(function(){
+var KEY='wingo_loyalty_session', app=document.getElementById('app');
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){return null;}}
+var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+// A card link (?card=TOKEN) signs this phone in, same as the ordering page
+var q=new URLSearchParams(location.search), linked=(q.get('card')||'').replace(/[^a-f0-9]/g,'');
+if(linked){ls(KEY,JSON.stringify({token:linked}));history.replaceState(null,'',location.pathname);}
+var session=null;try{session=JSON.parse(ls(KEY)||'null');}catch(e){}
+if(!session||!session.token){signedOut();return;}
+
+fetch('/api/pass/'+encodeURIComponent(session.token),{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+  if(!d.success){if(/not found/i.test(d.error||'')){ls(KEY,null);signedOut();}else app.innerHTML='<div class="empty"><p class="muted">'+esc(d.error||'Something went wrong')+'. Pull down to try again.</p></div>';return;}
+  ls(KEY,JSON.stringify({token:d.member.token,name:d.member.name,last4:d.member.phoneLast4}));
+  render(d);
+}).catch(function(){app.innerHTML='<div class="empty"><p class="muted">No connection. Try again in a moment.</p></div>';});
+
+function signedOut(){
+  app.innerHTML='<div class="empty"><div class="big">🎟️</div><h1>Sauce Pass</h1><p class="muted" style="margin:6px 0 18px;line-height:1.5">Collect a stamp on every order. 10 stamps = free wings. Track every flavour you\'ve tried on the Heat Ladder, and get wings on your birthday.</p>'+
+  '<div class="acts" style="flex-direction:column"><a class="btn red" href="/order#stamps">Join free</a><a class="btn line" href="/order#stamps">I already have a card</a></div></div>';
+}
+
+// ── Heat Ladder ──
+var TIERS=[{k:'🍯',n:'SWEET',c:'#E0A32E'},{k:'🫑',n:'MILD',c:'#6BA34A'},{k:'😐',n:'CLASSIC',c:'#8C7A5E'},{k:'🌶️',n:'MEDIUM',c:'#E06A1B'},{k:'🔥',n:'HOT',c:'#C0261A'},{k:'💀',n:'REAPER',c:'#3A0A06'}];
+var REAPER='Dead Angel (Carolina Reaper)';
+function triedSet(raw){
+  var all={};Object.keys(window.WO_FLAVOURS||{}).forEach(function(cat){WO_FLAVOURS[cat].forEach(function(f){all[f.toLowerCase()]={name:f,cat:cat};});});
+  var got={};
+  (raw||[]).forEach(function(s){
+    String(s).split(/\s*·\s*/).forEach(function(part){
+      var t=part.replace(/^order\s*\d+\s*:\s*/i,'').trim().toLowerCase();
+      if(all[t])got[all[t].name]=all[t].cat;
+    });
+  });
+  return {tried:got,total:Object.keys(all).length,cats:Object.keys(window.WO_FLAVOURS||{})};
+}
+function render(d){
+  var m=d.member, stamps=m.stamps||0, H=triedSet(d.flavours), names=Object.keys(H.tried), n=names.length;
+  var tierHit={};names.forEach(function(f){var h=(window.WO_HEAT||{})[f];if(h)tierHit[h]=1;if(f===REAPER)tierHit['💀']=1;});
+  var catsHit={};names.forEach(function(f){catsHit[H.tried[f]]=1;});
+  var nextTier=TIERS.filter(function(t){return !tierHit[t.k];})[0];
+  var suggestion='';
+  if(nextTier){
+    var pool=Object.keys(window.WO_HEAT||{}).filter(function(f){return nextTier.k==='💀'?f===REAPER:WO_HEAT[f]===nextTier.k&&!H.tried[f];});
+    var pick=pool[Math.floor(Math.random()*pool.length)];
+    if(pick)suggestion='<div class="try">Next rung: <b>'+nextTier.n+'</b>. Try <b>'+esc(pick)+'</b> on your next order '+nextTier.k+'</div>';
+  } else {
+    var left=Object.keys(window.WO_HEAT||{}).filter(function(f){return !H.tried[f];});
+    var nx=left[Math.floor(Math.random()*left.length)];
+    suggestion='<div class="try">🏆 Every rung climbed.'+(nx?' Still '+left.length+' to go: try <b>'+esc(nx)+'</b> '+(WO_HEAT[nx]||'')+' next.':' You\'ve tried them all. Legend.')+'</div>';
+  }
+
+  var BADGES=[
+    {e:'🍗',n:'First Dip',h:'Try 1 flavour',ok:n>=1},
+    {e:'🧭',n:'Explorer',h:'Try 10 flavours',ok:n>=10},
+    {e:'🎓',n:'Sauce Scholar',h:'Try 25 flavours',ok:n>=25},
+    {e:'🔥',n:'Feel the Burn',h:'Try a 🔥 hot one',ok:!!tierHit['🔥']},
+    {e:'💀',n:'Reaper Survivor',h:'Try Dead Angel',ok:!!tierHit['💀']},
+    {e:'🗂️',n:'Collector',h:'One from all '+H.cats.length+' sauce families',ok:Object.keys(catsHit).length>=H.cats.length},
+    {e:'🔁',n:'Regular',h:'10 orders',ok:(m.totalOrders||0)>=10},
+    {e:'👑',n:'Sauce Boss',h:'Try 75 flavours',ok:n>=75},
+    {e:'🧱',n:'The Full Wall',h:'Try all '+H.total,ok:n>=H.total}
+  ];
+  var won=BADGES.filter(function(b){return b.ok;}).length;
+
+  var grid='';for(var i=0;i<10;i++){grid+='<i class="'+(i<stamps?'on':'')+(i===9?' gift':'')+'">'+(i<stamps?'🍗':i===9?'🎁':'')+'</i>';}
+  var last=null;try{last=JSON.parse(ls('wingo_last_order')||'null');}catch(e){}
+  var lastTxt=last&&last.items&&last.items.length?esc(last.items[0].name)+(last.items.length>1?' + '+(last.items.length-1)+' more':''):'';
+  var bday=d.birthday?'<div class="box bday">🎂 <b>'+MONTHS[d.birthday.m-1]+' '+d.birthday.d+'</b><div class="muted" style="margin-top:4px">'+(d.birthdayWings?'Your birthday wings land in your inbox that morning. Happy early birthday!':'We\'ve got it saved. Expect something saucy.')+'</div></div>'
+    :'<div class="box bday"><b>When\'s your birthday?</b><div class="muted" style="margin-top:3px">'+(d.birthdayWings?'Get a free half order of wings on your birthday.':'So we can celebrate with you.')+' You can only set it once.</div>'+
+     '<div class="r"><select id="bm"><option value="">Month</option>'+MONTHS.map(function(x,i){return '<option value="'+(i+1)+'">'+x+'</option>';}).join('')+'</select><select id="bdd"><option value="">Day</option>'+Array.from({length:31},function(_,i){return '<option>'+(i+1)+'</option>';}).join('')+'</select></div>'+
+     '<button class="btn red" id="bsave" style="width:100%;margin-top:10px">Save my birthday</button><div class="err" id="berr"></div></div>';
+
+  app.innerHTML=
+    '<div class="kick">Wing-O Sauce Pass</div><h1>Hey '+esc(m.name||'there')+' 👋</h1>'+
+    (d.active?'<a class="live" href="/track/'+esc(d.active.token)+'"><span>'+(d.active.ready?'🍗':'🔥')+'</span><span>'+esc(d.active.orderNum)+' is '+(d.active.ready?'ready!':'cooking')+'</span><span>Track →</span></a>':'')+
+    '<div class="card"><div class="hd"><span>SAUCY STAMPS</span><span>'+stamps+' / 10</span></div>'+
+    '<div class="stamps">'+grid+'</div>'+
+    (m.freeAvailable>0&&m.rewardCode?'<div class="reward">FREE WINGS READY 🎉<b>'+esc(m.rewardCode)+(m.freeAvailable>1?' ×'+m.freeAvailable:'')+'</b><span style="font-size:12px">Show this at the counter to redeem</span></div>'
+      :'<div style="font-size:14px">'+(10-stamps)+' more '+(10-stamps===1?'order':'orders')+' to a <b style="color:var(--gold)">free half order of wings</b></div>')+
+    '<div class="qr" id="qr"></div><div class="cap">Eating in? Show this at the counter and we\'ll stamp your card.<br>Card ending '+esc(m.phoneLast4||'')+'</div></div>'+
+    '<div class="acts">'+(lastTxt?'<a class="btn red" href="/order#reorder">⚡ Reorder</a>':'<a class="btn red" href="/order">Order now</a>')+'<a class="btn line" href="/order">Menu</a></div>'+
+    (lastTxt?'<div class="muted" style="text-align:center;margin-top:6px">Last time: '+lastTxt+(last.total?' · $'+esc(last.total):'')+'</div>':'')+
+    '<h2>Heat Ladder <small>'+n+' of '+H.total+' tried</small></h2><div class="box">'+
+    '<div class="lad">'+TIERS.map(function(t){return '<div class="'+(tierHit[t.k]?'on':'')+'" style="background:'+t.c+'"><span>'+t.k+'</span>'+t.n+(tierHit[t.k]?' ✓':'')+'</div>';}).join('')+'</div>'+
+    '<div class="pbar"><i style="width:'+Math.max(2,Math.round(n/H.total*100))+'%"></i></div>'+
+    '<div class="muted">'+(n?'Counted from your online orders.':'Order online and every flavour you try lands here.')+'</div>'+suggestion+'</div>'+
+    '<h2>Badges <small>'+won+' of '+BADGES.length+'</small></h2><div class="badges">'+BADGES.map(function(b){return '<div class="bd'+(b.ok?'':' lock')+'"><div class="e">'+b.e+'</div><div class="n">'+b.n+'</div><div class="h">'+(b.ok?'Unlocked ✓':esc(b.h))+'</div></div>';}).join('')+'</div>'+
+    '<h2>Birthday</h2>'+bday+
+    ((m.history||[]).length?'<h2>Recent stamps</h2><div class="box hist">'+m.history.slice(0,5).map(function(h){return '<div><span>'+esc(h.orderNum)+' · '+esc(h.date)+'</span><span>'+(h.redeemed?'🎁 Free wings used':h.referral?'🎁 Referral':'🍗 #'+esc(h.stamp))+'</span></div>';}).join('')+'</div>':'')+
+    '<a class="out" href="#" id="out">Not you? Sign out</a>';
+
+  try{var qr=qrcode(0,'M');qr.addData('https://wingorestaurants.com/stamps-admin?card='+m.token);qr.make();document.getElementById('qr').innerHTML=qr.createSvgTag({cellSize:4,margin:0,scalable:true});}catch(e){document.getElementById('qr').innerHTML='<span class="muted">Card ending '+esc(m.phoneLast4)+'</span>';}
+  document.getElementById('out').onclick=function(e){e.preventDefault();ls(KEY,null);signedOut();};
+  var bs=document.getElementById('bsave');
+  if(bs)bs.onclick=function(){
+    var mm=document.getElementById('bm').value, dd=document.getElementById('bdd').value, er=document.getElementById('berr');er.textContent='';
+    if(!mm||!dd){er.textContent='Pick a month and a day.';return;}
+    bs.disabled=true;
+    fetch('/api/pass/'+encodeURIComponent(m.token)+'/birthday',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m:+mm,d:+dd})})
+    .then(function(r){return r.json();}).then(function(x){if(x.success){d.birthday=x.birthday;render(d);}else{bs.disabled=false;er.textContent=x.error||'Could not save';}})
+    .catch(function(){bs.disabled=false;er.textContent='No connection. Try again.';});
+  };
+}
+})();
+</script>
+</body>
+</html>

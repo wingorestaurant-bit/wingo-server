@@ -37,6 +37,20 @@ app.get('/order', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
+// Android app (Play Store, Trusted Web Activity) proves it owns this site through this file.
+// Fingerprints: the SHA-256 of the Play app signing key (Play Console > Test and release > App integrity).
+// Set ANDROID_SHA256 on Railway (comma-separated for several) or add them to the list below.
+const ANDROID_PACKAGE = 'com.wingorestaurants.app';
+const ANDROID_FINGERPRINTS = [];
+app.get('/.well-known/assetlinks.json', (req, res) => {
+  const fps = [...ANDROID_FINGERPRINTS, ...String(process.env.ANDROID_SHA256 || '').split(',')]
+    .map(s => s.trim().toUpperCase()).filter(s => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(s));
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.json(fps.length ? [{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: { namespace: 'android_app', package_name: ANDROID_PACKAGE, sha256_cert_fingerprints: [...new Set(fps)] }
+  }] : []);
+});
 // extensions: lets clean URLs like /regina-albert-st serve regina-albert-st.html (SEO pages)
 // Photos and fonts: phones keep them for a week instead of re-checking every visit.
 // Pages and the service worker: always re-checked, so site updates show up right away.
@@ -1264,11 +1278,13 @@ app.post('/api/orders', async (req, res) => {
   const paidLabel = payment ? `✅ PAID ONLINE${payment.last4 ? ` — ${escHtml(payment.brand || 'card')} ••${escHtml(payment.last4)}` : ''}` : '';
 
   let savedForKitchen = false;
+  // Private link for the live order tracker (/track/<token>); the order number alone is too easy to guess
+  const trackToken = require('crypto').randomBytes(10).toString('hex');
   try {
     const database = await connectDB();
     if (database) {
       await database.collection('orders').insertOne({
-        orderNum, locationId, locationName: loc.name, orderType,
+        orderNum, locationId, locationName: loc.name, orderType, trackToken, etaMins: orderType === 'delivery' ? waitMins + 15 : waitMins,
         customer: {
           firstName: customer.firstName, lastName: customer.lastName || '',
           phone: customer.phone, email: customer.email || '', address: customer.address || ''
@@ -1398,6 +1414,7 @@ app.post('/api/orders', async (req, res) => {
           <div style="background:#0D0D0D;color:white;padding:18px 20px;border-radius:8px;text-align:center;margin-bottom:20px;">
             <div style="font-size:11px;color:#F5A800;letter-spacing:2.5px;margin-bottom:8px;font-weight:bold;">WHAT'S NEXT?</div>
             <div style="font-size:14px;line-height:1.6;">${whatsNext}</div>
+            ${savedForKitchen ? `<a href="https://wingorestaurants.com/track/${trackToken}" style="display:inline-block;margin-top:14px;background:#E8190A;color:#fff;text-decoration:none;font-weight:bold;font-size:14px;letter-spacing:1px;padding:11px 22px;border-radius:6px;">📍 Track my order live</a>` : ''}
           </div>
 
           ${notes ? `<div style="background:#FFF8EE;border-left:4px solid #F5A800;border-radius:6px;padding:12px 14px;margin-bottom:16px;font-size:13px;color:#555;"><strong style="color:#1A1208;">Your note to kitchen:</strong> ${notes}</div>` : ''}
@@ -1426,7 +1443,7 @@ app.post('/api/orders', async (req, res) => {
   }
 
   res.json({
-    success: true, orderNum, cloverId, cloverSuccess,
+    success: true, orderNum, cloverId, cloverSuccess, trackToken: savedForKitchen ? trackToken : null,
     message: cloverSuccess ? `Order sent to ${loc.name} kitchen!` : 'Order recorded!',
     customer: customer.firstName, total: finalTotal.toFixed(2),
     phone: customer.phone, orderType, location: loc.name,
@@ -1679,6 +1696,8 @@ app.post('/api/kitchen/order/:id/notify-ready', async (req, res) => {
     if (!order) return res.status(404).json({ error: 'order not found' });
     // The dining-room TV shows ready orders, whether or not the customer gave an email
     await database.collection('orders').updateOne({ _id: order._id }, { $set: { readyAt: new Date() } });
+    // Phones following this order on the tracker get a "ready" alert
+    if (!order.readyAt) trackPush(order._id, 'ready').catch(() => {});
 
     // No email on file — nothing to send, but return success so button feels responsive
     if (!order.customer?.email || !order.customer.email.includes('@')) {
@@ -1918,6 +1937,8 @@ async function getLiveSettings(fresh) {
   return { wait: { ...liveCache.wait, ...(AUTO ? AUTO.waits() : {}) }, soldOut: activeSoldOut(liveCache.soldOutRaw) };
 }
 let AUTO = null;   // set up near the end of this file (require('./automations'))
+let APPX = null;   // set up near the end of this file (require('./app-features'))
+const trackPush = (id, kind) => APPX ? APPX.trackPush(id, kind) : Promise.resolve(0);
 let GIFT = null;   // set up near the end of this file (require('./giftcards'))
 let TVLIVE = null; // set up near the end of this file (require('./tvlive'))
 async function waitMinsFor(locId) {
@@ -2204,7 +2225,9 @@ app.post('/api/loyalty/admin/find', async (req, res) => {
   try {
     const database = await connectDB();
     if (!database) return res.json({ success: false, error: 'Database unavailable' });
-    const member = await database.collection('loyalty').findOne(q.includes('@') ? { email: q.toLowerCase() } : loyaltyPhoneQuery(loyaltyPhone(q)));
+    // A scanned Sauce Pass QR gives the card's private token (letters a-f and digits, 24 long)
+    const member = await database.collection('loyalty').findOne(q.includes('@') ? { email: q.toLowerCase() }
+      : /^[a-f0-9]{24}$/.test(q) ? { cardToken: q } : loyaltyPhoneQuery(loyaltyPhone(q)));
     if (!member) return res.json({ success: false, error: 'No card found' });
     await ensureCardToken(database, member);
     res.json({ success: true, member: Object.assign(publicCard(member), staffView(member)) });
@@ -2264,7 +2287,8 @@ app.post('/api/push/subscribe', async (req, res) => {
     const r = await database.collection('push_subs').updateOne(
       { endpoint: subscription.endpoint },
       {
-        $set: { subscription, updatedAt: new Date(), userAgent: info?.userAgent || '', location: info?.location || '', device: pushDevice(subscription.endpoint) },
+        // location = the customer's saved store, so store-only alerts (Jets 99¢ nights in Winnipeg) skip everyone else
+        $set: { subscription, updatedAt: new Date(), userAgent: String(info?.userAgent || '').slice(0, 300), location: LOCATIONS[info?.location] ? info.location : '', device: pushDevice(subscription.endpoint) },
         $setOnInsert: { createdAt: new Date() }
       },
       { upsert: true }
@@ -2314,13 +2338,14 @@ app.get('/api/push/count', async (req, res) => {
 });
 
 app.post('/api/push/send', async (req, res) => {
-  const { password, title, body, url, icon } = req.body;
+  const { password, title, body, url, icon, location } = req.body;
   if (!isAdmin(password)) return res.status(401).json({ error: 'Unauthorized' });
   if (!title || !body) return res.json({ success: false, error: 'Title and body required' });
   try {
     const database = await connectDB();
     if (!database) return res.json({ success: false, error: 'Database unavailable' });
-    const subs = await database.collection('push_subs').find({}).toArray();
+    // Optional: only subscribers whose saved store is this location
+    const subs = await database.collection('push_subs').find(LOCATIONS[location] ? { location } : {}).toArray();
     if (!subs.length) return res.json({ success: true, sent: 0, message: 'No subscribers yet' });
     if (!webpush) return res.json({ success: false, error: 'web-push not installed' });
     const payload = JSON.stringify({
@@ -3207,40 +3232,60 @@ app.post('/api/winnipeg/campaign/send', async (req, res) => {
 //  • Winnipeg sign-ups who ticked the consent box and haven't unsubscribed
 // Anyone in email_optouts (any Wing-O unsubscribe) or unsubscribed from the Winnipeg list is left out.
 // Sending reuses the Winnipeg rules: each person once per email, own unsubscribe link, batches of 100.
-const CUSTOMER_CAMPAIGNS = [require('./customer-thursday-email')];   // newest first
-const custCampaign = id => CUSTOMER_CAMPAIGNS.find(c => c.ID === id) || CUSTOMER_CAMPAIGNS[0];
-const custPendingQuery = c => ({ unsubscribed: { $ne: true }, unsubscribe_token: { $exists: true }, [`campaigns.${c.ID}.status`]: { $nin: ['sent', 'claimed'] } });
+// Daily deal emails (deal-emails.js) repeat every week: each send is its own campaign for that day
+// (e.g. deal-thursday-2026-12-18), so the same email can go again next Thursday. Today's deal is listed first.
+const DEALS = require('./deal-emails');
+const reginaDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Regina', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const CUSTOMER_CAMPAIGNS_FIXED = [require('./customer-thursday-email')];
+function customerCampaigns() {
+  const dow = new Date(reginaDate() + 'T12:00:00Z').getUTCDay();
+  return DEALS.CAMPAIGNS.slice(dow).concat(DEALS.CAMPAIGNS.slice(0, dow), CUSTOMER_CAMPAIGNS_FIXED);
+}
+// For a repeating email the send key carries today's date; one-off emails keep their own ID
+const custCampaign = id => {
+  const all = customerCampaigns(), c = all.find(x => x.ID === id) || all[0];
+  return c.REPEAT ? { ...c, BASE: c.ID, ID: `${c.ID}-${reginaDate()}` } : c;
+};
+// Who gets it: everyone, or only customers of the Regina stores / the Winnipeg store
+const CUST_AUDIENCES = { all: 'Everyone', regina: 'Regina customers', winnipeg: 'Winnipeg customers' };
+const custAudience = a => (CUST_AUDIENCES[a] ? a : 'all');
+function custRegion(store) { return store === 'winnipeg' ? 'winnipeg' : store && LOCATIONS[store] ? 'regina' : ''; }
+const custPendingQuery = (c, audience) => ({ unsubscribed: { $ne: true }, unsubscribe_token: { $exists: true },
+  ...(audience && audience !== 'all' ? { region: audience } : {}), [`campaigns.${c.ID}.status`]: { $nin: ['sent', 'claimed'] } });
 const CUST_CONSENT_DAYS = 730;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 let custCampaignRunning = false, custCampaignLast = null, custIndexed = false, custSync = null;
+let OSYNC = null;   // set up below (require('./onesignal-sync'))
 
 async function syncCustomerList(database) {
   const col = database.collection('customer_list');
   if (!custIndexed) { await col.createIndex({ email_normalized: 1 }, { unique: true }); await col.createIndex({ unsubscribe_token: 1 }); custIndexed = true; }
   const since = new Date(Date.now() - CUST_CONSENT_DAYS * 86400000);
   const found = new Map();
-  const add = (email, name, at, source) => {
+  // store: the Wing-O they ordered from most recently (Winnipeg sign-ups count as Winnipeg), for Regina-only / Winnipeg-only emails
+  const add = (email, name, at, source, store) => {
     email = String(email || '').trim();
     const norm = email.toLowerCase();
     if (!EMAIL_RE.test(norm) || norm.length > 254) return;
-    const f = found.get(norm) || { email, name: '', last: new Date(0), sources: new Set() };
+    const f = found.get(norm) || { email, name: '', last: new Date(0), sources: new Set(), store: '', storeAt: new Date(0) };
     const when = at ? new Date(at) : new Date(0);
     if (name && (!f.name || when >= f.last)) f.name = String(name).trim().slice(0, 80);
+    if (store && LOCATIONS[store] && (!f.store || when >= f.storeAt)) { f.store = store; f.storeAt = when; }
     if (when > f.last) f.last = when;
     f.sources.add(source);
     found.set(norm, f);
   };
   const orders = await database.collection('orders').find(
     { 'customer.email': { $regex: '@' }, createdAt: { $gte: since } },
-    { projection: { 'customer.email': 1, 'customer.firstName': 1, createdAt: 1 } }).toArray();
-  orders.forEach(o => add(o.customer.email, o.customer.firstName, o.createdAt, 'order'));
+    { projection: { 'customer.email': 1, 'customer.firstName': 1, createdAt: 1, locationId: 1 } }).toArray();
+  orders.forEach(o => add(o.customer.email, o.customer.firstName, o.createdAt, 'order', o.locationId));
   const members = await database.collection('loyalty').find(
     { email: { $regex: '@' }, $or: [{ updatedAt: { $gte: since } }, { createdAt: { $gte: since } }] },
     { projection: { email: 1, name: 1, createdAt: 1, updatedAt: 1 } }).toArray();
   members.forEach(m => add(m.email, m.name, m.updatedAt || m.createdAt, 'rewards'));
   const wpgCol = database.collection('winnipeg_signups');
   const signups = await wpgCol.find({ unsubscribed: { $ne: true } }, { projection: { email: 1, name: 1, created_at: 1 } }).toArray();
-  signups.forEach(s => add(s.email, s.name, s.created_at, 'winnipeg'));
+  signups.forEach(s => add(s.email, s.name, s.created_at, 'winnipeg', 'winnipeg'));
   // gift card and merch buyers are paying customers too (same 2-year implied consent)
   (await database.collection('giftcards').find({ 'buyer.email': { $regex: '@' }, createdAt: { $gte: since } }, { projection: { 'buyer.email': 1, 'buyer.name': 1, createdAt: 1 } }).toArray())
     .forEach(c => c.buyer && add(c.buyer.email, c.buyer.name, c.createdAt, 'giftcard'));
@@ -3258,7 +3303,7 @@ async function syncCustomerList(database) {
     ops.push({ updateOne: {
       filter: { email_normalized: norm },
       update: {
-        $set: { email: f.email, name: f.name, last_seen_at: f.last, sources: [...f.sources] },
+        $set: { email: f.email, name: f.name, last_seen_at: f.last, sources: [...f.sources], store: f.store, region: custRegion(f.store) },
         $setOnInsert: { email_normalized: norm, unsubscribe_token: require('crypto').randomBytes(16).toString('hex'), unsubscribed: false, created_at: new Date() },
       },
       upsert: true,
@@ -3296,20 +3341,24 @@ async function custAdminCol(req, res, force) {
 app.post('/api/customers/campaign/status', async (req, res) => {
   try {
     const col = await custAdminCol(req, res); if (!col) return;
-    const c = custCampaign((req.body || {}).campaign);
+    const c = custCampaign((req.body || {}).campaign), audience = custAudience((req.body || {}).audience);
     const f = `campaigns.${c.ID}.status`;
-    const live = { unsubscribed: { $ne: true } };
-    const [subscribed, unsubscribed, sent, failed, pending, fromOrders, fromRewards, fromWinnipeg] = await Promise.all([
+    const live = { unsubscribed: { $ne: true } }, aud = audience === 'all' ? {} : { region: audience };
+    const [subscribed, unsubscribed, sent, failed, pending, fromOrders, fromRewards, fromWinnipeg, inRegina, inWinnipeg] = await Promise.all([
       col.countDocuments(live), col.countDocuments({ unsubscribed: true }),
-      col.countDocuments({ [f]: 'sent' }), col.countDocuments({ ...live, [f]: 'error' }), col.countDocuments(custPendingQuery(c)),
+      col.countDocuments({ ...aud, [f]: 'sent' }), col.countDocuments({ ...live, ...aud, [f]: 'error' }), col.countDocuments(custPendingQuery(c, audience)),
       col.countDocuments({ ...live, sources: 'order' }), col.countDocuments({ ...live, sources: 'rewards' }), col.countDocuments({ ...live, sources: 'winnipeg' }),
+      col.countDocuments({ ...live, region: 'regina' }), col.countDocuments({ ...live, region: 'winnipeg' }),
     ]);
     const last = custCampaignLast && custCampaignLast.campaign === c.ID ? custCampaignLast : null;
+    const optouts = OSYNC ? await OSYNC.optoutsReady() : { ready: true, connected: false };
     res.json({
-      campaign: c.ID, subject: c.SUBJECT,
-      campaigns: CUSTOMER_CAMPAIGNS.map(x => ({ id: x.ID, label: x.LABEL || x.SUBJECT })),
-      subscribed, unsubscribed, sent, failed, pending, fromOrders, fromRewards, fromWinnipeg,
+      campaign: c.BASE || c.ID, sendKey: c.ID, repeat: !!c.REPEAT, subject: c.SUBJECT, audience,
+      campaigns: customerCampaigns().map(x => ({ id: x.ID, label: x.LABEL || x.SUBJECT })),
+      audiences: Object.entries(CUST_AUDIENCES).map(([id, label]) => ({ id, label })),
+      subscribed, unsubscribed, sent, failed, pending, fromOrders, fromRewards, fromWinnipeg, inRegina, inWinnipeg,
       running: custCampaignRunning, last, emailReady: !!process.env.RESEND_API_KEY,
+      optoutsReady: optouts.ready, dailyLimit: EMAIL_DAILY_LIMIT, bulkLeft: Number.isFinite(await bulkEmailBudget()) ? await bulkEmailBudget() : null,
     });
   } catch (e) { console.warn('Customer list error:', e.message); res.status(500).json({ error: 'server error' }); }
 });
@@ -3347,15 +3396,20 @@ app.post('/api/customers/campaign/send', async (req, res) => {
     if ((req.body || {}).confirm !== 'SEND') return res.status(400).json({ error: 'Not confirmed.' });
     if (!process.env.RESEND_API_KEY) return res.status(503).json({ error: 'Set RESEND_API_KEY on Railway first.' });
     if (custCampaignRunning) return res.status(409).json({ error: 'Already sending. Watch the progress below.' });
+    // Nobody who unsubscribed in OneSignal may get these: wait until their unsubscribes are on the website
+    const optouts = OSYNC ? await OSYNC.optoutsReady() : { ready: true };
+    if (!optouts.ready) return res.status(409).json({ error: 'First import the unsubscribes from OneSignal (the "Import now" button above), so nobody who unsubscribed there gets this email.' });
     const col = await custAdminCol(req, res, true); if (!col) return;   // fresh list, so new unsubscribes are honoured
-    const c = custCampaign(req.body.campaign);
-    const pending = await col.countDocuments(custPendingQuery(c));
+    const c = custCampaign(req.body.campaign), audience = custAudience(req.body.audience);
+    const pendingQ = cc => custPendingQuery(cc, audience);
+    const pending = await col.countDocuments(pendingQ(c));
     if (!pending) return res.json({ success: true, started: false, pending: 0 });
     custCampaignRunning = true;
-    const run = { campaign: c.ID, started: new Date(), sent: 0, failed: 0, error: null, finished: null };
+    const run = { campaign: c.ID, audience, started: new Date(), sent: 0, failed: 0, error: null, finished: null };
     custCampaignLast = run;
-    connectDB().then(db => db && db.collection('campaigns').insertOne({ name: c.LABEL || c.SUBJECT || c.ID, channel: 'email', store: 'all', at: new Date(), source: 'email-admin', audience: pending })).catch(() => {});   // so the Command Center can measure it
-    runListCampaign(col, c, custPendingQuery, custEmailFor, run, 'Customer')   // background; the page polls /status
+    connectDB().then(db => db && db.collection('campaigns').insertOne({ name: c.LABEL || c.SUBJECT || c.ID, channel: 'email',
+      store: audience === 'winnipeg' ? 'winnipeg' : 'all', at: new Date(), source: 'email-admin', audience: pending })).catch(() => {});   // so the Command Center can measure it (Regina sends count all stores)
+    runListCampaign(col, c, pendingQ, custEmailFor, run, 'Customer')   // background; the page polls /status
       .finally(() => { run.finished = new Date(); custCampaignRunning = false; console.log(`📣 Customer email ${c.ID}: ${run.sent} sent, ${run.failed} failed`); });
     res.json({ success: true, started: true, pending });
   } catch (e) { custCampaignRunning = false; res.status(500).json({ error: 'server error' }); }
@@ -3382,8 +3436,8 @@ app.get('/api/customers/unsubscribe', async (req, res) => {
 });
 
 
-// ── ONESIGNAL: add new customers to the OneSignal email list every morning (see onesignal-sync.js) ──
-require('./onesignal-sync')({ app, connectDB, customerListCol, isAdmin, fetch });
+// ── ONESIGNAL: copy its unsubscribes onto the website every morning (deal emails now go through Resend; see onesignal-sync.js) ──
+OSYNC = require('./onesignal-sync')({ app, connectDB, isAdmin, fetch });
 
 // ── AUTOMATIONS (staffing guide, win-back emails, auto wait, Clover sold-out sync) ──
 AUTO = require('./automations')({
@@ -3404,8 +3458,12 @@ require('./merch')({
 require('./challenge')({ app, connectDB, sendEmail, escHtml, clientIp, ownerEmail: ALERT_TO });
 
 // ── TV LIVE SLIDES (game day, cold weather, Clover stats, Instagram, pickup wait, phone alerts) ──
+// ── APP FEATURES (live order tracker, Sauce Pass, store push alerts) ──
+APPX = require('./app-features')({ app, connectDB, ObjectId, LOCATIONS, webpush, loyaltyPhone, publicCard, ensureCardToken, AUTO });
+
 TVLIVE = require('./tvlive')({
   app, connectDB, LOCATIONS, SEASON_CLOSED, locTz, signageAuth, storeLocalNow, storeOpenNow, getLiveSettings, fetch, fs, path,
+  pushStore: (loc, payload) => APPX.pushStore(loc, payload),
 });
 
 // ── CLOVER SALES (all channels: cash, debit, credit, Uber Eats, Skip, DoorDash, website) ──

@@ -135,6 +135,8 @@ button:disabled{opacity:.5;cursor:default;}
       if (d._status === 401) { signOut('Wrong password — try again.'); return; }
       try { sessionStorage.setItem('wingo_staff_pw', val); } catch(e){}
       $('login').style.display = 'none'; $('app').style.display = 'block'; $('q').focus();
+      // Opened by scanning a customer's Sauce Pass QR: load that card straight away
+      if (scanned) { $('q').value = scanned; scanned = ''; find(); }
     }).catch(function(){ $('loginErr').textContent = 'Can’t reach the server. Try again.'; });
   }
   $('go').onclick = function(){ var v = $('pw').value; if (v) signIn(v); };
@@ -162,6 +164,8 @@ button:disabled{opacity:.5;cursor:default;}
       show(d.member); $('actOk').textContent = 'Free wings marked as used.';
     }).catch(function(){ $('redeemYes').disabled = false; $('actErr').textContent = 'Can’t reach the server. Try again.'; });
   };
+  var scanned = (new URLSearchParams(location.search).get('card') || '').replace(/[^a-f0-9]/g, '');
+  if (scanned) history.replaceState(null, '', location.pathname);
   try { var saved = sessionStorage.getItem('wingo_staff_pw'); if (saved) signIn(saved); } catch(e){}
 })();
 </script>
