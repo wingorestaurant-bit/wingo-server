@@ -36,7 +36,7 @@ h2{font-family:Oswald,Arial,sans-serif;font-size:1.1rem;letter-spacing:1px;color
 </head>
 <body>
 <div class="wrap">
-<header><img src="/images/wingo-logo-wide.png" alt="Wing-O"><h1>Email all customers</h1></header>
+<header><img src="/images/wingo-logo-wide.png" alt="Wing-O"><h1>Email customers</h1></header>
 
 <div class="card" id="login">
   <p style="margin-bottom:.6rem;color:#bbb;">Enter the admin password (the <code>ADMIN_PASSWORD</code> set on Railway).</p>
@@ -51,21 +51,25 @@ h2{font-family:Oswald,Arial,sans-serif;font-size:1.1rem;letter-spacing:1px;color
     <div class="stat"><b id="n-ord">0</b><span>From online orders</span></div>
     <div class="stat"><b id="n-rew">0</b><span>Rewards members</span></div>
     <div class="stat"><b id="n-wpg">0</b><span>Winnipeg sign-ups</span></div>
+    <div class="stat"><b id="n-rg">0</b><span>Regina customers</span></div>
+    <div class="stat"><b id="n-wg">0</b><span>Winnipeg customers</span></div>
     <div class="stat"><b id="n-uns">0</b><span>Unsubscribed</span></div>
   </div>
   <button class="alt" id="csv" style="margin:0 0 1rem;">⬇ Download CSV (everyone who can be emailed)</button>
   <p class="note" style="margin:-.4rem 0 1rem;">Each email address counts once, even if it's in more than one list. Online orders and Rewards members from the last 2 years only (Canada's anti-spam law). Anyone who unsubscribed from any Wing-O email is left out.</p>
   <div class="card" id="os-card">
-    <h2>📬 OneSignal list: new customers every day</h2>
-    <p class="note" style="margin:0 0 .6rem;">Every morning, new customers from this list are added to OneSignal automatically, so your OneSignal emails reach them. Each person is added once; anyone who unsubscribed is never added back.</p>
+    <h2>📬 Unsubscribes from OneSignal</h2>
+    <p class="note" style="margin:0 0 .6rem;">Deal emails now go out from here (Resend), not OneSignal. Everyone who unsubscribed or bounced in OneSignal is copied onto this list every morning, so they never get a Wing-O email again. Sending is locked until this has worked once.</p>
     <div id="os-info" class="subj">…</div>
-    <button class="alt" id="os-run" style="margin-top:.6rem;">➕ Add new customers now</button>
+    <button class="alt" id="os-run" style="margin-top:.6rem;">⬇ Import OneSignal unsubscribes now</button>
     <div class="err" id="os-err"></div>
   </div>
   <div class="card">
     <h2>📣 Send an email</h2>
     <p class="subj">Email: <select id="c-pick" style="max-width:340px;padding:.4rem;border-radius:6px;"></select></p>
+    <p class="subj">Send to: <select id="c-aud" style="max-width:340px;padding:.4rem;border-radius:6px;"></select></p>
     <p class="subj">Subject: <b id="c-subj">…</b></p>
+    <p class="note" id="c-repeat" style="display:none;margin:-.4rem 0 .8rem;">🔁 Weekly email: each customer gets it once today. Next week it can be sent again.</p>
     <div class="row">
       <button class="alt" id="c-prev" style="margin-top:0;">👀 Preview</button>
       <input type="email" id="c-test-to" placeholder="Your email for a test">
@@ -80,10 +84,10 @@ h2{font-family:Oswald,Arial,sans-serif;font-size:1.1rem;letter-spacing:1px;color
 </div>
 <script>
 (function(){
-  var pwUsed = '', poll = null, camp = '';
+  var pwUsed = '', poll = null, camp = '', aud = 'all';
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function api(path, body){
-    body = body || {}; body.password = pwUsed; if (camp) body.campaign = camp;
+    body = body || {}; body.password = pwUsed; if (camp) body.campaign = camp; body.audience = aud;
     return fetch('/api/customers/campaign/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function(r){ return r.json().then(function(d){ if (!r.ok) throw new Error(d.error || 'Something went wrong.'); return d; }); });
   }
@@ -94,8 +98,13 @@ h2{font-family:Oswald,Arial,sans-serif;font-size:1.1rem;letter-spacing:1px;color
       document.getElementById('login').style.display = 'none';
       document.getElementById('out').style.display = 'block';
       set('n-sub', d.subscribed); set('n-ord', d.fromOrders); set('n-rew', d.fromRewards); set('n-wpg', d.fromWinnipeg); set('n-uns', d.unsubscribed);
+      set('n-rg', d.inRegina); set('n-wg', d.inWinnipeg);
       set('c-subj', d.subject);
-      camp = d.campaign;
+      document.getElementById('c-repeat').style.display = d.repeat ? 'block' : 'none';
+      camp = d.campaign; aud = d.audience || 'all';
+      var ap = document.getElementById('c-aud');
+      if (!ap.options.length) (d.audiences || []).forEach(function(a){ var o = document.createElement('option'); o.value = a.id; o.textContent = a.label; ap.appendChild(o); });
+      ap.value = aud;
       var pick = document.getElementById('c-pick');
       if (!pick.options.length) d.campaigns.forEach(function(c){ var o = document.createElement('option'); o.value = c.id; o.textContent = c.label; pick.appendChild(o); });
       pick.value = d.campaign;
@@ -104,9 +113,12 @@ h2{font-family:Oswald,Arial,sans-serif;font-size:1.1rem;letter-spacing:1px;color
       if (d.running) lines.push('Sending now… you can close this page, it keeps going.');
       else if (d.last && d.last.finished && d.last.error) lines.push('Last send stopped: ' + esc(d.last.error) + '<br>If it says a daily or monthly limit, your email plan ran out. Press Send again tomorrow and it continues where it stopped.');
       if (!d.emailReady) lines.push('⚠️ Email is not set up: add RESEND_API_KEY on Railway.');
+      if (!d.optoutsReady) lines.push('🔒 Locked until the OneSignal unsubscribes are imported (button above).');
+      if (d.bulkLeft != null && d.pending > d.bulkLeft) lines.push('⚠️ Your email plan only has room for <b>' + d.bulkLeft + '</b> more bulk emails today (EMAIL_DAILY_LIMIT=' + d.dailyLimit + ' on Railway). After upgrading Resend, set <b>EMAIL_DAILY_LIMIT=0</b> on Railway so the whole list goes in one go.');
       prog.innerHTML = lines.join('<br>');
-      btn.disabled = d.running || !d.pending || !d.emailReady;
-      btn.textContent = d.running ? 'Sending…' : d.pending ? '🚀 Send to all ' + d.pending + ' customers' : (d.sent ? '✅ Everyone has it' : 'No one to send to');
+      btn.disabled = d.running || !d.pending || !d.emailReady || !d.optoutsReady;
+      var who = aud === 'regina' ? 'Regina customers' : aud === 'winnipeg' ? 'Winnipeg customers' : 'customers';
+      btn.textContent = d.running ? 'Sending…' : d.pending ? '🚀 Send to ' + d.pending + ' ' + who : (d.sent ? '✅ Everyone has it' + (d.repeat ? ' today' : '') : 'No one to send to');
       if (d.running && !poll) poll = setInterval(status, 3000);
       if (!d.running && poll) { clearInterval(poll); poll = null; }
     });
@@ -116,16 +128,17 @@ h2{font-family:Oswald,Arial,sans-serif;font-size:1.1rem;letter-spacing:1px;color
     .then(function(r){ return r.json().then(function(d){ if (!r.ok) throw new Error(d.error || 'Something went wrong.'); return d; }); }); }
   function osShow(d){
     var el = document.getElementById('os-info');
-    if (!d.connected) { el.innerHTML = '⚠️ Not connected: add <b>ONESIGNAL_REST_API_KEY</b> in Railway (OneSignal → Settings → Keys &amp; IDs).'; return; }
+    if (!d.connected) { el.innerHTML = 'OneSignal is not connected (no <b>ONESIGNAL_REST_API_KEY</b> in Railway), so there is nothing to import. Sending is not locked.'; return; }
     var l = d.last;
     if (d.running) {
-      el.innerHTML = '⏳ Adding new customers to OneSignal… ' + (d.progress ? d.progress.done + ' of ' + d.progress.total + ' checked, <b>' + d.progress.added + ' added</b>' : 'getting the list ready') + '<br>You can leave this page; it keeps going.';
-      if (!osPoll) osPoll = setInterval(function(){ osPost('status').then(osShow).catch(function(){}); }, 3000);
+      el.innerHTML = '⏳ ' + esc(d.step || 'Importing') + '… this takes 1–5 minutes.<br>You can leave this page; it keeps going.';
+      if (!osPoll) osPoll = setInterval(function(){ osPost('status').then(function(x){ osShow(x); if (!x.running) status().catch(function(){}); }).catch(function(){}); }, 4000);
       return;
     }
     if (osPoll) { clearInterval(osPoll); osPoll = null; }
-    el.innerHTML = (l ? 'Last run ' + esc(new Date(l.at).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })) + ': <b>' + l.added + ' added</b>' + (l.already ? ', ' + l.already + ' already there' : '') + (l.failed ? ', ⚠️ ' + l.failed + ' failed (' + esc(l.error || '') + ')' : '') : 'Not run yet: it runs by itself after 6 AM.') +
-      '<br>Added since it started: <b>' + d.totalAdded + '</b>' + (d.waiting != null ? ' · waiting for the next run: <b>' + d.waiting + '</b>' : '');
+    var when = function(t){ return esc(new Date(t).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })); };
+    el.innerHTML = (l ? 'Last import ' + when(l.at) + ': ' + (l.ok ? '✅ <b>' + l.emails + '</b> OneSignal emails checked, <b>' + l.optedOut + '</b> unsubscribed there (' + l.newOptouts + ' new)' : '⚠️ failed: ' + esc(l.error || '')) : '🔒 Not imported yet. Press the button below (sending stays locked until it works).') +
+      '<br>OneSignal unsubscribes on this list: <b>' + d.fromOneSignal + '</b>' + (d.okAt ? ' · last successful import ' + when(d.okAt) : '');
   }
   function login(){
     pwUsed = document.getElementById('pw').value;
@@ -133,11 +146,15 @@ h2{font-family:Oswald,Arial,sans-serif;font-size:1.1rem;letter-spacing:1px;color
     status().then(function(){ return osPost('status').then(osShow); }).catch(function(e){ set('err', e.message); });
   }
   document.getElementById('os-run').addEventListener('click', function(){
-    var b = this; b.disabled = true; set('os-err', ''); document.getElementById('os-info').textContent = 'Adding new customers to OneSignal…';
+    var b = this; b.disabled = true; set('os-err', ''); document.getElementById('os-info').textContent = 'Starting the import…';
     osPost('run').then(function(d){ d.running = true; osShow(d); }).catch(function(e){ set('os-err', e.message); osPost('status').then(osShow).catch(function(){}); }).then(function(){ b.disabled = false; });
   });
   document.getElementById('go').addEventListener('click', login);
   document.getElementById('pw').addEventListener('keydown', function(e){ if (e.key === 'Enter') login(); });
+  document.getElementById('c-aud').addEventListener('change', function(){
+    aud = this.value; cErr('');
+    status().catch(function(e){ cErr(e.message); });
+  });
   document.getElementById('c-pick').addEventListener('change', function(){
     camp = this.value; cErr(''); document.getElementById('c-frame').style.display = 'none';
     status().catch(function(e){ cErr(e.message); });
@@ -173,7 +190,8 @@ h2{font-family:Oswald,Arial,sans-serif;font-size:1.1rem;letter-spacing:1px;color
   document.getElementById('c-send').addEventListener('click', function(){
     var n = (this.textContent.match(/\d+/) || ['0'])[0];
     var pk = document.getElementById('c-pick');
-    if (!confirm('Send "' + pk.options[pk.selectedIndex].text + '" to ' + n + ' customers now?\n\nThis cannot be undone. Each person only gets it once.')) return;
+    var ap = document.getElementById('c-aud');
+    if (!confirm('Send "' + pk.options[pk.selectedIndex].text + '" to ' + n + ' ' + ap.options[ap.selectedIndex].text.toLowerCase() + ' now?\n\nThis cannot be undone. Each person only gets it once.')) return;
     cErr(''); this.disabled = true;
     api('send', { confirm: 'SEND' }).then(function(){ return status(); }).then(function(){ if (!poll) poll = setInterval(status, 3000); })
       .catch(function(e){ cErr(e.message); status(); });

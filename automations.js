@@ -193,14 +193,13 @@ module.exports = function setupAutomations(ctx) {
       : `${name ? name + ', w' : 'W'}e miss you — ${W.pct}% off your next Wing-O order`),
       html, headers: { 'List-Unsubscribe': `<${unsubUrl}>` } };
   }
-  // ── Sending through OneSignal ──
-  // Resend's plan caps how many emails go out a day, and order emails need that room. When ONESIGNAL_REST_API_KEY
-  // is set (it already is for the daily customer sync), win-back emails go out through OneSignal email instead:
-  // one message per customer (each email is personal), from the sender set in OneSignal, and not counted in the
-  // Resend budget. Without the key, Resend and its budget are used as before.
+  // ── Sending through OneSignal (off: all email now goes through Resend) ──
+  // Win-back emails used to go out through OneSignal email to save the free Resend plan's daily room.
+  // Deal emails moved to Resend, so win-backs use Resend too. To send them through OneSignal again,
+  // set WINBACK_VIA_ONESIGNAL=1 in Railway (ONESIGNAL_REST_API_KEY must also be set).
   const OS_KEY = () => (process.env.ONESIGNAL_REST_API_KEY || process.env.ONESIGNAL_API_KEY || '').trim();
   const OS_APP = () => (process.env.ONESIGNAL_APP_ID || '22633d46-7380-4873-beea-b1c24b8bd044').trim();
-  const viaOneSignal = () => !!OS_KEY();
+  const viaOneSignal = () => !!OS_KEY() && /^(1|true|yes)$/i.test(String(process.env.WINBACK_VIA_ONESIGNAL || '').trim());
   async function oneSignalEmail(m) {
     const k = OS_KEY();
     const body = { app_id: OS_APP(), target_channel: 'email', include_email_tokens: m.to, email_subject: m.subject, email_body: m.html,

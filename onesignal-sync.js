@@ -1,39 +1,94 @@
-// ── ONESIGNAL DAILY SYNC ─────────────────────────────────────────
-// Every morning, new customers on customer_list (online orders, Rewards, Winnipeg sign-ups, gift card and
-// merch buyers: the same CASL rules as /email-admin) are added to the OneSignal email list, so deal emails
-// sent from OneSignal reach them too.
-//
-// Safety:
-//  • each address is sent to OneSignal at most once, ever (customer_list.onesignal.at), and never with
-//    enabled:true, so nobody who unsubscribed in OneSignal is switched back on;
-//  • anyone unsubscribed on the website (email_optouts) is never sent;
-//  • the first run marks everyone already on the list (older than a week) as done, because the current
-//    OneSignal list was imported from this list.
-// Turn on with ONESIGNAL_REST_API_KEY in Railway (OneSignal → Settings → Keys & IDs). ONESIGNAL_APP_ID is optional.
+// ── ONESIGNAL → WEBSITE: UNSUBSCRIBES ────────────────────────────
+// Deal emails moved from OneSignal to the website's own sender (Resend, /email-admin). People who
+// unsubscribed or bounced in OneSignal must never get a Wing-O email again, so this copies them into
+// email_optouts (the list every Wing-O email already honours):
+//  • it asks OneSignal for a CSV export of every email subscription (subscribed or not), downloads it,
+//    and every address that is unsubscribed, bounced or invalid there becomes a website opt-out;
+//  • it runs once a day after 6 AM Regina time (old OneSignal emails can still be unsubscribed from),
+//    and from the "Import now" button on /email-admin;
+//  • customer emails from /email-admin are refused until it has worked at least once
+//    (see optoutsReady, used by index.js).
+// Nobody is added to OneSignal any more.
+// Needs ONESIGNAL_REST_API_KEY in Railway (OneSignal → Settings → Keys & IDs). ONESIGNAL_APP_ID is optional.
 
-module.exports = function setupOneSignalSync({ app, connectDB, customerListCol, isAdmin, fetch }) {
+const zlib = require('zlib');
+
+// Small CSV reader: quoted fields, "" escapes, commas and newlines inside quotes
+function parseCsv(text) {
+  const rows = []; let row = [], field = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; }
+      else field += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(field); field = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(field); field = ''; rows.push(row); row = [];
+    } else field += c;
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows.filter(r => r.length > 1 || (r[0] || '').trim());
+}
+
+// From OneSignal's export rows: the email addresses that must not be emailed
+function optedOutEmails(rows) {
+  if (!rows.length) return { out: [], emails: 0 };
+  const h = rows[0].map(x => String(x).trim().toLowerCase());
+  const col = n => h.indexOf(n);
+  const iId = col('identifier'), iType = col('device_type'), iNt = col('notification_types'), iUns = col('unsubscribed_at'), iInv = col('invalid_identifier');
+  if (iId < 0) throw new Error('OneSignal export has no "identifier" column');
+  const out = new Set(); let emails = 0;
+  for (const r of rows.slice(1)) {
+    const id = String(r[iId] || '').trim().toLowerCase();
+    const isEmail = (iType >= 0 && String(r[iType]).trim() === '11') || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(id);
+    if (!isEmail || !id.includes('@')) continue;
+    emails++;
+    const nt = iNt >= 0 ? Number(String(r[iNt]).trim()) : NaN;
+    const unsAt = iUns >= 0 ? String(r[iUns] || '').trim() : '';
+    const inv = iInv >= 0 ? /^(t|true|1)$/i.test(String(r[iInv]).trim()) : false;
+    if ((Number.isFinite(nt) && nt < 0) || (unsAt && unsAt !== '0' && unsAt.toLowerCase() !== 'null') || inv) out.add(id);
+  }
+  return { out: [...out], emails };
+}
+
+function setupOneSignalSync({ app, connectDB, isAdmin, fetch }) {
   const KEY = (process.env.ONESIGNAL_REST_API_KEY || process.env.ONESIGNAL_API_KEY || '').trim();
   const APP_ID = (process.env.ONESIGNAL_APP_ID || '22633d46-7380-4873-beea-b1c24b8bd044').trim();
-  const TZ = 'America/Regina', RUN_HOUR = 6, MAX_PER_RUN = 1000, BASELINE_DAYS = 7;
+  const TZ = 'America/Regina', RUN_HOUR = 6, SETTING = 'onesignal_optouts';
   const auth = () => (KEY.startsWith('os_v2_') ? `Key ${KEY}` : `Basic ${KEY}`);
   const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const hourNow = () => +new Intl.DateTimeFormat('en-CA', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).format(new Date());
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  let running = null, progress = null;
+  let running = null, step = '';
 
-  async function addOne(row) {
-    const first = String(row.name || '').trim().split(/\s+/)[0] || '';
-    const body = {
-      identity: { external_id: 'email:' + row.email_normalized },
-      properties: { tags: { ...(first ? { first_name: first.slice(0, 40) } : {}), source: (row.sources || []).join(' ').slice(0, 60) || 'website', added_by: 'daily-sync' } },
-      subscriptions: [{ type: 'Email', token: row.email }],
-    };
-    const r = await fetch(`https://api.onesignal.com/apps/${APP_ID}/users`, { method: 'POST', headers: { authorization: auth(), 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body) });
-    if (r.status === 200 || r.status === 201 || r.status === 202) return 'added';
-    if (r.status === 409) return 'already';     // this customer is already in OneSignal
+  async function exportCsv() {
+    step = 'Asking OneSignal for the list';
+    const ask = url => fetch(url, {
+      method: 'POST', headers: { authorization: auth(), 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ extra_fields: ['notification_types', 'unsubscribed_at'] }),
+    });
+    let r = await ask(`https://api.onesignal.com/players/csv_export?app_id=${APP_ID}`);
+    if (r.status === 404) r = await ask(`https://onesignal.com/api/v1/players/csv_export?app_id=${APP_ID}`);   // older address of the same export
     const d = await r.json().catch(() => ({}));
-    const msg = (d.errors && (d.errors[0] && (d.errors[0].title || d.errors[0].message || d.errors[0]))) || d.error || `OneSignal answered ${r.status}`;
-    const e = new Error(String(msg).slice(0, 200)); e.status = r.status; throw e;
+    if (!r.ok || !d.csv_file_url) {
+      const msg = (d.errors && (d.errors[0] && (d.errors[0].title || d.errors[0].message || d.errors[0]))) || d.error || `OneSignal answered ${r.status}`;
+      const e = new Error(String(msg).slice(0, 200)); e.status = r.status; throw e;
+    }
+    // The file is built in the background: it answers 404/403 until it's ready (big lists take a few minutes)
+    for (let i = 0; i < 60; i++) {
+      step = `Waiting for OneSignal to build the file (${i * 10}s)`;
+      await sleep(10000);
+      const f = await fetch(d.csv_file_url);
+      if (f.status === 200) {
+        step = 'Reading the file';
+        const buf = Buffer.from(await f.arrayBuffer());
+        const raw = buf[0] === 0x1f && buf[1] === 0x8b ? zlib.gunzipSync(buf) : buf;
+        return raw.toString('utf8');
+      }
+    }
+    throw new Error('OneSignal took more than 10 minutes to build the export. Try again later.');
   }
 
   async function run(trigger) {
@@ -41,61 +96,59 @@ module.exports = function setupOneSignalSync({ app, connectDB, customerListCol, 
     if (running) return running;
     running = (async () => {
       const db = await connectDB(); if (!db) throw new Error('Database unavailable');
-      const col = await customerListCol(db, true);           // fresh list, unsubscribes applied
       const settings = db.collection('settings');
-      const st = (await settings.findOne({ key: 'onesignal_sync' })) || {};
-      if (!st.baselineAt) {                                     // first run: the existing list is already in OneSignal
-        const cut = new Date(Date.now() - BASELINE_DAYS * 86400000);
-        const old = (await col.find({ 'onesignal.at': { $exists: false } }, { projection: { _id: 1, created_at: 1 } }).toArray())
-          .filter(r => !r.created_at || new Date(r.created_at) < cut).map(r => r._id);
-        for (const _id of old) await col.updateOne({ _id }, { $set: { onesignal: { at: new Date(), baseline: true } } });   // one-off, first day only
-        await settings.updateOne({ key: 'onesignal_sync' }, { $set: { key: 'onesignal_sync', baselineAt: new Date(), baselineCount: old.length } }, { upsert: true });
-        console.log(`📬 OneSignal sync: ${old.length} existing customers marked as already in OneSignal`);
-      }
-      const rows = await col.find({ unsubscribed: { $ne: true }, 'onesignal.at': { $exists: false } }, { projection: { email: 1, email_normalized: 1, name: 1, sources: 1 } })
-        .sort({ created_at: 1 }).limit(MAX_PER_RUN).toArray();
-      const res = { added: 0, already: 0, failed: 0, error: null };
-      progress = { total: rows.length, done: 0, res };
-      for (const row of rows) {
-        progress.done++;
-        try {
-          const out = await addOne(row);
-          res[out]++;
-          await col.updateOne({ _id: row._id }, { $set: { onesignal: { at: new Date(), result: out } } });
-        } catch (e) {
-          res.failed++; res.error = e.message;
-          if (e.status === 401 || e.status === 403) break;     // wrong key: stop, nothing else will work
-          if (e.status === 400) await col.updateOne({ _id: row._id }, { $set: { onesignal: { at: new Date(), result: 'rejected', error: e.message } } });  // bad address: don't retry forever
+      let last;
+      try {
+        const { out, emails } = optedOutEmails(parseCsv(await exportCsv()));
+        if (!emails) throw new Error('The OneSignal export had no email addresses in it, so nothing was imported.');
+        step = 'Saving';
+        const optouts = db.collection('email_optouts');
+        let added = 0;
+        for (let i = 0; i < out.length; i += 500) {
+          const part = out.slice(i, i + 500);
+          const r = await optouts.bulkWrite(part.map(e => ({ updateOne: {
+            filter: { email_normalized: e },
+            update: { $setOnInsert: { email_normalized: e, source: 'onesignal', at: new Date() } }, upsert: true } })), { ordered: false });
+          added += r.upsertedCount || 0;
         }
-        await sleep(120);
+        if (out.length) await db.collection('customer_list').updateMany({ email_normalized: { $in: out }, unsubscribed: { $ne: true } }, { $set: { unsubscribed: true, unsubscribed_at: new Date() } });
+        last = { at: new Date(), day: today(), trigger, ok: true, emails, optedOut: out.length, newOptouts: added };
+        await settings.updateOne({ key: SETTING }, { $set: { key: SETTING, last, okAt: new Date() } }, { upsert: true });
+        console.log(`📬 OneSignal unsubscribes (${trigger}): ${emails} emails checked, ${out.length} unsubscribed there, ${added} new website opt-outs`);
+      } catch (e) {
+        last = { at: new Date(), day: today(), trigger, ok: false, error: String(e.message).slice(0, 200) };
+        await settings.updateOne({ key: SETTING }, { $set: { key: SETTING, last } }, { upsert: true });
+        console.warn('📬 OneSignal unsubscribes:', last.error);
       }
-      const last = { at: new Date(), day: today(), trigger, ...res, waiting: Math.max(0, rows.length - res.added - res.already - res.failed) };
-      const prev = (await settings.findOne({ key: 'onesignal_sync' })) || {};
-      await settings.updateOne({ key: 'onesignal_sync' }, { $set: { key: 'onesignal_sync', last, totalAdded: (prev.totalAdded || 0) + res.added } }, { upsert: true });
-      console.log(`📬 OneSignal sync (${trigger}): ${res.added} added, ${res.already} already there, ${res.failed} failed${res.error ? ' — ' + res.error : ''}`);
       return last;
-    })().finally(() => { running = null; progress = null; });
+    })().finally(() => { running = null; step = ''; });
     return running;
   }
 
-  // once a day, after 6 AM Regina time
+  // Once a day after 6 AM Regina time (a failed day retries on the next half-hour check)
   setInterval(async () => {
     try {
-      if (!KEY || hourNow() < RUN_HOUR) return;
+      if (!KEY || hourNow() < RUN_HOUR || running) return;
       const db = await connectDB(); if (!db) return;
-      const st = await db.collection('settings').findOne({ key: 'onesignal_sync' });
-      if (st && st.last && st.last.day === today() && st.last.trigger === 'daily') return;
+      const st = await db.collection('settings').findOne({ key: SETTING });
+      if (st && st.last && st.last.day === today() && (st.last.ok || st.last.trigger === 'daily')) return;
       await run('daily');
-    } catch (e) { console.warn('📬 OneSignal sync:', e.message); }
+    } catch (e) { console.warn('📬 OneSignal unsubscribes:', e.message); }
   }, 30 * 60 * 1000).unref();
+
+  // Customer emails may go out once OneSignal's unsubscribes are on the website (or there is no OneSignal key at all)
+  async function optoutsReady() {
+    if (!KEY) return { ready: true, connected: false };
+    const db = await connectDB(); if (!db) return { ready: false, connected: true };
+    const st = (await db.collection('settings').findOne({ key: SETTING })) || {};
+    return { ready: !!st.okAt, connected: true, okAt: st.okAt || null };
+  }
 
   async function status() {
     const db = await connectDB(); if (!db) throw new Error('Database unavailable');
-    const st = (await db.collection('settings').findOne({ key: 'onesignal_sync' })) || {};
-    const col = db.collection('customer_list');
-    const waiting = st.baselineAt ? await col.countDocuments({ unsubscribed: { $ne: true }, 'onesignal.at': { $exists: false } }) : null;
-    return { connected: !!KEY, last: st.last || null, totalAdded: st.totalAdded || 0, waiting, running: !!running,
-      progress: progress ? { done: progress.done, total: progress.total, added: progress.res.added } : null };
+    const st = (await db.collection('settings').findOne({ key: SETTING })) || {};
+    const fromOneSignal = await db.collection('email_optouts').countDocuments({ source: 'onesignal' });
+    return { connected: !!KEY, last: st.last || null, okAt: st.okAt || null, fromOneSignal, running: !!running, step };
   }
   app.post('/api/customers/onesignal/status', async (req, res) => {
     if (!isAdmin((req.body || {}).password)) return res.status(401).json({ error: 'Wrong password' });
@@ -104,9 +157,12 @@ module.exports = function setupOneSignalSync({ app, connectDB, customerListCol, 
   app.post('/api/customers/onesignal/run', async (req, res) => {
     if (!isAdmin((req.body || {}).password)) return res.status(401).json({ error: 'Wrong password' });
     if (!KEY) return res.status(400).json({ error: 'Add ONESIGNAL_REST_API_KEY in Railway to turn this on.' });
-    // the first run can take a few minutes: start it and answer right away; the page polls /status
-    if (!running) run('manual').catch(e => console.warn('📬 OneSignal sync:', e.message));
+    // takes a few minutes: start it and answer right away; the page polls /status
+    if (!running) run('manual').catch(e => console.warn('📬 OneSignal unsubscribes:', e.message));
     try { res.json({ started: true, ...(await status()) }); } catch (e) { res.status(500).json({ error: e.message }); }
   });
-  return { run, status };
-};
+  return { run, status, optoutsReady };
+}
+
+module.exports = setupOneSignalSync;
+module.exports._test = { parseCsv, optedOutEmails };
