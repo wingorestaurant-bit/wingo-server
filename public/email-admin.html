@@ -114,7 +114,7 @@ h2{font-family:Oswald,Arial,sans-serif;font-size:1.1rem;letter-spacing:1px;color
       else if (d.last && d.last.finished && d.last.error) lines.push('Last send stopped: ' + esc(d.last.error) + '<br>If it says a daily or monthly limit, your email plan ran out. Press Send again tomorrow and it continues where it stopped.');
       if (!d.emailReady) lines.push('⚠️ Email is not set up: add RESEND_API_KEY on Railway.');
       if (!d.optoutsReady) lines.push('🔒 Locked until the OneSignal unsubscribes are imported (button above).');
-      if (d.bulkLeft != null && d.pending > d.bulkLeft) lines.push('⚠️ Your email plan only has room for <b>' + d.bulkLeft + '</b> more bulk emails today (EMAIL_DAILY_LIMIT=' + d.dailyLimit + ' on Railway). After upgrading Resend, set <b>EMAIL_DAILY_LIMIT=0</b> on Railway so the whole list goes in one go.');
+      if (d.bulkLeft != null && d.pending > d.bulkLeft) lines.push('⚠️ Your email plan only has room for <b>' + d.bulkLeft + '</b> more bulk emails today, because <b>EMAIL_DAILY_LIMIT=' + d.dailyLimit + '</b> is set on Railway. On the paid Resend plan, delete that setting in Railway so the whole list goes in one go.');
       prog.innerHTML = lines.join('<br>');
       btn.disabled = d.running || !d.pending || !d.emailReady || !d.optoutsReady;
       var who = aud === 'regina' ? 'Regina customers' : aud === 'winnipeg' ? 'Winnipeg customers' : 'customers';
