@@ -3257,6 +3257,7 @@ const CUST_CONSENT_DAYS = 730;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 let custCampaignRunning = false, custCampaignLast = null, custIndexed = false, custSync = null;
 let OSYNC = null;   // set up below (require('./onesignal-sync'))
+let ETRACK = null;  // set up below (require('./email-tracking')): opens, clicks and orders per email
 
 async function syncCustomerList(database) {
   const col = database.collection('customer_list');
@@ -3350,7 +3351,8 @@ function custEmailFor(c, row, test) {
   return {
     from: WPG_FROM, to: [row.email], reply_to: 'besaucy@wingorestaurants.com',
     subject: (test ? '[TEST] ' : '') + c.SUBJECT,
-    html: c.render({ name: row.name, unsubUrl }),
+    // real sends get the open picture and tracked links (email-tracking.js); tests stay plain
+    html: !test && ETRACK && row._id ? ETRACK.wrap(c.render({ name: row.name, unsubUrl }), c.ID, row._id) : c.render({ name: row.name, unsubUrl }),
     headers: { 'List-Unsubscribe': `<${unsubUrl}>` },
   };
 }
@@ -3434,7 +3436,7 @@ app.post('/api/customers/campaign/send', async (req, res) => {
     custCampaignRunning = true;
     const run = { campaign: c.ID, audience, started: new Date(), sent: 0, failed: 0, error: null, finished: null };
     custCampaignLast = run;
-    connectDB().then(db => db && db.collection('campaigns').insertOne({ name: c.LABEL || c.SUBJECT || c.ID, channel: 'email',
+    connectDB().then(db => db && db.collection('campaigns').insertOne({ name: c.LABEL || c.SUBJECT || c.ID, key: c.ID, channel: 'email',
       store: audience === 'winnipeg' ? 'winnipeg' : 'all', at: new Date(), source: 'email-admin', audience: pending })).catch(() => {});   // so the Command Center can measure it (Regina sends count all stores)
     runListCampaign(col, c, pendingQ, custEmailFor, run, 'Customer')   // background; the page polls /status
       .finally(() => { run.finished = new Date(); custCampaignRunning = false; console.log(`📣 Customer email ${c.ID}: ${run.sent} sent, ${run.failed} failed`); });
@@ -3465,6 +3467,8 @@ app.get('/api/customers/unsubscribe', async (req, res) => {
 
 // ── ONESIGNAL: copy its unsubscribes onto the website every morning (deal emails now go through Resend; see onesignal-sync.js) ──
 OSYNC = require('./onesignal-sync')({ app, connectDB, isAdmin, fetch });
+// ── EMAIL RESULTS: who opened, clicked and ordered from each /email-admin send (see email-tracking.js) ──
+ETRACK = require('./email-tracking')({ app, connectDB, isAdmin, ObjectId });
 
 // ── AUTOMATIONS (staffing guide, win-back emails, auto wait, Clover sold-out sync) ──
 AUTO = require('./automations')({
