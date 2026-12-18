@@ -31,6 +31,12 @@ h2{font-family:Oswald,Arial,sans-serif;font-size:1.1rem;letter-spacing:1px;color
 .row input{max-width:280px;}
 .big{font-size:1.05rem;padding:.9rem 1.4rem;}
 #c-prog{margin-top:.8rem;color:#ddd;line-height:1.6;}
+.rep{width:100%;border-collapse:collapse;font-size:.88rem;margin-top:.6rem;}
+.rep th{text-align:left;color:#999;font-weight:600;font-size:.72rem;letter-spacing:1px;text-transform:uppercase;padding:.5rem .4rem;border-bottom:1px solid #3a2e1c;}
+.rep td{padding:.6rem .4rem;border-bottom:1px solid #2a2014;vertical-align:top;}
+.rep td b{color:#F5A800;font-size:1.05rem;}
+.rep .sm{color:#999;font-size:.75rem;display:block;}
+.repwrap{overflow-x:auto;}
 #c-frame{width:100%;max-width:640px;height:700px;border:0;border-radius:8px;background:#fff;margin-top:.8rem;display:none;}
 </style>
 </head>
@@ -48,15 +54,19 @@ h2{font-family:Oswald,Arial,sans-serif;font-size:1.1rem;letter-spacing:1px;color
 <div id="out" style="display:none;">
   <div class="stats">
     <div class="stat"><b id="n-sub">0</b><span>Can be emailed</span></div>
+    <div class="stat"><b id="n-new1">0</b><span>New in last 24 hours</span></div>
+    <div class="stat"><b id="n-new7">0</b><span>New this week</span></div>
     <div class="stat"><b id="n-ord">0</b><span>From online orders</span></div>
     <div class="stat"><b id="n-rew">0</b><span>Rewards members</span></div>
     <div class="stat"><b id="n-wpg">0</b><span>Winnipeg sign-ups</span></div>
+    <div class="stat"><b id="n-swift">0</b><span>Swift Current sign-ups</span></div>
+    <div class="stat"><b id="n-cont">0</b><span>Contest entries (opted in)</span></div>
     <div class="stat"><b id="n-rg">0</b><span>Regina customers</span></div>
     <div class="stat"><b id="n-wg">0</b><span>Winnipeg customers</span></div>
     <div class="stat"><b id="n-uns">0</b><span>Unsubscribed</span></div>
   </div>
   <button class="alt" id="csv" style="margin:0 0 1rem;">⬇ Download CSV (everyone who can be emailed)</button>
-  <p class="note" style="margin:-.4rem 0 1rem;">Each email address counts once, even if it's in more than one list. Online orders and Rewards members from the last 2 years only (Canada's anti-spam law). Anyone who unsubscribed from any Wing-O email is left out.</p>
+  <p class="note" style="margin:-.4rem 0 1rem;">Each email address counts once, even if it's in more than one list. New online customers, Saucy Stamps members and sign-ups are added by themselves every morning. Online orders and Rewards members from the last 2 years only (Canada's anti-spam law); sign-ups that ticked "email me" stay until they unsubscribe. Anyone who unsubscribed from any Wing-O email is left out.</p>
   <div class="card" id="os-card">
     <h2>📬 Unsubscribes from OneSignal</h2>
     <p class="note" style="margin:0 0 .6rem;">Deal emails now go out from here (Resend), not OneSignal. Everyone who unsubscribed or bounced in OneSignal is copied onto this list every morning, so they never get a Wing-O email again. Sending is locked until this has worked once.</p>
@@ -80,6 +90,13 @@ h2{font-family:Oswald,Arial,sans-serif;font-size:1.1rem;letter-spacing:1px;color
     <div id="c-prog"></div>
     <div class="err" id="c-err"></div>
   </div>
+  <div class="card">
+    <h2>📊 Results</h2>
+    <p class="note" style="margin:0 0 .4rem;"><b>Opened</b>: the email's picture loaded (Apple Mail loads it for everyone, so this reads high). <b>Clicked</b>: tapped a link in it. <b>Ordered from email</b>: clicked, then ordered online. <b>Recipients who ordered</b>: anyone who got it and ordered online within 3 days, clicked or not.</p>
+    <button class="alt" id="r-load" style="margin-top:.2rem;">🔄 Refresh results</button>
+    <div class="repwrap"><table class="rep" id="r-table"><tbody><tr><td class="note">Results show here after your first send.</td></tr></tbody></table></div>
+    <div class="err" id="r-err"></div>
+  </div>
 </div>
 </div>
 <script>
@@ -99,6 +116,7 @@ h2{font-family:Oswald,Arial,sans-serif;font-size:1.1rem;letter-spacing:1px;color
       document.getElementById('out').style.display = 'block';
       set('n-sub', d.subscribed); set('n-ord', d.fromOrders); set('n-rew', d.fromRewards); set('n-wpg', d.fromWinnipeg); set('n-uns', d.unsubscribed);
       set('n-rg', d.inRegina); set('n-wg', d.inWinnipeg);
+      set('n-new1', d.new24h || 0); set('n-new7', d.new7d || 0); set('n-swift', d.fromSwift || 0); set('n-cont', d.fromContest || 0);
       set('c-subj', d.subject);
       document.getElementById('c-repeat').style.display = d.repeat ? 'block' : 'none';
       camp = d.campaign; aud = d.audience || 'all';
@@ -140,10 +158,28 @@ h2{font-family:Oswald,Arial,sans-serif;font-size:1.1rem;letter-spacing:1px;color
     el.innerHTML = (l ? 'Last import ' + when(l.at) + ': ' + (l.ok ? '✅ <b>' + l.emails + '</b> OneSignal emails checked, <b>' + l.optedOut + '</b> unsubscribed there (' + l.newOptouts + ' new)' : '⚠️ failed: ' + esc(l.error || '')) : '🔒 Not imported yet. Press the button below (sending stays locked until it works).') +
       '<br>OneSignal unsubscribes on this list: <b>' + d.fromOneSignal + '</b>' + (d.okAt ? ' · last successful import ' + when(d.okAt) : '');
   }
+  function money(n){ return '$' + Number(n || 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function report(){
+    set('r-err', '');
+    return api('report').then(function(d){
+      var t = document.getElementById('r-table');
+      if (!d.rows || !d.rows.length) { t.innerHTML = '<tbody><tr><td class="note">Results show here after your first send.</td></tr></tbody>'; return; }
+      t.innerHTML = '<thead><tr><th>Email</th><th>Sent</th><th>Opened</th><th>Clicked</th><th>Ordered from email</th><th>Recipients who ordered</th></tr></thead><tbody>' +
+        d.rows.map(function(r){
+          return '<tr><td>' + esc(r.name) + '<span class="sm">' + esc(new Date(r.at).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })) + ' · ' + esc(r.audience) + (r.windowOpen ? ' · still counting' : '') + '</span></td>' +
+            '<td><b>' + r.sent + '</b></td>' +
+            '<td><b>' + r.opens + '</b><span class="sm">' + r.openRate + '%</span></td>' +
+            '<td><b>' + r.clicks + '</b><span class="sm">' + r.clickRate + '%</span></td>' +
+            '<td><b>' + r.ordersFromLink + '</b><span class="sm">' + money(r.salesFromLink) + '</span></td>' +
+            '<td><b>' + r.ordersByRecipients + '</b><span class="sm">' + r.customersWhoOrdered + ' people · ' + money(r.salesByRecipients) + '</span></td></tr>';
+        }).join('') + '</tbody>';
+    }).catch(function(e){ set('r-err', e.message); });
+  }
+  document.getElementById('r-load').addEventListener('click', report);
   function login(){
     pwUsed = document.getElementById('pw').value;
     set('err', 'Loading your customer list…');
-    status().then(function(){ return osPost('status').then(osShow); }).catch(function(e){ set('err', e.message); });
+    status().then(function(){ report(); return osPost('status').then(osShow); }).catch(function(e){ set('err', e.message); });
   }
   document.getElementById('os-run').addEventListener('click', function(){
     var b = this; b.disabled = true; set('os-err', ''); document.getElementById('os-info').textContent = 'Starting the import…';
