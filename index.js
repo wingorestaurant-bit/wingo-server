@@ -169,12 +169,11 @@ function checkKitchenAuth(loc, pw) {
 }
 
 // ── EMAIL (Resend) ─────────────────────────────────────────────
-// Daily email budget. Resend plans cap how many emails go out a day (the free plan: 100), and once
-// it's used up EVERY email fails, order confirmations and owner alerts included. So bulk emails
-// (win-back, campaigns) may only use what's left after keeping EMAIL_RESERVE for order emails.
-// Counted over the last 24 hours, every email sent by this server. On a plan with no daily cap,
-// set EMAIL_DAILY_LIMIT=0 on Railway to switch the budget off.
-const EMAIL_DAILY_LIMIT = Number(process.env.EMAIL_DAILY_LIMIT ?? 100);
+// Daily email budget: OFF by default (Wing-O is on a paid Resend plan with no daily cap, since Dec 2026).
+// On Resend's free plan (100 a day) every email fails once the cap is used up, order confirmations
+// included. If you ever go back to it, set EMAIL_DAILY_LIMIT=100 on Railway: bulk emails (win-back,
+// campaigns) then only use what's left after keeping EMAIL_RESERVE for order emails.
+const EMAIL_DAILY_LIMIT = Number(process.env.EMAIL_DAILY_LIMIT ?? 0);
 const EMAIL_RESERVE = Number(process.env.EMAIL_RESERVE ?? 60);
 async function emailsSentLast24h() {
   try {
