@@ -3229,6 +3229,8 @@ app.post('/api/winnipeg/campaign/send', async (req, res) => {
 //  • website orders from the last 2 years (CASL implied consent: a purchase in the past 2 years)
 //  • Rewards (loyalty) members active in the last 2 years
 //  • Winnipeg sign-ups who ticked the consent box and haven't unsubscribed
+//  • gift card and merch buyers (last 2 years), Swift Current sign-ups and contest entries that ticked "email me"
+// It refreshes by itself every morning (after 5 AM Regina time), so each day's new customers are on it.
 // Anyone in email_optouts (any Wing-O unsubscribe) or unsubscribed from the Winnipeg list is left out.
 // Sending reuses the Winnipeg rules: each person once per email, own unsubscribe link, batches of 100.
 // Daily deal emails (deal-emails.js) repeat every week: each send is its own campaign for that day
@@ -3290,6 +3292,11 @@ async function syncCustomerList(database) {
     .forEach(c => c.buyer && add(c.buyer.email, c.buyer.name, c.createdAt, 'giftcard'));
   (await database.collection('merch_orders').find({ 'customer.email': { $regex: '@' }, createdAt: { $gte: since } }, { projection: { 'customer.email': 1, 'customer.name': 1, createdAt: 1 } }).toArray())
     .forEach(o => o.customer && add(o.customer.email, o.customer.name, o.createdAt, 'merch'));
+  // sign-ups that ticked "email me" (express consent: no 2-year limit, it lasts until they unsubscribe)
+  (await database.collection('swift_signups').find({ consent: true, email: { $regex: '@' } }, { projection: { email: 1, name: 1, at: 1 } }).toArray())
+    .forEach(s => add(s.email, s.name, s.at, 'swift'));
+  (await database.collection('contest_entries').find({ consent_marketing: true, email: { $regex: '@' } }, { projection: { email: 1, firstName: 1, created_at: 1 } }).toArray())
+    .forEach(c => add(c.email, c.firstName, c.created_at, 'contest'));
 
   // Everyone who unsubscribed from anything Wing-O sends
   const out = new Set((await database.collection('email_optouts').find({}, { projection: { email_normalized: 1 } }).toArray()).map(x => x.email_normalized));
@@ -3321,6 +3328,23 @@ async function customerListCol(database, force) {
   }
   return custSync.p;
 }
+// Every morning: rebuild the list so yesterday's new customers, sign-ups and Saucy Stamps members are on it,
+// and remember how many joined (shown on /email-admin)
+setInterval(async () => {
+  try {
+    const hour = +new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Regina', hour: '2-digit', hourCycle: 'h23' }).format(new Date());
+    if (hour < 5) return;
+    const database = await connectDB(); if (!database) return;
+    const settings = database.collection('settings'), day = reginaDate();
+    const st = await settings.findOne({ key: 'customer_list_daily' });
+    if (st && st.day === day) return;
+    const col = await customerListCol(database, true);
+    const live = { unsubscribed: { $ne: true } };
+    const [total, added24h] = await Promise.all([col.countDocuments(live), col.countDocuments({ ...live, created_at: { $gte: new Date(Date.now() - 86400e3) } })]);
+    await settings.updateOne({ key: 'customer_list_daily' }, { $set: { key: 'customer_list_daily', day, at: new Date(), total, added24h } }, { upsert: true });
+    console.log(`📧 Customer email list refreshed: ${total} can be emailed, ${added24h} new in the last 24 hours`);
+  } catch (e) { console.warn('Customer list daily refresh:', e.message); }
+}, 30 * 60 * 1000).unref();
 function custEmailFor(c, row, test) {
   const unsubUrl = test ? 'https://wingorestaurants.com/' : `https://wingorestaurants.com/api/customers/unsubscribe?t=${row.unsubscribe_token}`;
   return {
@@ -3349,13 +3373,17 @@ app.post('/api/customers/campaign/status', async (req, res) => {
       col.countDocuments({ ...live, sources: 'order' }), col.countDocuments({ ...live, sources: 'rewards' }), col.countDocuments({ ...live, sources: 'winnipeg' }),
       col.countDocuments({ ...live, region: 'regina' }), col.countDocuments({ ...live, region: 'winnipeg' }),
     ]);
+    const [new24h, new7d, fromSwift, fromContest] = await Promise.all([
+      col.countDocuments({ ...live, created_at: { $gte: new Date(Date.now() - 86400e3) } }), col.countDocuments({ ...live, created_at: { $gte: new Date(Date.now() - 7 * 86400e3) } }),
+      col.countDocuments({ ...live, sources: 'swift' }), col.countDocuments({ ...live, sources: 'contest' }),
+    ]);
     const last = custCampaignLast && custCampaignLast.campaign === c.ID ? custCampaignLast : null;
     const optouts = OSYNC ? await OSYNC.optoutsReady() : { ready: true, connected: false };
     res.json({
       campaign: c.BASE || c.ID, sendKey: c.ID, repeat: !!c.REPEAT, subject: c.SUBJECT, audience,
       campaigns: customerCampaigns().map(x => ({ id: x.ID, label: x.LABEL || x.SUBJECT })),
       audiences: Object.entries(CUST_AUDIENCES).map(([id, label]) => ({ id, label })),
-      subscribed, unsubscribed, sent, failed, pending, fromOrders, fromRewards, fromWinnipeg, inRegina, inWinnipeg,
+      subscribed, unsubscribed, sent, failed, pending, fromOrders, fromRewards, fromWinnipeg, inRegina, inWinnipeg, new24h, new7d, fromSwift, fromContest,
       running: custCampaignRunning, last, emailReady: !!process.env.RESEND_API_KEY,
       optoutsReady: optouts.ready, dailyLimit: EMAIL_DAILY_LIMIT, bulkLeft: Number.isFinite(await bulkEmailBudget()) ? await bulkEmailBudget() : null,
     });
