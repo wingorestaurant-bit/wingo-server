@@ -205,9 +205,16 @@ fetch('/api/giftcards/config', { cache:'no-store' }).then(function(r){ return r.
     $('promo').classList.remove('hidden');
   }
   renderAmts();
-  loadClover(c.pay);
+  loadCloverWhenNear(c.pay, $('pay-box'));
 }).catch(function(){ $('err').textContent = 'Couldn\'t load. Please refresh the page.'; });
 
+function loadCloverWhenNear(p, el){
+  // the card form (Clover + Google reCAPTCHA, ~6 MB) loads only when the shopper gets near checkout
+  var done = false; function go(){ if(done) return; done = true; loadClover(p); }
+  if(!el || !('IntersectionObserver' in window)) return go();
+  var io = new IntersectionObserver(function(es){ if(es.some(function(e){ return e.isIntersecting; })){ io.disconnect(); go(); } }, { rootMargin:'900px 0px' });
+  io.observe(el);
+}
 function loadClover(p){
   var s = document.createElement('script'); s.src = p.sdk;
   s.onload = function(){
