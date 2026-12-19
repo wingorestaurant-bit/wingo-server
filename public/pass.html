@@ -105,6 +105,21 @@ function triedSet(raw){
   });
   return {tried:got,total:Object.keys(all).length,cats:Object.keys(window.WO_FLAVOURS||{})};
 }
+function smsBox(token){
+  var box=document.getElementById('smsbox');if(!box)return;
+  function draw(x){
+    if(!x.available){box.innerHTML='<span class="muted">The phone on your card can\'t get texts. Call the store to update it.</span>';return;}
+    box.innerHTML='<div style="display:flex;gap:14px;align-items:center"><div style="flex:1"><b>📱 Text me Wing-O deals</b><div class="muted" style="margin-top:3px">Max 2 a week to the phone ending '+esc(x.last4)+': Jets 99¢ nights, Friday 3 for $30 and more. Reply STOP anytime. Msg &amp; data rates may apply.</div></div>'+
+      '<button id="smst" aria-pressed="'+(x.on?'true':'false')+'" style="flex:none;width:78px;height:44px;border-radius:30px;border:0;cursor:pointer;position:relative;background:'+(x.on?'#2D8A3E':'#cfc2a8')+'"><span style="position:absolute;top:5px;'+(x.on?'right:5px':'left:5px')+';width:34px;height:34px;border-radius:50%;background:#fff"></span></button></div><div class="err" id="smserr"></div>';
+    document.getElementById('smst').onclick=function(){
+      var b=this;b.disabled=true;
+      fetch('/api/pass/'+encodeURIComponent(token)+'/sms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({on:!x.on})})
+      .then(function(r){return r.json();}).then(function(y){if(y.ok){x.on=y.on;draw(x);}else{b.disabled=false;document.getElementById('smserr').textContent=y.error||'Could not save';}})
+      .catch(function(){b.disabled=false;document.getElementById('smserr').textContent='No connection. Try again.';});
+    };
+  }
+  fetch('/api/pass/'+encodeURIComponent(token)+'/sms',{cache:'no-store'}).then(function(r){return r.json();}).then(draw).catch(function(){box.innerHTML='<span class="muted">Couldn\'t load. Try again later.</span>';});
+}
 function render(d){
   var m=d.member, stamps=m.stamps||0, H=triedSet(d.flavours), names=Object.keys(H.tried), n=names.length;
   var tierHit={};names.forEach(function(f){var h=(window.WO_HEAT||{})[f];if(h)tierHit[h]=1;if(f===REAPER)tierHit['💀']=1;});
@@ -158,10 +173,12 @@ function render(d){
     '<div class="muted">'+(n?'Counted from your online orders.':'Order online and every flavour you try lands here.')+'</div>'+suggestion+'</div>'+
     '<h2>Badges <small>'+won+' of '+BADGES.length+'</small></h2><div class="badges">'+BADGES.map(function(b){return '<div class="bd'+(b.ok?'':' lock')+'"><div class="e">'+b.e+'</div><div class="n">'+b.n+'</div><div class="h">'+(b.ok?'Unlocked ✓':esc(b.h))+'</div></div>';}).join('')+'</div>'+
     '<h2>Birthday</h2>'+bday+
+    '<h2>Deal texts</h2><div class="box" id="smsbox"><span class="muted">Loading…</span></div>'+
     ((m.history||[]).length?'<h2>Recent stamps</h2><div class="box hist">'+m.history.slice(0,5).map(function(h){return '<div><span>'+esc(h.orderNum)+' · '+esc(h.date)+'</span><span>'+(h.redeemed?'🎁 Free wings used':h.referral?'🎁 Referral':'🍗 #'+esc(h.stamp))+'</span></div>';}).join('')+'</div>':'')+
     '<a class="out" href="#" id="out">Not you? Sign out</a>';
 
   try{var qr=qrcode(0,'M');qr.addData('https://wingorestaurants.com/stamps-admin?card='+m.token);qr.make();document.getElementById('qr').innerHTML=qr.createSvgTag({cellSize:4,margin:0,scalable:true});}catch(e){document.getElementById('qr').innerHTML='<span class="muted">Card ending '+esc(m.phoneLast4)+'</span>';}
+  smsBox(m.token);
   document.getElementById('out').onclick=function(e){e.preventDefault();ls(KEY,null);signedOut();};
   var bs=document.getElementById('bsave');
   if(bs)bs.onclick=function(){

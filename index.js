@@ -1317,6 +1317,8 @@ app.post('/api/orders', async (req, res) => {
      <p>${cloverSuccess ? 'It <b>did</b> reach Clover, so the store has it.' : 'It also did <b>not</b> reach Clover. See the other alert.'}</p>`);
 
   const stampResult = await autoAddStamp(customer.phone, orderNum, customer.firstName);
+  // Ticked "Text me Wing-O deals" at checkout (unticked by default): their own consent, recorded with time and IP
+  if (req.body.smsOptIn === true && SMS) SMS.optIn({ phone: customer.phone, name: customer.firstName, store: locationId, source: 'checkout', ip: clientIp(req) }).catch(e => console.warn('SMS opt-in failed:', e.message));
 
   // If Clover didn't get the order, this email IS the alert: urgent subject + red banner, so nobody misses it.
   const cloverFailBanner = cloverSuccess ? '' : `<div style="background:#E8190A;color:#fff;padding:16px 18px;font-size:16px;line-height:1.5;">
@@ -3258,6 +3260,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 let custCampaignRunning = false, custCampaignLast = null, custIndexed = false, custSync = null;
 let OSYNC = null;   // set up below (require('./onesignal-sync'))
 let ETRACK = null;  // set up below (require('./email-tracking')): opens, clicks and orders per email
+let SMS = null;     // set up below (require('./sms')): deal texts through Twilio
 
 async function syncCustomerList(database) {
   const col = database.collection('customer_list');
@@ -3469,6 +3472,8 @@ app.get('/api/customers/unsubscribe', async (req, res) => {
 OSYNC = require('./onesignal-sync')({ app, connectDB, isAdmin, fetch });
 // ── EMAIL RESULTS: who opened, clicked and ordered from each /email-admin send (see email-tracking.js) ──
 ETRACK = require('./email-tracking')({ app, connectDB, isAdmin, ObjectId });
+// ── SMS DEAL TEXTS (Twilio): opt-ins, STOP handling, sends from /email-admin (see sms.js) ──
+SMS = require('./sms')({ app, express, connectDB, isAdmin, fetch, LOCATIONS, loyaltyPhone });
 
 // ── AUTOMATIONS (staffing guide, win-back emails, auto wait, Clover sold-out sync) ──
 AUTO = require('./automations')({

@@ -42,7 +42,7 @@ h2{font-family:Oswald,Arial,sans-serif;font-size:1.1rem;letter-spacing:1px;color
 </head>
 <body>
 <div class="wrap">
-<header><img src="/images/wingo-logo-wide.png" alt="Wing-O"><h1>Email customers</h1></header>
+<header><img src="/images/wingo-logo-wide.png" alt="Wing-O"><h1>Email &amp; text customers</h1></header>
 
 <div class="card" id="login">
   <p style="margin-bottom:.6rem;color:#bbb;">Enter the admin password (the <code>ADMIN_PASSWORD</code> set on Railway).</p>
@@ -96,6 +96,33 @@ h2{font-family:Oswald,Arial,sans-serif;font-size:1.1rem;letter-spacing:1px;color
     <button class="alt" id="r-load" style="margin-top:.2rem;">🔄 Refresh results</button>
     <div class="repwrap"><table class="rep" id="r-table"><tbody><tr><td class="note">Results show here after your first send.</td></tr></tbody></table></div>
     <div class="err" id="r-err"></div>
+  </div>
+  <div class="card" id="sms-card">
+    <h2>📱 Send a text</h2>
+    <div class="stats" style="margin:.4rem 0 .6rem;">
+      <div class="stat"><b id="s-all">0</b><span>Can be texted</span></div>
+      <div class="stat"><b id="s-rg">0</b><span>Regina</span></div>
+      <div class="stat"><b id="s-wg">0</b><span>Winnipeg</span></div>
+      <div class="stat"><b id="s-new">0</b><span>New this week</span></div>
+      <div class="stat"><b id="s-uns">0</b><span>Replied STOP</span></div>
+    </div>
+    <p class="note" id="s-src" style="margin:0 0 .8rem;"></p>
+    <div id="s-setup" class="subj"></div>
+    <p class="subj">Send to: <select id="s-aud" style="max-width:340px;padding:.4rem;border-radius:6px;"></select></p>
+    <textarea id="s-text" maxlength="300" placeholder="e.g. Jets night! 99¢ wings at Dakota St till the final buzzer 🏒" style="width:100%;max-width:640px;height:96px;padding:.75rem;border-radius:6px;border:1.5px solid #444;background:#111;color:#fff;font-size:1rem;font-family:inherit;"></textarea>
+    <label style="display:flex;gap:8px;align-items:center;color:#bbb;font-size:.9rem;margin:.5rem 0;"><input type="checkbox" id="s-link" checked style="width:auto;"> Add the order link (counts taps and orders)</label>
+    <div class="note">What they'll get:</div>
+    <div id="s-prev" style="background:#2c2c2e;color:#fff;border-radius:18px;padding:12px 16px;max-width:520px;margin:.4rem 0;font-size:.95rem;line-height:1.4;white-space:pre-wrap;"></div>
+    <div class="note" id="s-len"></div>
+    <div class="row" style="margin-top:.6rem;">
+      <input type="tel" id="s-test-to" placeholder="Your mobile for a test">
+      <button class="alt" id="s-test" style="margin-top:0;">📲 Text me a test</button>
+    </div>
+    <div style="margin-top:1rem;"><button class="big" id="s-send" disabled>Send text</button></div>
+    <div id="s-prog" class="note" style="margin-top:.6rem;color:#ddd;"></div>
+    <div class="err" id="s-err"></div>
+    <h2 style="margin-top:1.2rem;">📊 Text results</h2>
+    <div class="repwrap"><table class="rep" id="s-table"><tbody><tr><td class="note">Results show here after your first text.</td></tr></tbody></table></div>
   </div>
 </div>
 </div>
@@ -176,10 +203,76 @@ h2{font-family:Oswald,Arial,sans-serif;font-size:1.1rem;letter-spacing:1px;color
     }).catch(function(e){ set('r-err', e.message); });
   }
   document.getElementById('r-load').addEventListener('click', report);
+  // ── texts ──
+  var sAud = 'all', sPoll = null, sPrevT = null;
+  function sapi(path, body){
+    body = body || {}; body.password = pwUsed;
+    return fetch('/api/sms/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function(r){ return r.json().then(function(d){ if (!r.ok) throw new Error(d.error || 'Something went wrong.'); return d; }); });
+  }
+  function sStatus(){
+    return sapi('status', { audience: sAud }).then(function(d){
+      set('s-all', d.subscribed); set('s-rg', d.regina); set('s-wg', d.winnipeg); set('s-new', d.new7d); set('s-uns', d.unsubscribed);
+      set('s-src', 'Joined at checkout: ' + d.fromCheckout + ' · on their Sauce Pass: ' + d.fromPass + ' · texted WINGO: ' + d.fromKeyword + '. Only people who opted in themselves can be texted.');
+      var ap = document.getElementById('s-aud');
+      if (!ap.options.length) d.audiences.forEach(function(a){ var o = document.createElement('option'); o.value = a.id; o.textContent = a.label; ap.appendChild(o); });
+      ap.value = d.audience;
+      document.getElementById('s-setup').innerHTML = d.ready ? '✅ Twilio connected · sending from <b>' + esc(d.from) + '</b>' : '⚠️ Not connected yet: add <b>TWILIO_ACCOUNT_SID</b>, <b>TWILIO_AUTH_TOKEN</b> and <b>TWILIO_FROM</b> in Railway (see docs/sms-setup.md).';
+      var lines = [];
+      if (d.running) lines.push('Sending now… you can close this page, it keeps going.');
+      if (d.last) lines.push('Last send: <b>' + d.last.sent + '</b> sent' + (d.last.failed ? ', ⚠️ ' + d.last.failed + ' failed (' + esc(d.last.error || '') + ')' : '') + (d.last.finished ? '' : ' so far'));
+      if (d.quietHours) lines.push('🌙 Texts only go out between 9 AM and 9 PM.');
+      document.getElementById('s-prog').innerHTML = lines.join('<br>');
+      var b = document.getElementById('s-send');
+      b.disabled = !d.ready || d.running || d.quietHours || !d.target;
+      b.textContent = d.running ? 'Sending…' : '📱 Text ' + d.target + ' ' + (sAud === 'all' ? 'people' : sAud === 'regina' ? 'Regina customers' : 'Winnipeg customers');
+      if (d.running && !sPoll) sPoll = setInterval(function(){ sStatus().catch(function(){}); }, 3000);
+      if (!d.running && sPoll) { clearInterval(sPoll); sPoll = null; sReport(); }
+    });
+  }
+  function sPreview(){
+    clearTimeout(sPrevT);
+    sPrevT = setTimeout(function(){
+      var t = document.getElementById('s-text').value.trim();
+      if (!t) { document.getElementById('s-prev').textContent = ''; set('s-len', ''); return; }
+      sapi('preview', { text: t, link: document.getElementById('s-link').checked }).then(function(d){
+        document.getElementById('s-prev').textContent = d.body;
+        set('s-len', d.chars + ' characters · ' + d.segments + ' text' + (d.segments > 1 ? 's' : '') + ' per person' + (d.segments > 1 ? ' (costs ' + d.segments + '×; emojis make texts shorter)' : ''));
+      }).catch(function(){});
+    }, 250);
+  }
+  function sReport(){
+    return sapi('report').then(function(d){
+      var t = document.getElementById('s-table');
+      if (!d.rows.length) return;
+      t.innerHTML = '<thead><tr><th>Text</th><th>Sent</th><th>Link taps</th><th>Ordered from text</th><th>Texted people who ordered</th></tr></thead><tbody>' + d.rows.map(function(r){
+        return '<tr><td>' + esc(r.text) + '<span class="sm">' + esc(new Date(r.at).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })) + ' · ' + esc(r.audience) + (r.windowOpen ? ' · still counting' : '') + '</span></td>' +
+          '<td><b>' + r.sent + '</b>' + (r.failed ? '<span class="sm">' + r.failed + ' failed</span>' : '') + '</td><td><b>' + r.clicks + '</b></td>' +
+          '<td><b>' + r.ordersFromLink + '</b><span class="sm">' + money(r.salesFromLink) + '</span></td><td><b>' + r.ordersByRecipients + '</b><span class="sm">' + money(r.salesByRecipients) + '</span></td></tr>';
+      }).join('') + '</tbody>';
+    }).catch(function(){});
+  }
+  document.getElementById('s-text').addEventListener('input', sPreview);
+  document.getElementById('s-link').addEventListener('change', sPreview);
+  document.getElementById('s-aud').addEventListener('change', function(){ sAud = this.value; set('s-err', ''); sStatus().catch(function(e){ set('s-err', e.message); }); });
+  document.getElementById('s-test').addEventListener('click', function(){
+    var b = this; set('s-err', ''); b.disabled = true;
+    sapi('test', { to: document.getElementById('s-test-to').value, text: document.getElementById('s-text').value, link: document.getElementById('s-link').checked })
+      .then(function(){ document.getElementById('s-prog').insertAdjacentHTML('afterbegin', '<div class="ok">Test text sent. Check your phone.</div>'); })
+      .catch(function(e){ set('s-err', e.message); }).then(function(){ b.disabled = false; });
+  });
+  document.getElementById('s-send').addEventListener('click', function(){
+    var t = document.getElementById('s-text').value.trim(); if (!t) { set('s-err', 'Write the message first.'); return; }
+    var n = (this.textContent.match(/\d+/) || ['0'])[0];
+    if (!confirm('Text this to ' + n + ' people now?\n\n' + document.getElementById('s-prev').textContent + '\n\nThis cannot be undone.')) return;
+    set('s-err', ''); this.disabled = true;
+    sapi('send', { text: t, audience: sAud, link: document.getElementById('s-link').checked, confirm: 'SEND' })
+      .then(function(){ return sStatus(); }).catch(function(e){ set('s-err', e.message); sStatus().catch(function(){}); });
+  });
   function login(){
     pwUsed = document.getElementById('pw').value;
     set('err', 'Loading your customer list…');
-    status().then(function(){ report(); return osPost('status').then(osShow); }).catch(function(e){ set('err', e.message); });
+    status().then(function(){ report(); sStatus().then(sReport).catch(function(e){ set('s-err', e.message); }); return osPost('status').then(osShow); }).catch(function(e){ set('err', e.message); });
   }
   document.getElementById('os-run').addEventListener('click', function(){
     var b = this; b.disabled = true; set('os-err', ''); document.getElementById('os-info').textContent = 'Starting the import…';
