@@ -27,6 +27,7 @@
         'background:' + (d.status === 'ready' ? '#2D8A3E' : '#0D0D0D') + ';color:#fff;text-decoration:none;padding:13px 16px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.35);font:600 14px/1.3 Inter,Arial,sans-serif;max-width:520px;margin:0 auto;border:2px solid #F5A800;');
       bar.innerHTML = '<span>' + txt + '<br><span style="font-weight:400;opacity:.8;font-size:12px">' + esc(d.orderNum) + ' · ' + esc(d.store.name) + '</span></span><span style="font-weight:700;color:#F5A800;white-space:nowrap">Track →</span>';
       if (!bar.parentNode) document.body.appendChild(bar);
+      document.documentElement.classList.add('wo-has-track');
     }).catch(function () {});
   }
 
@@ -102,7 +103,24 @@
     }).catch(function () {});
   }
 
-  function start() { orderBar(); reorderHash(); setTimeout(nearest, 2500); setTimeout(tagStore, 4000); }
+  // ── 5. Chatwoot chat bubble (customers message us from the site; replies come from the shared inbox) ──
+  // Loads only when CHATWOOT_BASE_URL + CHATWOOT_WEBSITE_TOKEN are set in Railway (/api/site-config).
+  function chat() {
+    if (window.__woChat || /\/(kitchen|admin|tv|dashboard|email-admin)/.test(location.pathname)) return;
+    window.__woChat = true;
+    fetch('/api/site-config').then(function (r) { return r.ok ? r.json() : null; }).then(function (c) {
+      if (!c || !c.chat) return;
+      var st = document.createElement('style');   // sit above the page's bottom buttons
+      st.textContent = '.woot-widget-bubble{bottom:calc(96px + env(safe-area-inset-bottom)) !important}html.wo-has-track .woot-widget-bubble{bottom:calc(168px + env(safe-area-inset-bottom)) !important}';
+      document.head.appendChild(st);
+      window.chatwootSettings = { position: 'right', type: 'standard', launcherTitle: 'Chat with us' };
+      var g = document.createElement('script'); g.src = c.chat.baseUrl + '/packs/js/sdk.js'; g.defer = true; g.async = true;
+      g.onload = function () { try { window.chatwootSDK.run({ websiteToken: c.chat.token, baseUrl: c.chat.baseUrl }); } catch (e) {} };
+      document.body.appendChild(g);
+    }).catch(function () {});
+  }
+
+  function start() { orderBar(); reorderHash(); setTimeout(nearest, 2500); setTimeout(tagStore, 4000); setTimeout(chat, 3000); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   document.addEventListener('visibilitychange', function () { if (!document.hidden) orderBar(); });
 })();

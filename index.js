@@ -16,6 +16,9 @@ try {
 }
 
 const app = express();
+// Growth tools (growth-hooks.js, set up near the end): website events to n8n. Off until N8N_WEBHOOK_URL is set.
+let GROWTH = null;
+const emitEvent = (type, data) => (GROWTH ? GROWTH.emit(type, data) : Promise.resolve(false));
 // Compress pages and data (the home page is ~4x smaller). Optional: the site still runs without it.
 try { app.use(require('compression')()); } catch (e) { console.warn('⚠️ compression not available:', e.message); }
 app.use(cors());
@@ -355,6 +358,7 @@ async function printCloverOrder(loc, cloverId, orderNum) {
 const ALERT_TO = process.env.ALERT_EMAIL || 'besaucy@wingorestaurants.com';
 function alertOwner(subject, body) {
   console.warn('🚨 ALERT:', subject);
+  emitEvent('alert', { subject: String(subject).slice(0, 200) });   // n8n can text / Telegram it too
   return sendEmail({
     to: ALERT_TO,
     subject: `🚨 ${subject}`,
@@ -1318,6 +1322,9 @@ app.post('/api/orders', async (req, res) => {
 
   const stampResult = await autoAddStamp(customer.phone, orderNum, customer.firstName);
   // Ticked "Text me Wing-O deals" at checkout (unticked by default): their own consent, recorded with time and IP
+  emitEvent('order.created', { orderNum, locationId, location: loc.name, orderType, total: finalTotal, paidOnline: !!payment, preOrder: !!preOrder,
+    customer: { firstName: customer.firstName, phone: customer.phone, email: customer.email || '' }, source: req.body.source && req.body.source.s ? req.body.source : null,
+    items: items.map(i => ({ name: i.name, qty: i.qty, flavor: i.flavor || '' })), firstOrder: discountValidated });
   if (req.body.smsOptIn === true && SMS) SMS.optIn({ phone: customer.phone, name: customer.firstName, store: locationId, source: 'checkout', ip: clientIp(req) }).catch(e => console.warn('SMS opt-in failed:', e.message));
 
   // If Clover didn't get the order, this email IS the alert: urgent subject + red banner, so nobody misses it.
@@ -1570,6 +1577,9 @@ app.post('/api/catering', async (req, res) => {
     } catch (e) {
       console.error('[catering] db insert failed:', e.message);
     }
+    emitEvent('catering.created', { refNum, location: loc.name, when: whenStr, fulfilment: isDelivery ? 'delivery' : 'pickup', billing: b.billing || '',
+      guests: b.guests || b.headcount || null, total: Number(b.total) || null,
+      customer: { firstName: c.firstName, lastName: c.lastName || '', phone: c.phone, email: c.email, company: c.company || '' } });
 
     const addonRows = addons.length
       ? addons.map(a => `<tr><td style="padding:4px 0;">${a.name} × ${a.qty}</td><td style="padding:4px 0;text-align:right;">$${Number(a.total).toFixed(2)}</td></tr>`).join('')
@@ -2021,7 +2031,7 @@ app.post('/api/franchise', async (req, res) => {
       saved = true;
     }
   } catch (e) { console.error('Franchise lead save failed:', e.message); }
-
+  emitEvent('franchise.lead', { ...lead, at: timestamp });   // n8n: add to Twenty CRM, text the owner
   const e = escHtml;
   const row = (label, val) => `<tr><td style="padding:8px 0;color:#888;font-size:13px;width:120px;">${label}</td><td style="padding:8px 0;font-weight:bold;">${val}</td></tr>`;
   sendEmail({
@@ -3474,6 +3484,8 @@ OSYNC = require('./onesignal-sync')({ app, connectDB, isAdmin, fetch });
 ETRACK = require('./email-tracking')({ app, connectDB, isAdmin, ObjectId });
 // ── SMS DEAL TEXTS (Twilio): opt-ins, STOP handling, sends from /email-admin (see sms.js) ──
 SMS = require('./sms')({ app, express, connectDB, isAdmin, fetch, LOCATIONS, loyaltyPhone });
+// ── GROWTH TOOLS: n8n events, deep health check for Uptime Kuma, Chatwoot chat bubble (see growth-hooks.js) ──
+GROWTH = require('./growth-hooks')({ app, connectDB, isAdmin, fetch });
 
 // ── AUTOMATIONS (staffing guide, win-back emails, auto wait, Clover sold-out sync) ──
 AUTO = require('./automations')({

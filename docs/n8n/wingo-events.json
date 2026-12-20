@@ -1,0 +1,50 @@
+{
+  "name": "Wing-O: website events \u2192 Telegram + Twenty CRM",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wingo-events",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "name": "Website event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "wingo-events"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Wing-O website events \u2192 Twenty CRM + Telegram alerts to the owner.\n// n8n settings this needs (Railway variables on the n8n service):\n//   NODE_FUNCTION_ALLOW_BUILTIN=crypto   N8N_BLOCK_ENV_ACCESS_IN_NODE=false\n//   WINGO_WEBHOOK_SECRET   (same value as N8N_WEBHOOK_SECRET on wingo-server)\n//   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID   (optional: alerts to your phone)\n//   TWENTY_API_URL, TWENTY_API_KEY          (optional: leads into Twenty CRM)\n//   BIG_ORDER_AMOUNT                        (optional, default 150)\nconst crypto = require('crypto');\nconst req = $input.first().json;\nconst evt = req.body || {};\nconst out = { type: evt.type, done: [] };\n\n// 1. Only accept events signed by wingorestaurants.com\nconst secret = $env.WINGO_WEBHOOK_SECRET || '';\nif (secret) {\n  const want = 'sha256=' + crypto.createHmac('sha256', secret).update(JSON.stringify(evt)).digest('hex');\n  const got = (req.headers || {})['x-wingo-signature'] || '';\n  if (got !== want) return [{ json: { rejected: 'bad signature' } }];\n}\nconst d = evt.data || {};\nconst money = n => '$' + Number(n || 0).toFixed(2);\n\n// 2. Telegram message to the owner\nasync function tell(text) {\n  if (!$env.TELEGRAM_BOT_TOKEN || !$env.TELEGRAM_CHAT_ID) return;\n  await this.helpers.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${$env.TELEGRAM_BOT_TOKEN}/sendMessage`,\n    body: { chat_id: $env.TELEGRAM_CHAT_ID, text, disable_web_page_preview: true }, json: true });\n  out.done.push('telegram');\n}\nconst say = tell.bind(this);\n\n// 3. Twenty CRM: a person + an opportunity\nasync function crm(person, opportunityName, amount) {\n  if (!$env.TWENTY_API_URL || !$env.TWENTY_API_KEY) return;\n  const base = $env.TWENTY_API_URL.replace(/\\/+$/, '');\n  const h = { Authorization: `Bearer ${$env.TWENTY_API_KEY}` };\n  const p = await this.helpers.httpRequest({ method: 'POST', url: `${base}/rest/people`, headers: h, json: true, body: {\n    name: { firstName: person.firstName || '', lastName: person.lastName || '' },\n    emails: { primaryEmail: person.email || '' },\n    phones: { primaryPhoneNumber: String(person.phone || '').replace(/\\D/g, '').slice(-10), primaryPhoneCountryCode: '+1' },\n    city: person.city || '' } });\n  const id = p && p.data && (p.data.createPerson || p.data.person || p.data).id;\n  await this.helpers.httpRequest({ method: 'POST', url: `${base}/rest/opportunities`, headers: h, json: true, body: {\n    name: opportunityName, ...(id ? { pointOfContactId: id } : {}),\n    ...(amount ? { amount: { amountMicros: Math.round(amount * 1e6), currencyCode: 'CAD' } } : {}) } });\n  out.done.push('twenty');\n}\nconst addCrm = crm.bind(this);\n\ntry {\n  if (evt.type === 'franchise.lead') {\n    await say(`\ud83d\ude80 Franchise lead: ${d.firstName} ${d.lastName || ''} (${d.city})\\n\ud83d\udcde ${d.phone}\\n\u2709\ufe0f ${d.email}\\n\ud83d\udcb0 ${d.budget || 'budget not given'} \u00b7 \u23f1 ${d.timeline || ''}`);\n    await addCrm({ firstName: d.firstName, lastName: d.lastName, email: d.email, phone: d.phone, city: d.city }, `Franchise: ${d.city}`);\n  } else if (evt.type === 'catering.created') {\n    const c = d.customer || {};\n    await say(`\ud83c\udf57 Catering request ${d.refNum}\\n${c.firstName} ${c.lastName || ''}${c.company ? ' \u00b7 ' + c.company : ''}\\n\ud83d\udcc5 ${d.when}\\n\ud83d\udccd ${d.location} \u00b7 ${d.fulfilment}${d.total ? '\\n\ud83d\udcb5 ' + money(d.total) : ''}\\n\ud83d\udcde ${c.phone}`);\n    await addCrm({ firstName: c.firstName, lastName: c.lastName, email: c.email, phone: c.phone }, `Catering ${d.refNum}: ${d.when}`, d.total);\n  } else if (evt.type === 'order.created') {\n    const big = Number($env.BIG_ORDER_AMOUNT || 150);\n    if (Number(d.total) >= big) await say(`\ud83d\udcb0 Big order ${d.orderNum}: ${money(d.total)} at ${d.location} (${d.orderType})\\n${(d.items || []).map(i => `${i.qty}\u00d7 ${i.name}`).join(', ')}`);\n  } else if (evt.type === 'alert') {\n    await say(`\ud83d\udea8 Website alert: ${d.subject}`);\n  } else if (evt.type === 'test.ping') {\n    await say('\u2705 n8n is connected to wingorestaurants.com');\n  }\n} catch (e) {\n  out.error = String(e.message || e).slice(0, 300);\n}\nreturn [{ json: out }];\n"
+      },
+      "name": "Route event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Website event": {
+      "main": [
+        [
+          {
+            "node": "Route event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
