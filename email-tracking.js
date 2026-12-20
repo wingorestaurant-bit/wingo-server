@@ -75,34 +75,39 @@ module.exports = function setupEmailTracking({ app, connectDB, isAdmin, ObjectId
       const seen = new Set(), rows = [];
       for (const s of sends) {
         if (seen.has(s.key)) continue; seen.add(s.key);
-        const key = s.key, f = `campaigns.${key}.status`, since = new Date(s.at), until = new Date(since.getTime() + 3 * 86400e3);
-        const people = await db.collection('customer_list').find({ [f]: 'sent' }, { projection: { email_normalized: 1 } }).toArray();
-        const emails = new Set(people.map(p => p.email_normalized));
-        const [opens, clicks] = await Promise.all([
-          db.collection('email_events').countDocuments({ k: key, t: 'open' }),
-          db.collection('email_events').countDocuments({ k: key, t: 'click' }),
-        ]);
-        const orders = await db.collection('orders').find({ createdAt: { $gte: since, $lt: until } },
-          { projection: { 'customer.email': 1, 'customer.phone': 1, total: 1, source: 1 } }).toArray();
-        let fromLink = 0, fromLinkSales = 0, byRecipients = 0, recipientSales = 0;
-        const buyers = new Set();
-        for (const o of orders) {
-          const tagged = o.source && o.source.s === 'email' && o.source.c === key;
-          const em = String((o.customer && o.customer.email) || '').trim().toLowerCase();
-          if (tagged) { fromLink++; fromLinkSales += Number(o.total) || 0; }
-          if (tagged || (em && emails.has(em))) { byRecipients++; recipientSales += Number(o.total) || 0; buyers.add(em || o._id); }
-        }
-        const sent = people.length;
-        const pct = n => (sent ? Math.round((n / sent) * 1000) / 10 : 0);
-        rows.push({ key, name: s.name, at: s.at, audience: s.store === 'winnipeg' ? 'Winnipeg' : 'All / Regina', sent,
-          opens, openRate: pct(opens), clicks, clickRate: pct(clicks),
-          ordersFromLink: fromLink, salesFromLink: Math.round(fromLinkSales * 100) / 100,
-          ordersByRecipients: byRecipients, customersWhoOrdered: buyers.size, salesByRecipients: Math.round(recipientSales * 100) / 100,
-          windowOpen: Date.now() < until.getTime() });
+        rows.push(await sendStats(db, s));
       }
       res.json({ rows });
     } catch (e) { console.warn('Email report:', e.message); res.status(500).json({ error: 'server error' }); }
   });
 
-  return { wrap };
+  // One send's results: who got it, opens, clicks, and orders (from the link, and by anyone who got it within 3 days)
+  async function sendStats(db, s) {
+      const key = s.key, f = `campaigns.${key}.status`, since = new Date(s.at), until = new Date(since.getTime() + 3 * 86400e3);
+      const people = await db.collection('customer_list').find({ [f]: 'sent' }, { projection: { email_normalized: 1 } }).toArray();
+      const emails = new Set(people.map(p => p.email_normalized));
+      const [opens, clicks] = await Promise.all([
+        db.collection('email_events').countDocuments({ k: key, t: 'open' }),
+        db.collection('email_events').countDocuments({ k: key, t: 'click' }),
+      ]);
+      const orders = await db.collection('orders').find({ createdAt: { $gte: since, $lt: until } },
+        { projection: { 'customer.email': 1, 'customer.phone': 1, total: 1, source: 1 } }).toArray();
+      let fromLink = 0, fromLinkSales = 0, byRecipients = 0, recipientSales = 0;
+      const buyers = new Set();
+      for (const o of orders) {
+        const tagged = o.source && o.source.s === 'email' && o.source.c === key;
+        const em = String((o.customer && o.customer.email) || '').trim().toLowerCase();
+        if (tagged) { fromLink++; fromLinkSales += Number(o.total) || 0; }
+        if (tagged || (em && emails.has(em))) { byRecipients++; recipientSales += Number(o.total) || 0; buyers.add(em || o._id); }
+      }
+      const sent = people.length;
+      const pct = n => (sent ? Math.round((n / sent) * 1000) / 10 : 0);
+      return { key, name: s.name, at: s.at, audience: s.store === 'winnipeg' ? 'Winnipeg' : 'All / Regina', sent,
+        opens, openRate: pct(opens), clicks, clickRate: pct(clicks),
+        ordersFromLink: fromLink, salesFromLink: Math.round(fromLinkSales * 100) / 100,
+        ordersByRecipients: byRecipients, customersWhoOrdered: buyers.size, salesByRecipients: Math.round(recipientSales * 100) / 100,
+        windowOpen: Date.now() < until.getTime() };
+  }
+
+  return { wrap, sendStats };
 };

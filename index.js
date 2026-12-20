@@ -3474,6 +3474,8 @@ OSYNC = require('./onesignal-sync')({ app, connectDB, isAdmin, fetch });
 ETRACK = require('./email-tracking')({ app, connectDB, isAdmin, ObjectId });
 // ── SMS DEAL TEXTS (Twilio): opt-ins, STOP handling, sends from /email-admin (see sms.js) ──
 SMS = require('./sms')({ app, express, connectDB, isAdmin, fetch, LOCATIONS, loyaltyPhone });
+// ── MARKETING RESULTS (/marketing): emails + texts sent, opens, clicks, orders, on one phone page ──
+require('./marketing-results')({ app, connectDB, isAdmin, getEtrack: () => ETRACK, getSms: () => SMS });
 
 // ── AUTOMATIONS (staffing guide, win-back emails, auto wait, Clover sold-out sync) ──
 AUTO = require('./automations')({

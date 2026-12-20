@@ -260,24 +260,27 @@ module.exports = function setupSms({ app, express, connectDB, isAdmin, fetch, LO
       const d = await db();
       const camps = await d.collection('sms_campaigns').find({}).sort({ at: -1 }).limit(15).toArray();
       const rows = [];
-      for (const c of camps) {
-        const since = new Date(c.at), until = new Date(since.getTime() + 3 * 86400e3);
-        const people = await col.find({ [`campaigns.${c.key}.status`]: 'sent' }, { projection: { _id: 1 } }).toArray();
-        const phones = new Set(people.map(p => String(p._id).slice(2)));
-        const orders = await d.collection('orders').find({ createdAt: { $gte: since, $lt: until } }, { projection: { 'customer.phone': 1, total: 1, source: 1 } }).toArray();
-        let fromLink = 0, fromLinkSales = 0, byRecipients = 0, recipientSales = 0;
-        for (const o of orders) {
-          const tagged = o.source && o.source.s === 'sms' && o.source.c === c.key;
-          if (tagged) { fromLink++; fromLinkSales += Number(o.total) || 0; }
-          if (tagged || phones.has(digits10(o.customer && o.customer.phone))) { byRecipients++; recipientSales += Number(o.total) || 0; }
-        }
-        rows.push({ key: c.key, text: c.text, at: c.at, audience: AUDIENCES[c.audience] || 'Everyone', sent: people.length, failed: c.failed || 0, clicks: c.clicks || 0,
-          ordersFromLink: fromLink, salesFromLink: Math.round(fromLinkSales * 100) / 100, ordersByRecipients: byRecipients, salesByRecipients: Math.round(recipientSales * 100) / 100,
-          windowOpen: Date.now() < until.getTime() });
-      }
+      for (const c of camps) rows.push(await campaignStats(d, col, c));
       res.json({ rows });
     } catch (e) { console.warn('SMS report:', e.message); res.status(500).json({ error: 'server error' }); }
   });
 
-  return { optIn, optOut, ready, e164, _test: { compose, segments, validTwilio, e164 } };
+  // One text send's results: sent, link taps, orders from the link, and orders by anyone who got it within 3 days
+  async function campaignStats(d, col, c) {
+      const since = new Date(c.at), until = new Date(since.getTime() + 3 * 86400e3);
+      const people = await col.find({ [`campaigns.${c.key}.status`]: 'sent' }, { projection: { _id: 1 } }).toArray();
+      const phones = new Set(people.map(p => String(p._id).slice(2)));
+      const orders = await d.collection('orders').find({ createdAt: { $gte: since, $lt: until } }, { projection: { 'customer.phone': 1, total: 1, source: 1 } }).toArray();
+      let fromLink = 0, fromLinkSales = 0, byRecipients = 0, recipientSales = 0;
+      for (const o of orders) {
+        const tagged = o.source && o.source.s === 'sms' && o.source.c === c.key;
+        if (tagged) { fromLink++; fromLinkSales += Number(o.total) || 0; }
+        if (tagged || phones.has(digits10(o.customer && o.customer.phone))) { byRecipients++; recipientSales += Number(o.total) || 0; }
+      }
+      return { key: c.key, text: c.text, at: c.at, audience: AUDIENCES[c.audience] || 'Everyone', sent: people.length, failed: c.failed || 0, clicks: c.clicks || 0,
+        ordersFromLink: fromLink, salesFromLink: Math.round(fromLinkSales * 100) / 100, ordersByRecipients: byRecipients, salesByRecipients: Math.round(recipientSales * 100) / 100,
+        windowOpen: Date.now() < until.getTime() };
+  }
+
+  return { optIn, optOut, ready, e164, campaignStats, subsCol, _test: { compose, segments, validTwilio, e164 } };
 };
