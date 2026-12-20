@@ -86,6 +86,11 @@ if(URL_STORE){ $('loc').value = URL_STORE; $('loc').classList.add('hidden'); $('
   if(URL_STORE && l !== URL_STORE){ l = URL_STORE; p = null; }   // another store's saved login doesn't carry over
   if(l){ $('loc').value = l; } if(l && p){ LOC = l; PW = p; start(); } })();
 $('code').addEventListener('keydown', function(e){ if(e.key === 'Enter') lookup(); });
+// Opened inside the kitchen screen (🎁 Gift card button): the kitchen's store is fixed, so no store switching here
+var EMBED = /[?&]embed=1/.test(location.search);
+if(EMBED){ document.body.classList.add('embed'); var sw = document.querySelector('#who') && document.querySelector('#who').parentNode; if(sw) sw.classList.add('hidden'); }
+// The kitchen calls this when the gift card screen opens again: clear the last card, ready to scan
+window.resetForNext = function(){ try{ stopScan(); }catch(e){} CARD = null; $('err').textContent = ''; $('found').classList.add('hidden'); $('code').value = ''; $('code').focus(); };
 
 function lookup(){
   $('err').textContent = ''; $('found').classList.add('hidden');
