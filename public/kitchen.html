@@ -53,6 +53,16 @@ header{background:var(--ink);border-bottom:3px solid var(--yellow);padding:.85re
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
 .h-test{background:transparent;border:1.5px solid #444;color:#888;font-family:var(--font-head);font-size:.7rem;padding:.45rem .8rem;border-radius:4px;cursor:pointer;letter-spacing:1.5px;text-transform:uppercase}
 .h-test:hover{border-color:var(--yellow);color:var(--yellow)}
+.h-gift{border-color:var(--yellow);color:var(--yellow);font-size:.85rem;padding:.55rem 1rem}
+.gift-ov{position:fixed;inset:0;z-index:900;background:#1A1208;display:flex;flex-direction:column}
+.gift-ov[hidden]{display:none}
+.gift-bar{display:flex;align-items:center;gap:.8rem;padding:.6rem 1rem;background:#0D0D0D;border-bottom:3px solid var(--yellow);color:#fff;font-family:var(--font-head);letter-spacing:1px}
+.gift-bar b{font-size:1.05rem;color:var(--yellow)}
+.gift-new{background:#E8190A;color:#fff;border-radius:50px;padding:.3rem .8rem;font-size:.9rem;animation:giftPulse 1s infinite}
+.gift-new:empty{display:none}
+@keyframes giftPulse{50%{opacity:.55}}
+.gift-back{margin-left:auto;background:var(--yellow);color:#0D0D0D;border:0;border-radius:8px;padding:.75rem 1.2rem;font-family:var(--font-head);font-size:1rem;font-weight:700;cursor:pointer;letter-spacing:1px}
+.gift-ov iframe{flex:1;width:100%;border:0;background:#1A1208}
 
 /* ========== MAIN GRID ========== */
 main{flex:1;display:grid;grid-template-rows:1fr auto;overflow:hidden}
@@ -165,6 +175,7 @@ main{flex:1;display:grid;grid-template-rows:1fr auto;overflow:hidden}
     <div class="h-loc" id="loc-label">—</div>
   </div>
   <div class="h-right">
+    <button class="h-test h-gift" onclick="openGift()">🎁 Gift card</button>
     <button class="h-test" onclick="testSound()">🔔 Test</button>
     <div class="h-status">
       <div class="h-dot" id="conn-dot"></div>
@@ -173,6 +184,12 @@ main{flex:1;display:grid;grid-template-rows:1fr auto;overflow:hidden}
     <div class="h-time" id="clock">—</div>
   </div>
 </header>
+
+<!-- ========== GIFT CARD (opens over the orders; the kitchen keeps running and ringing behind it) ========== -->
+<div class="gift-ov" id="gift-ov" hidden>
+  <div class="gift-bar"><b>🎁 GIFT CARD</b><span class="gift-new" id="gift-new"></span><button class="gift-back" onclick="closeGift()">← Back to orders</button></div>
+  <iframe id="gift-fr" title="Gift card scanner" allow="camera"></iframe>
+</div>
 
 <!-- ========== MAIN ========== -->
 <main>
@@ -260,6 +277,24 @@ function tryLogin(){
 document.getElementById('gate-pw').addEventListener('keydown', function(e){
   if(e.key === 'Enter') tryLogin();
 });
+
+// Gift card scanner in the same tab: signs in with this kitchen's store + password (same password)
+function openGift(){
+  if(!LOCATION||!PASSWORD)return;
+  try{localStorage.setItem('wingo_gc_loc',LOCATION);localStorage.setItem('wingo_gc_pw',PASSWORD);}catch(e){}
+  var fr=document.getElementById('gift-fr'),want='/gift-card-pos?store='+encodeURIComponent(LOCATION)+'&embed=1';
+  if(fr.getAttribute('src')!==want)fr.setAttribute('src',want);
+  else{try{fr.contentWindow.resetForNext&&fr.contentWindow.resetForNext();}catch(e){}}
+  window.__giftOpen=true;window.__giftBase=(typeof pendingOrders!=='undefined'?pendingOrders.length:0);
+  document.getElementById('gift-new').textContent='';
+  document.getElementById('gift-ov').hidden=false;
+}
+function closeGift(){
+  var fr=document.getElementById('gift-fr');
+  try{fr.contentWindow.stopScan&&fr.contentWindow.stopScan();}catch(e){}
+  window.__giftOpen=false;document.getElementById('gift-ov').hidden=true;
+}
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&window.__giftOpen)closeGift();});
 
 // Auto-restore session if exists (so refresh doesn't re-prompt)
 window.addEventListener('load', function(){
@@ -461,6 +496,7 @@ function render(){
   var pendingBody = document.getElementById('pending-body');
   var progressBody = document.getElementById('progress-body');
   document.getElementById('pending-count').textContent = pendingOrders.length;
+  if(window.__giftOpen){var nn=pendingOrders.length-window.__giftBase;document.getElementById('gift-new').textContent=nn>0?('🔔 '+nn+' new order'+(nn>1?'s':'')):'';}
   document.getElementById('progress-count').textContent = progressOrders.length;
   if(pendingOrders.length === 0){
     pendingBody.innerHTML = '<div class="empty">No new orders. Wait for the chime.</div>';
