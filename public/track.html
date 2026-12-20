@@ -54,6 +54,7 @@ h1{font-family:'Bebas Neue';font-size:42px;letter-spacing:1px;text-align:center;
   <div class="err" id="loading"><div class="kick">Fetching your order…</div></div>
 </main>
 <script>
+var GREVIEW={'albert-st':'ChIJe0PAO0wfHFMRg6NTWO8NcqA','east-regina':'ChIJqYJcq3EfHFMRCqNDIauq9ks','winnipeg':'ChIJvwU6Ard36lIR3QNWrgFtRdE'};
 (function(){
 var token=(location.pathname.split('/')[2]||new URLSearchParams(location.search).get('t')||'').replace(/[^a-f0-9]/g,'');
 var app=document.getElementById('app'), data=null, timer=null, tick=null;
@@ -107,7 +108,7 @@ function render(){
     '<div class="row">'+(tel?'<a class="btn line" href="tel:'+tel+'">📞 Call</a>':'')+(del?'':'<a class="btn line" href="'+maps+'" target="_blank" rel="noopener">📍 Directions</a>')+'</div>'+
     '<div class="card"><h3>Your order</h3>'+d.items.map(function(i){return '<div class="it"><div><b>'+esc(i.name)+'</b> ×'+esc(i.qty)+(i.flavor?'<div class="f">'+esc(i.flavor)+'</div>':'')+'</div></div>';}).join('')+
     '<div class="it"><div>Total</div><b>$'+Number(d.total||0).toFixed(2)+'</b></div></div>'+
-    (d.status==='done'?'<a class="btn red" href="/order">Order again 🍗</a>':'')+
+    (d.status==='done'?'<a class="btn red" href="/order">Order again 🍗</a>'+(GREVIEW[d.store&&d.store.id]?'<a class="btn line" href="https://search.google.com/local/writereview?placeid='+GREVIEW[d.store.id]+'" target="_blank" rel="noopener">⭐ Loved it? Leave a Google review</a>':''):'')+
     '<a class="btn line" href="/pass" style="margin-top:10px">🎟️ My Sauce Pass</a>';
   var b=document.getElementById('buzz');if(b)b.onclick=buzz;
 }

@@ -25,8 +25,8 @@ module.exports = function setupTvLive(ctx) {
   const warn = (what, e) => console.warn(`TV live (${what}):`, e && e.message ? e.message : e);
 
   // Where each store is, for the weather (city-level is plenty)
-  const COORDS = { 'albert-st': [50.4501, -104.6178, 'Regina'], 'east-regina': [50.4466, -104.5400, 'Regina'],
-    'winnipeg': [49.8290, -97.1030, 'Winnipeg'], 'regina-beach': [50.7860, -105.1990, 'Regina Beach'] };
+  const COORDS = { 'albert-st': [50.4785, -104.6172, 'Regina'], 'east-regina': [50.4424, -104.5504, 'Regina'],
+    'winnipeg': [49.8101, -97.0936, 'Winnipeg'], 'regina-beach': [50.7904, -104.9861, 'Regina Beach'] };
   const REGINA_STORES = Object.keys(LOCATIONS).filter(l => /regina/i.test(l) || l === 'albert-st');
 
   // ── settings (Mongo, key 'tv_auto') ──
