@@ -618,7 +618,7 @@ module.exports = function setupCommandExtras(ctx) {
   }
 
   // ── weather (open-meteo, no key) and games ──
-  const COORDS = { 'albert-st': [50.4501, -104.6178], 'east-regina': [50.4282, -104.5768], winnipeg: [49.8235, -97.1035], 'regina-beach': [50.7869, -105.0], 'swift-current': [50.2851, -107.7972] };
+  const COORDS = { 'albert-st': [50.4785, -104.6172], 'east-regina': [50.4424, -104.5504], winnipeg: [49.8101, -97.0936], 'regina-beach': [50.7904, -104.9861], 'swift-current': [50.2851, -107.7972] };
   const wx = {};   // loc -> { at, days: { 'YYYY-MM-DD': { hi, lo, rain, snow } } }
   async function weather(l) {
     if (wx[l] && Date.now() - wx[l].at < 6 * 3600e3) return wx[l].days;
