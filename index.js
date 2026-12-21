@@ -2142,14 +2142,28 @@ app.get('/api/loyalty/lookup', async (req, res) => {
   }
 });
 
+// Who may use the staff stamp tools: the owner (admin password), or a store's staff with that store's
+// kitchen password (the ⭐ Stamps button on the kitchen screen, /stamps-pos). Store staff can stamp
+// in-store orders, but at most STORE_STAMPS_PER_DAY per card per day, so one visit can't fill a card.
+const STORE_STAMPS_PER_DAY = 2;
+function loyaltyStaff(b) {
+  if (!b) return null;
+  if (isAdmin(b.password)) return { owner: true };
+  const loc = String(b.loc || '');
+  return loc && LOCATIONS[loc] && checkKitchenAuth(loc, b.pw) ? { loc } : null;
+}
+// A scanned Sauce Pass QR is a link (…/stamps-admin?card=<token>): keep just the token
+const scannedCardToken = q => { const m = String(q || '').match(/[?&]card=([a-f0-9]{24})/); return m ? m[1] : null; };
+
 app.post('/api/loyalty/stamp', async (req, res) => {
-  const { phone, token, password } = req.body;
-  const orderNum = String(req.body.orderNum || '').trim().toUpperCase();
+  const { phone, token } = req.body;
+  const orderNum = String(req.body.orderNum || '').trim().toUpperCase().slice(0, 40);
   let cleanPhone = loyaltyPhone(phone);
   if ((!cleanPhone && !token) || !orderNum) return res.json({ success: false, error: 'Missing fields' });
-  // Staff (admin password) can stamp any order, including in-store ones.
+  // Staff (admin password, or a store's kitchen password) can stamp any order, including in-store ones.
   // Customers can stamp their own online orders: the order must exist under the same phone number.
-  const isStaff = isAdmin(password);
+  const staff = loyaltyStaff(req.body);
+  const isStaff = !!staff;
   try {
     const database = await connectDB();
     if (!database) return res.json({ success: false, error: 'Database unavailable' });
@@ -2165,13 +2179,18 @@ app.post('/api/loyalty/stamp', async (req, res) => {
     if (member.usedOrderNums && member.usedOrderNums.includes(orderNum)) {
       return res.json({ success: false, error: 'Order number already used' });
     }
+    if (staff && staff.loc) {
+      const today = new Date().toLocaleDateString('en-CA');
+      const n = (member.history || []).filter(h => h.counter && h.date === today).length;
+      if (n >= STORE_STAMPS_PER_DAY) return res.json({ success: false, error: `This card already got ${STORE_STAMPS_PER_DAY} counter stamps today. Come back tomorrow!` });
+    }
     const newStamps = (member.stamps || 0) + 1;
     const newTotalOrders = (member.totalOrders || 0) + 1;
     const gotFree = newStamps >= 10;
     const finalStamps = gotFree ? 0 : newStamps;
     const newFreeEarned = gotFree ? (member.freeEarned || 0) + 1 : (member.freeEarned || 0);
     const newHistory = [
-      { orderNum, date: new Date().toLocaleDateString('en-CA'), stamp: newTotalOrders, manual: true, ...(isStaff ? { staff: true } : {}) },
+      { orderNum, date: new Date().toLocaleDateString('en-CA'), stamp: newTotalOrders, manual: true, ...(isStaff ? { staff: true } : {}), ...(staff && staff.loc ? { counter: true, loc: staff.loc } : {}) },
       ...(member.history || [])
     ].slice(0, 50);
     await database.collection('loyalty').updateOne(
@@ -2199,7 +2218,7 @@ app.post('/api/loyalty/stamp', async (req, res) => {
       });
     }
     await ensureCardToken(database, updated);
-    res.json({ success: true, member: isStaff ? Object.assign(publicCard(updated), staffView(updated)) : publicCard(updated), gotFree, stamps: finalStamps, totalOrders: newTotalOrders });
+    res.json({ success: true, member: isStaff ? staffCard(staff, updated) : publicCard(updated), gotFree, stamps: finalStamps, totalOrders: newTotalOrders });
   } catch (e) {
     console.error('Loyalty stamp error:', e.message);
     res.json({ success: false, error: 'Failed to add stamp' });
@@ -2219,9 +2238,12 @@ app.get('/api/loyalty/card/:token', async (req, res) => {
 
 // ── Staff: look up a card, and mark free wings as used (/stamps-admin) ──
 const staffView = m => ({ fullName: m.name, email: m.email, phone: m.phone, freeRedeemed: m.freeRedeemed === undefined ? Math.max(0, (m.freeEarned || 0) - freeAvailable(m)) : m.freeRedeemed });
+// Store staff see the name and last 4 digits only; the owner sees the full contact details
+const staffCard = (staff, m) => Object.assign(publicCard(m), staff && staff.owner ? staffView(m) : { fullName: m.name, freeRedeemed: staffView(m).freeRedeemed });
 app.post('/api/loyalty/admin/find', async (req, res) => {
-  if (!isAdmin(req.body.password)) return res.status(401).json({ success: false, error: 'Wrong password' });
-  const q = String(req.body.q || '').trim();
+  const staff = loyaltyStaff(req.body);
+  if (!staff) return res.status(401).json({ success: false, error: 'Wrong password' });
+  const q = scannedCardToken(req.body.q) || String(req.body.q || '').trim();
   if (!q) return res.json({ success: false, error: 'Enter a phone number or email' });
   try {
     const database = await connectDB();
@@ -2231,25 +2253,57 @@ app.post('/api/loyalty/admin/find', async (req, res) => {
       : /^[a-f0-9]{24}$/.test(q) ? { cardToken: q } : loyaltyPhoneQuery(loyaltyPhone(q)));
     if (!member) return res.json({ success: false, error: 'No card found' });
     await ensureCardToken(database, member);
-    res.json({ success: true, member: Object.assign(publicCard(member), staffView(member)) });
+    res.json({ success: true, member: staffCard(staff, member) });
   } catch (e) { res.json({ success: false, error: 'Lookup failed' }); }
 });
 app.post('/api/loyalty/redeem', async (req, res) => {
-  if (!isAdmin(req.body.password)) return res.status(401).json({ success: false, error: 'Wrong password' });
+  const staff = loyaltyStaff(req.body);
+  if (!staff) return res.status(401).json({ success: false, error: 'Wrong password' });
   try {
     const database = await connectDB();
     if (!database) return res.json({ success: false, error: 'Database unavailable' });
-    const member = await database.collection('loyalty').findOne(loyaltyPhoneQuery(loyaltyPhone(req.body.phone)));
+    const member = await database.collection('loyalty').findOne(req.body.token ? { cardToken: String(req.body.token) } : loyaltyPhoneQuery(loyaltyPhone(req.body.phone)));
     if (!member) return res.json({ success: false, error: 'No card found' });
     const avail = freeAvailable(member);
     if (avail < 1) return res.json({ success: false, error: 'No free wings to redeem on this card' });
     const redeemed = (member.freeEarned || 0) - avail + 1;
-    const history = [{ orderNum: 'FREE WINGS', date: new Date().toLocaleDateString('en-CA'), redeemed: true }, ...(member.history || [])].slice(0, 50);
+    const history = [{ orderNum: 'FREE WINGS', date: new Date().toLocaleDateString('en-CA'), redeemed: true, ...(staff.loc ? { loc: staff.loc } : {}) }, ...(member.history || [])].slice(0, 50);
     await database.collection('loyalty').updateOne({ _id: member._id }, { $set: { freeRedeemed: redeemed, history, updatedAt: new Date() } });
     const updated = await database.collection('loyalty').findOne({ _id: member._id });
     console.log(`🎁 REDEEMED free wings: ${member.name} (${member.phone})`);
-    res.json({ success: true, member: Object.assign(publicCard(updated), staffView(updated)) });
+    res.json({ success: true, member: staffCard(staff, updated) });
   } catch (e) { res.json({ success: false, error: 'Redeem failed' }); }
+});
+
+// Sign a customer up at the counter (store staff, /stamps-pos): name + phone, email only if the customer
+// says yes to Wing-O emails (a card's email goes on the customer email list).
+app.post('/api/loyalty/staff/join', async (req, res) => {
+  const staff = loyaltyStaff(req.body);
+  if (!staff) return res.status(401).json({ success: false, error: 'Wrong password' });
+  const name = String(req.body.name || '').trim().slice(0, 60);
+  const cleanPhone = loyaltyPhone(req.body.phone);
+  const email = req.body.emailOk ? String(req.body.email || '').trim().toLowerCase().slice(0, 120) : '';
+  if (!name) return res.json({ success: false, error: 'Add their first name.' });
+  if (!/^\d{10}$/.test(cleanPhone)) return res.json({ success: false, error: 'Enter a 10-digit phone number.' });
+  if (req.body.emailOk && !EMAIL_RE.test(email)) return res.json({ success: false, error: 'That email doesn\'t look right.' });
+  try {
+    const database = await connectDB();
+    if (!database) return res.json({ success: false, error: 'Database unavailable' });
+    const existing = await database.collection('loyalty').findOne(loyaltyPhoneQuery(cleanPhone));
+    if (existing) { await ensureCardToken(database, existing); return res.json({ success: true, existed: true, member: staffCard(staff, existing) }); }
+    const member = {
+      name, email, phone: cleanPhone, stamps: 0, totalOrders: 0, freeEarned: 0, freeRedeemed: 0, cardToken: newCardToken(),
+      referralCode: generateReferralCode(name, cleanPhone), referralCount: 0, referredBy: null,
+      usedOrderNums: [], history: [], joinedAt: staff.loc || 'owner', ...(email ? { emailConsentAt: new Date(), emailConsentSource: 'counter' } : {}),
+      joinDate: new Date().toISOString(), createdAt: new Date()
+    };
+    await database.collection('loyalty').insertOne(member);
+    console.log(`🍗 New loyalty member at the counter (${staff.loc || 'owner'}): ${name}`);
+    res.json({ success: true, member: staffCard(staff, member) });
+  } catch (e) {
+    console.error('Counter signup error:', e.message);
+    res.json({ success: false, error: 'Signup failed' });
+  }
 });
 
 app.get('/api/loyalty/member/:phone', async (req, res) => {
