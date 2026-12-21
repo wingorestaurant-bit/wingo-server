@@ -3240,9 +3240,12 @@ app.post('/api/winnipeg/campaign/send', async (req, res) => {
 const DEALS = require('./deal-emails');
 const reginaDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Regina', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const CUSTOMER_CAMPAIGNS_FIXED = [require('./customer-thursday-email')];
+// Seasonal emails go first on /email-admin until their offer ends, then drop off the list
+const CUSTOMER_CAMPAIGNS_SEASONAL = [require('./customer-christmas-email')];
 function customerCampaigns() {
   const dow = new Date(reginaDate() + 'T12:00:00Z').getUTCDay();
-  return DEALS.CAMPAIGNS.slice(dow).concat(DEALS.CAMPAIGNS.slice(0, dow), CUSTOMER_CAMPAIGNS_FIXED);
+  const seasonal = CUSTOMER_CAMPAIGNS_SEASONAL.filter(c => !c.UNTIL || Date.now() < c.UNTIL.getTime());
+  return seasonal.concat(DEALS.CAMPAIGNS.slice(dow), DEALS.CAMPAIGNS.slice(0, dow), CUSTOMER_CAMPAIGNS_FIXED);
 }
 // For a repeating email the send key carries today's date; one-off emails keep their own ID
 const custCampaign = id => {
