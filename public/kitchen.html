@@ -175,7 +175,8 @@ main{flex:1;display:grid;grid-template-rows:1fr auto;overflow:hidden}
     <div class="h-loc" id="loc-label">—</div>
   </div>
   <div class="h-right">
-    <button class="h-test h-gift" onclick="openGift()">🎁 Gift card</button>
+    <button class="h-test h-gift" onclick="openGift('stamps')">⭐ Stamps</button>
+    <button class="h-test h-gift" onclick="openGift('gift')">🎁 Gift card</button>
     <button class="h-test" onclick="testSound()">🔔 Test</button>
     <div class="h-status">
       <div class="h-dot" id="conn-dot"></div>
@@ -187,8 +188,8 @@ main{flex:1;display:grid;grid-template-rows:1fr auto;overflow:hidden}
 
 <!-- ========== GIFT CARD (opens over the orders; the kitchen keeps running and ringing behind it) ========== -->
 <div class="gift-ov" id="gift-ov" hidden>
-  <div class="gift-bar"><b>🎁 GIFT CARD</b><span class="gift-new" id="gift-new"></span><button class="gift-back" onclick="closeGift()">← Back to orders</button></div>
-  <iframe id="gift-fr" title="Gift card scanner" allow="camera"></iframe>
+  <div class="gift-bar"><b id="tool-title">🎁 GIFT CARD</b><span class="gift-new" id="gift-new"></span><button class="gift-back" onclick="closeGift()">← Back to orders</button></div>
+  <iframe id="gift-fr" title="Gift card and stamps" allow="camera"></iframe>
 </div>
 
 <!-- ========== MAIN ========== -->
@@ -278,11 +279,13 @@ document.getElementById('gate-pw').addEventListener('keydown', function(e){
   if(e.key === 'Enter') tryLogin();
 });
 
-// Gift card scanner in the same tab: signs in with this kitchen's store + password (same password)
-function openGift(){
+// Gift card scanner and Saucy Stamps in the same tab: they sign in with this kitchen's store + password (same password)
+var TOOLS={gift:{page:'/gift-card-pos',title:'🎁 GIFT CARD'},stamps:{page:'/stamps-pos',title:'⭐ SAUCY STAMPS'}};
+function openGift(kind){
   if(!LOCATION||!PASSWORD)return;
+  var tool=TOOLS[kind]||TOOLS.gift;document.getElementById('tool-title').textContent=tool.title;
   try{localStorage.setItem('wingo_gc_loc',LOCATION);localStorage.setItem('wingo_gc_pw',PASSWORD);}catch(e){}
-  var fr=document.getElementById('gift-fr'),want='/gift-card-pos?store='+encodeURIComponent(LOCATION)+'&embed=1';
+  var fr=document.getElementById('gift-fr'),want=tool.page+'?store='+encodeURIComponent(LOCATION)+'&embed=1';
   if(fr.getAttribute('src')!==want)fr.setAttribute('src',want);
   else{try{fr.contentWindow.resetForNext&&fr.contentWindow.resetForNext();}catch(e){}}
   window.__giftOpen=true;window.__giftBase=(typeof pendingOrders!=='undefined'?pendingOrders.length:0);

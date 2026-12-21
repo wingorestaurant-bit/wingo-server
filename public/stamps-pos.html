@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Saucy Stamps · Wing-O Staff</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:#1A1208;color:#F4EBD7;font-family:Arial,sans-serif;padding:16px;}
+  body.embed{padding-top:12px;}
+  .wrap{max-width:560px;margin:0 auto;}
+  h1{font-size:24px;color:#F5A800;margin-bottom:4px;}
+  .sub{color:#C8B89A;font-size:14px;margin-bottom:16px;line-height:1.4;}
+  .card{background:#F4EBD7;color:#1A1208;border-radius:10px;padding:16px;margin-bottom:14px;}
+  label{display:block;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#6B5A45;margin:10px 0 4px;}
+  input,select{width:100%;font-size:20px;padding:12px;border:2px solid #C8B89A;border-radius:8px;background:#fff;color:#1A1208;}
+  button{font-size:18px;font-weight:700;border:0;border-radius:8px;padding:14px;cursor:pointer;width:100%;margin-top:10px;}
+  button:disabled{opacity:.5}
+  .red{background:#E8190A;color:#fff;} .dark{background:#1A1208;color:#fff;} .gold{background:#F5A800;color:#1A1208;} .ghost{background:#fff;color:#1A1208;border:2px solid #C8B89A;}
+  .row{display:flex;gap:8px;} .row > *{flex:1;}
+  .err{color:#C41408;font-weight:700;margin-top:10px;min-height:1em;}
+  .okmsg{background:#2D8A3E;color:#fff;border-radius:10px;padding:14px 16px;margin-bottom:14px;font-size:18px;font-weight:700;line-height:1.4;}
+  video{width:100%;border-radius:8px;margin-top:10px;background:#000;}
+  .hidden{display:none !important;}
+  .name{font-size:26px;font-weight:900;}
+  .meta{color:#6B5A45;font-size:14px;margin-top:2px;}
+  .dots{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:14px 0 6px;}
+  .dots span{aspect-ratio:1;border-radius:50%;border:2px dashed #C8B89A;display:grid;place-items:center;font-size:16px;background:#fff;}
+  .dots span.on{border:2px solid #E8190A;background:#FFE3D6;}
+  .count{font-size:15px;font-weight:700;}
+  .free{background:#E8190A;color:#fff;border-radius:10px;padding:14px;margin-top:12px;}
+  .free b{font-size:20px;display:block;}
+  .hist{font-size:13px;color:#6B5A45;margin-top:12px;line-height:1.7;}
+  .chk{display:flex;gap:10px;align-items:flex-start;font-size:15px;text-transform:none;letter-spacing:0;color:#1A1208;font-weight:600;margin-top:12px;}
+  .chk input{width:22px;height:22px;flex:none;margin-top:1px;}
+  .qr{background:#fff;border-radius:10px;padding:14px;text-align:center;margin-top:10px;}
+  .qr svg{width:220px;height:220px;}
+  .note{font-size:13px;color:#6B5A45;margin-top:8px;line-height:1.45;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⭐ Saucy Stamps</h1>
+  <p class="sub">In-store and takeout customers: scan their Sauce Pass or type their phone number, then stamp the receipt. 10 stamps = a free half order of wings.</p>
+
+  <div class="card" id="login">
+    <div id="locked" class="hidden" style="font-weight:700;margin-bottom:6px;"></div>
+    <label id="loc-l">Store</label><select id="loc"><option value="albert-st">Albert Street</option><option value="east-regina">East Regina</option><option value="winnipeg">Winnipeg</option><option value="regina-beach">Regina Beach</option></select>
+    <label>Store password (same as the kitchen screen)</label><input id="pw" type="password">
+    <button class="red" onclick="saveLogin()">Sign in</button>
+    <div class="err" id="login-err"></div>
+  </div>
+
+  <div id="app" class="hidden">
+    <div id="okmsg" class="okmsg hidden"></div>
+
+    <div class="card" id="findbox">
+      <label>Customer's phone number</label>
+      <input id="q" inputmode="tel" placeholder="306 555 1234" autocomplete="off">
+      <div class="row"><button class="dark" onclick="find()">Find card</button><button class="ghost" onclick="scan()">📷 Scan Sauce Pass</button></div>
+      <video id="video" class="hidden" playsinline muted></video>
+      <div class="err" id="err"></div>
+    </div>
+
+    <div class="card hidden" id="member">
+      <div class="name" id="mName"></div>
+      <div class="meta" id="mMeta"></div>
+      <div class="dots" id="mDots"></div>
+      <div class="count" id="mCount"></div>
+      <div class="free hidden" id="mFree">
+        <b>🎉 FREE WINGS READY</b>
+        Give one free half order of wings, then tap below.
+        <button class="gold" id="redeemBtn" onclick="askRedeem()">Give free wings</button>
+        <div id="redeemAsk" class="hidden"><div style="margin-top:8px;">Mark it used? This can't be undone.</div><div class="row"><button class="gold" onclick="redeem()">Yes, given</button><button class="ghost" onclick="$('redeemAsk').classList.add('hidden')">Cancel</button></div></div>
+      </div>
+      <label>Receipt # (on the Clover receipt)</label>
+      <input id="ord" placeholder="e.g. 4821" autocomplete="off">
+      <button class="red" id="stampBtn" onclick="stamp()">🍗 Add stamp</button>
+      <div class="note">One stamp per order. Max 2 counter stamps per card per day.</div>
+      <div class="err" id="merr"></div>
+      <div class="hist" id="mHist"></div>
+      <button class="ghost" onclick="next()">Next customer</button>
+    </div>
+
+    <div class="card hidden" id="join">
+      <div class="name" style="font-size:20px;">New member? Sign them up</div>
+      <label>First name</label><input id="jName" autocomplete="off">
+      <label>Phone</label><input id="jPhone" inputmode="tel" autocomplete="off">
+      <label class="chk"><input type="checkbox" id="jOk" onchange="$('jEmailBox').classList.toggle('hidden',!this.checked)"> <span>They want Wing-O deals by email (ask them)</span></label>
+      <div id="jEmailBox" class="hidden"><label>Email</label><input id="jEmail" type="email" inputmode="email" autocomplete="off"></div>
+      <button class="red" onclick="join()">Create card</button>
+      <div class="err" id="jerr"></div>
+      <button class="ghost" onclick="toggleQr()">Or let them join on their own phone</button>
+      <div class="qr hidden" id="qr"><div id="qrsvg"></div><div class="note">Customer scans this, signs up, then shows you their Sauce Pass to stamp.</div></div>
+    </div>
+
+    <p class="sub" style="text-align:center;" id="foot"><span id="who"></span> · <a href="#" style="color:#F5A800;" onclick="logout();return false;">Switch store</a></p>
+  </div>
+</div>
+<script src="/vendor/qrcode-generator-1.4.4.js"></script>
+<script>
+var LOC = '', PW = '', CUR = null, stream = null;
+function $(id){ return document.getElementById(id); }
+function esc(s){ var d=document.createElement('div'); d.textContent = s==null ? '' : String(s); return d.innerHTML; }
+function store(k,v){ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){ return null; } }
+function api(p, body){ return fetch(p, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(Object.assign({ loc:LOC, pw:PW }, body)) })
+  .then(function(r){ return r.json().then(function(d){ if(r.status === 401) throw new Error('Wrong store password'); return d; }); }); }
+var STORES = { 'albert-st':'Albert Street', 'east-regina':'East Regina', 'winnipeg':'Winnipeg', 'regina-beach':'Regina Beach' };
+// the same store sign-in as the gift card screen (both open from the kitchen screen)
+function saveLogin(){
+  LOC = $('loc').value; PW = $('pw').value.trim(); $('login-err').textContent = '';
+  api('/api/loyalty/admin/find', { q:'0000000000' }).then(function(){ store('wingo_gc_loc', LOC); store('wingo_gc_pw', PW); start(); })
+    .catch(function(e){ $('login-err').textContent = e.message; });
+}
+function start(){ $('login').classList.add('hidden'); $('app').classList.remove('hidden'); $('who').textContent = STORES[LOC] || LOC; $('q').focus(); }
+function logout(){ store('wingo_gc_pw', null); location.reload(); }
+var URL_STORE = (function(){ try{ var s = new URLSearchParams(location.search).get('store'); return STORES[s] ? s : ''; }catch(e){ return ''; } })();
+var EMBED = /[?&]embed=1/.test(location.search);
+if(EMBED){ document.body.classList.add('embed'); $('foot').classList.add('hidden'); }
+if(URL_STORE){ $('loc').value = URL_STORE; $('loc').classList.add('hidden'); $('loc-l').classList.add('hidden'); $('locked').textContent = '📍 ' + STORES[URL_STORE]; $('locked').classList.remove('hidden'); }
+(function(){ var l = store('wingo_gc_loc'), p = store('wingo_gc_pw');
+  if(URL_STORE && l !== URL_STORE){ l = URL_STORE; p = null; }
+  if(l){ $('loc').value = l; } if(l && p){ LOC = l; PW = p; start(); } })();
+$('q').addEventListener('keydown', function(e){ if(e.key === 'Enter') find(); });
+$('ord').addEventListener('keydown', function(e){ if(e.key === 'Enter') stamp(); });
+
+function flash(msg){ $('okmsg').textContent = msg; $('okmsg').classList.remove('hidden'); clearTimeout(flash.t); flash.t = setTimeout(function(){ $('okmsg').classList.add('hidden'); }, 6000); }
+function show(m){
+  CUR = m; $('join').classList.add('hidden'); $('member').classList.remove('hidden'); $('merr').textContent = '';
+  $('mName').textContent = m.fullName || m.name;
+  $('mMeta').textContent = 'Phone ending ' + m.phoneLast4 + ' · ' + m.totalOrders + ' orders all-time';
+  var d = ''; for(var i = 0; i < 10; i++) d += '<span class="' + (i < m.stamps ? 'on' : '') + '">' + (i < m.stamps ? '🍗' : '') + '</span>';
+  $('mDots').innerHTML = d;
+  $('mCount').textContent = m.stamps + ' / 10 stamps · ' + (10 - m.stamps) + ' to go';
+  $('mFree').classList.toggle('hidden', !(m.freeAvailable > 0)); $('redeemAsk').classList.add('hidden');
+  $('mHist').innerHTML = (m.history || []).slice(0, 5).map(function(h){ return esc(h.date) + ' · ' + (h.redeemed ? '🎁 free wings used' : h.referral ? '🎁 referral stamp' : '🍗 ' + esc(h.orderNum)); }).join('<br>');
+  $('ord').value = ''; $('ord').focus();
+}
+function find(q){
+  q = q || $('q').value.trim(); $('err').textContent = ''; $('member').classList.add('hidden'); $('join').classList.add('hidden');
+  if(!q){ $('err').textContent = 'Type their phone number or scan their Sauce Pass.'; return; }
+  api('/api/loyalty/admin/find', { q:q }).then(function(d){
+    if(d.success) return show(d.member);
+    var digits = q.replace(/\D/g, '');
+    $('err').textContent = digits.length >= 10 ? 'No card with that number yet.' : (d.error || 'No card found.');
+    if(digits.length >= 10){ $('jPhone').value = digits.slice(-10); $('join').classList.remove('hidden'); $('jName').focus(); }
+  }).catch(function(e){ $('err').textContent = e.message || 'Can\'t reach the server.'; });
+}
+function stamp(){
+  if(!CUR) return; var o = $('ord').value.trim(); $('merr').textContent = '';
+  if(!o){ $('merr').textContent = 'Enter the receipt number.'; return; }
+  $('stampBtn').disabled = true;
+  api('/api/loyalty/stamp', { token:CUR.token, orderNum:o }).then(function(d){
+    $('stampBtn').disabled = false;
+    if(!d.success){ $('merr').textContent = d.error === 'Order number already used' ? 'That receipt already got a stamp.' : (d.error || 'Couldn\'t add the stamp.'); return; }
+    show(d.member); flash(d.gotFree ? '🎉 10th stamp! ' + (CUR.fullName || CUR.name) + ' just earned FREE WINGS.' : '✓ Stamp added for ' + (CUR.fullName || CUR.name) + '. ' + (10 - d.stamps) + ' more to free wings.');
+  }).catch(function(e){ $('stampBtn').disabled = false; $('merr').textContent = e.message; });
+}
+function askRedeem(){ $('redeemAsk').classList.remove('hidden'); }
+function redeem(){
+  api('/api/loyalty/redeem', { token:CUR.token }).then(function(d){
+    if(!d.success){ $('merr').textContent = d.error || 'Couldn\'t mark it used.'; return; }
+    show(d.member); flash('🎁 Free wings marked as given.');
+  }).catch(function(e){ $('merr').textContent = e.message; });
+}
+function join(){
+  $('jerr').textContent = '';
+  api('/api/loyalty/staff/join', { name:$('jName').value, phone:$('jPhone').value, emailOk:$('jOk').checked, email:$('jEmail').value }).then(function(d){
+    if(!d.success){ $('jerr').textContent = d.error || 'Couldn\'t create the card.'; return; }
+    show(d.member); flash(d.existed ? 'They already had a card. Here it is.' : '🎉 Card created for ' + (d.member.fullName || d.member.name) + '. Add their first stamp below.');
+    $('jName').value = ''; $('jEmail').value = ''; $('jOk').checked = false; $('jEmailBox').classList.add('hidden');
+  }).catch(function(e){ $('jerr').textContent = e.message; });
+}
+function toggleQr(){
+  var box = $('qr'); box.classList.toggle('hidden');
+  if(!$('qrsvg').innerHTML){ try{ var q = qrcode(0, 'M'); q.addData('https://wingorestaurants.com/order#rewards'); q.make(); $('qrsvg').innerHTML = q.createSvgTag({ cellSize:5, margin:0, scalable:true }); }catch(e){ $('qrsvg').textContent = 'wingorestaurants.com/order#rewards'; } }
+}
+function next(){ CUR = null; $('member').classList.add('hidden'); $('join').classList.add('hidden'); $('q').value = ''; $('err').textContent = ''; $('q').focus(); }
+// The kitchen calls this each time the stamps screen opens: ready for the next customer
+window.resetForNext = function(){ try{ stopScan(); }catch(e){} next(); $('okmsg').classList.add('hidden'); };
+
+function scan(){
+  $('err').textContent = '';
+  if(!('BarcodeDetector' in window) || !navigator.mediaDevices){ $('err').textContent = 'Scanning isn\'t supported on this device. Type their phone number instead.'; return; }
+  var det = new BarcodeDetector({ formats:['qr_code'] }), v = $('video');
+  navigator.mediaDevices.getUserMedia({ video:{ facingMode:'environment' } }).then(function(s){
+    stream = s; v.srcObject = s; v.classList.remove('hidden'); v.play();
+    (function tick(){
+      if(!stream) return;
+      det.detect(v).then(function(codes){
+        var hit = codes.map(function(c){ return c.rawValue; }).find(function(t){ return /card=[a-f0-9]{24}/.test(t); });
+        if(hit){ stopScan(); find(hit); } else requestAnimationFrame(tick);
+      }).catch(function(){ requestAnimationFrame(tick); });
+    })();
+  }).catch(function(){ $('err').textContent = 'Camera blocked. Type their phone number instead.'; });
+}
+function stopScan(){ if(stream){ stream.getTracks().forEach(function(t){ t.stop(); }); stream = null; } $('video').classList.add('hidden'); }
+</script>
+</body>
+</html>
