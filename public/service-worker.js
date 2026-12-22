@@ -6,7 +6,7 @@
 // HTML files always check network first (so updates appear instantly).
 // Static assets (images/fonts) use cache-first (fast, rarely change).
 // ─────────────────────────────────────────────────────────────────
-const CACHE_VERSION = 'v26';
+const CACHE_VERSION = 'v27';
 const CACHE_NAME = `wingo-${CACHE_VERSION}`;
 
 // ── PUSH NOTIFICATION HANDLER ──────────────────────────────────
@@ -121,6 +121,11 @@ self.addEventListener('fetch', event => {
 
   // 2b. TV screen pictures/videos — the browser caches them itself, and videos need range requests
   if (url.pathname.startsWith('/media/') || url.pathname.startsWith('/video/')) {
+    return;
+  }
+
+  // 2c. Meta Pixel — its ID comes from the server settings, so a saved copy would go stale
+  if (url.pathname === '/meta-pixel.js') {
     return;
   }
 
