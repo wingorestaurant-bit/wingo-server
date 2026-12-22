@@ -388,13 +388,13 @@ def deals_post():
     slug = 'best-wing-night-deals-regina'
     title = 'Best Wing Night Deals in Regina — Every Day of the Week | Wing-O'
     headline = 'The Best Wing Night Deals in Regina (Every Day of the Week)'
-    desc = "Regina's wing deals, day by day: 89¢ wing Sunday, all-you-can-eat Tuesday, BOGO wing Thursday, the $10 lunch deal and more at Wing-O."
+    desc = "Regina's wing deals, day by day: 89¢ wing Sunday, all-you-can-eat Tuesday, half-off-the-second-order wing Thursday, the $10 lunch deal and more at Wing-O."
     deals = [
         ('Sunday', '89¢ wings', "89¢ per wing with a minimum of 10. The cheapest way to feed a crowd for the game."),
-        ('Monday', 'Boneless BOGO', "Buy an order of boneless wings, get the second 50% off."),
+        ('Monday', 'Boneless, second order 50% off', "Buy an order of boneless wings, get the second 50% off."),
         ('Tuesday', 'All-you-can-eat wings — $28.99', "5 PM to 10 PM, dine-in only. Bring your appetite and work through the flavour vault."),
         ('Wednesday', 'Rib night', "Buy an order of ribs, get the second 50% off."),
-        ('Thursday', 'Wing night BOGO', "Buy an order of wings, get the second 50% off — Regina's favourite wing night."),
+        ('Thursday', 'Wing night, second order 50% off', "Buy an order of wings, get the second 50% off — Regina's favourite wing night."),
         ('Friday', '3 orders of wings for $30', "Three full orders, three flavours, one easy Friday."),
         ('Saturday', '2 burgers for $20', "Two burgers — including our crispy fried chicken burgers — each with fries, for $20. Drinks not included."),
     ]

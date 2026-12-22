@@ -808,6 +808,8 @@ function signageMenuData(sections, soldOutIds) {
 }
 
 // Store hours (same as the ordering page): [open, close] in hours, close past 24 = after midnight
+// Holiday hours win over these: the dates are in public/holiday-hours.js
+const holidayCheck = require('./holiday-check');
 const STORE_HOURS = { default: { 0: [11, 24], 1: [11, 24], 2: [11, 24], 3: [11, 24], 4: [11, 24], 5: [11, 24], 6: [11, 24] },
   'albert-st': { 0: [11, 24], 1: [11, 24], 2: [11, 24], 3: [11, 24], 4: [11, 25], 5: [11, 25], 6: [11, 25] },
   'regina-beach': { 0: [11, 22], 1: [11, 22], 2: [11, 22], 3: [11, 22], 4: [11, 22], 5: [11, 22], 6: [11, 22] } };
@@ -818,9 +820,7 @@ function storeLocalNow(loc) {
 }
 function storeOpenNow(loc) {
   if (SEASON_CLOSED.includes(loc) || !LOCATIONS[loc]) return false;
-  const H = STORE_HOURS[loc] || STORE_HOURS.default, n = storeLocalNow(loc), h = n.mins / 60;
-  const today = H[n.dow], yesterday = H[(n.dow + 6) % 7];
-  return (h >= today[0] && h < today[1]) || (yesterday[1] > 24 && h < yesterday[1] - 24);
+  return holidayCheck.openNow(STORE_HOURS[loc] || STORE_HOURS.default, storeLocalNow(loc));
 }
 // Is a slide on right now? Dates, then times (a window like 23:00–03:00 runs past midnight and
 // belongs to the day it started), then weekdays.
@@ -1089,6 +1089,9 @@ app.post('/api/orders', async (req, res) => {
   const { locationId, orderType, customer, items, notes, subtotal, tax, total, preOrder, openTime, scheduled } = req.body;
   if (!locationId || !LOCATIONS[locationId]) return res.status(400).json({ error: 'Invalid location' });
   if (SEASON_CLOSED.includes(locationId)) return res.status(400).json({ error: `${LOCATIONS[locationId].name} is closed for the season. See ya next summer! Please pick another location.` });
+  // Holiday hours: no orders for a time the store is closed (also covers pages left open since before the holiday)
+  const holidayProblem = holidayCheck.orderProblem(storeLocalNow(locationId), preOrder || scheduled ? openTime : null);
+  if (holidayProblem) return res.status(400).json({ error: holidayProblem });
   // Check if location is enabled
   try {
     const database = await connectDB();
