@@ -443,17 +443,11 @@ section{scroll-margin-top:64px;}
 .row{display:flex;gap:8px;overflow-x:auto;padding:10px 4px 0;scrollbar-width:none;align-items:flex-end;}
 .row::-webkit-scrollbar{display:none;}
 .plank{height:14px;background:linear-gradient(#8a5a2e,#5e3a1c);border-radius:2px;box-shadow:0 8px 14px rgba(0,0,0,.55);margin:0 0 22px;}
-.btl{flex:none;width:58px;cursor:pointer;background:none;border:0;padding:0;display:flex;flex-direction:column;align-items:center;transition:transform .25s,opacity .25s,filter .25s;transform-origin:bottom;}
-.btl:hover{transform:translateY(-6px) rotate(-3deg);}
-.btl .cap{width:18px;height:9px;border-radius:3px 3px 0 0;background:#111;}
-.btl .neck{width:14px;height:12px;background:var(--c);opacity:.9;}
-.btl .body{width:52px;height:84px;border-radius:12px 12px 6px 6px;background:linear-gradient(90deg,rgba(255,255,255,.25),transparent 30%,transparent 70%,rgba(0,0,0,.25)),var(--c);display:flex;align-items:center;justify-content:center;padding:0 3px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.2);}
-.btl .lab{background:#fffaf0;color:var(--ink);font:700 9.5px/1.05 Oswald,sans-serif;text-transform:uppercase;padding:5px 2px;width:100%;text-align:center;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);word-break:break-word;}
-.btl.shk .lid{width:46px;height:14px;border-radius:5px 5px 2px 2px;background:radial-gradient(circle,#222 1.4px,transparent 1.6px) 3px 2px/8px 5px,linear-gradient(#d9d9d9,#8f8f8f);border:1px solid #555;}
-.btl.shk .jar{width:50px;height:70px;border-radius:4px 4px 8px 8px;display:flex;align-items:center;padding:0 3px;
-  background:linear-gradient(90deg,rgba(255,255,255,.35),rgba(255,255,255,.05) 25%,transparent 70%,rgba(0,0,0,.2)),
-  radial-gradient(rgba(0,0,0,.28) 1px,transparent 1.3px) 0 0/5px 5px,radial-gradient(rgba(255,255,255,.3) 1px,transparent 1.3px) 2px 3px/6px 6px,
-  linear-gradient(transparent 22%,var(--c) 22%);background-color:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.35);}
+.btl{flex:none;position:relative;width:86px;cursor:pointer;background:none;border:0;padding:0;transition:transform .25s,opacity .25s,filter .25s;transform-origin:bottom;}
+.btl:hover{transform:translateY(-6px) rotate(-2deg);}
+.btl svg{display:block;width:100%;height:auto;overflow:visible;filter:drop-shadow(0 5px 5px rgba(0,0,0,.45));}
+.btl .lab{position:absolute;left:12%;right:12%;top:67%;height:25.5%;display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;font:italic 700 11.5px/1.05 "Playfair Display",serif;overflow-wrap:anywhere;}
+.btl .lab.s{font-size:9.5px;}
 .meter{display:flex;gap:4px;margin:6px 0 4px;}
 .meter i{flex:1;height:10px;border:1.5px solid var(--ink);}
 .meter i.f{background:var(--red);}
@@ -599,14 +593,14 @@ footer a{color:var(--mustard);}
 /* sauce lab */
 .labw{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:40px;align-items:center;max-width:980px;margin:0 auto 26px;}
 #lab-stage{position:relative;aspect-ratio:1;max-width:520px;width:100%;margin:0 auto;}
-#lab-cv{display:block;width:100%;height:100%;border:3px solid var(--paper);background:#120c08 url(/images/lab-bowl.jpg) center/cover;}
-#lab-stage.toss #lab-cv{animation:toss .5s;}
+#lab-pic,#lab-cv{display:block;width:100%;height:100%;border:3px solid var(--paper);background:#120c08;object-fit:cover;}#lab-cv{position:absolute;inset:0;opacity:0;pointer-events:none;}
+#lab-stage.toss #lab-pic{animation:toss .5s;}
 @keyframes toss{30%{transform:translateY(-10px) rotate(-1.6deg);}60%{transform:translateY(4px) rotate(1deg);}}
-#lab-bottle{position:absolute;left:55%;top:-8px;margin-left:-29px;opacity:0;pointer-events:none;transform-origin:50% 0;transition:none;}
-#lab-bottle.pour{animation:lpour 1.75s ease-in-out;}
+#lab-bottle{position:absolute;left:50%;top:26px;margin-left:-52px;width:104px;z-index:2;opacity:0;pointer-events:none;transform-origin:50% 0;transition:none;}
+#lab-bottle.pour{animation:lpour 1.9s ease-in-out;}#lab-bottle.pour .capp{display:none;}
 #lab-bottle.shake{animation:lshake 1.75s ease-in-out;}
-@keyframes lpour{0%{opacity:0;transform:translate(60px,-30px) scale(1.25) rotate(20deg);}18%,72%{opacity:1;transform:translate(0,0) scale(1.25) rotate(196deg);}100%{opacity:0;transform:translate(60px,-60px) scale(1.25) rotate(60deg);}}
-@keyframes lshake{0%{opacity:0;transform:translate(50px,-20px) scale(1.25) rotate(40deg);}16%{opacity:1;transform:translate(0,0) scale(1.25) rotate(170deg);}28%{transform:translate(8px,14px) scale(1.25) rotate(178deg);}40%{transform:translate(-8px,-4px) scale(1.25) rotate(168deg);}52%{transform:translate(8px,14px) scale(1.25) rotate(178deg);}64%{transform:translate(-8px,-4px) scale(1.25) rotate(168deg);}76%{opacity:1;transform:translate(6px,10px) scale(1.25) rotate(176deg);}100%{opacity:0;transform:translate(40px,-50px) scale(1.25) rotate(60deg);}}
+@keyframes lpour{0%{opacity:0;transform:translate(70px,-60px) rotate(40deg);}18%{opacity:1;transform:translate(0,0) rotate(158deg);}62%{opacity:1;transform:translate(0,0) rotate(172deg);}100%{opacity:0;transform:translate(70px,-90px) rotate(70deg);}}
+@keyframes lshake{0%{opacity:0;transform:translate(50px,-40px) rotate(40deg);}16%{opacity:1;transform:translate(0,0) rotate(170deg);}28%{transform:translate(8px,14px) rotate(178deg);}40%{transform:translate(-8px,-4px) rotate(168deg);}52%{transform:translate(8px,14px) rotate(178deg);}64%{transform:translate(-8px,-4px) rotate(168deg);}76%{opacity:1;transform:translate(6px,10px) rotate(176deg);}100%{opacity:0;transform:translate(40px,-70px) rotate(60deg);}}
 .lab-i .g{font:700 13px Oswald;letter-spacing:1px;color:var(--mustard);}
 .lab-i h3{font:900 clamp(34px,4.6vw,58px)/1 "Playfair Display";letter-spacing:-.5px;margin:4px 0 8px;overflow-wrap:break-word;text-wrap:balance;}
 .lab-i p{font-size:17px;line-height:1.45;min-height:2.9em;}
@@ -620,9 +614,8 @@ footer a{color:var(--mustard);}
 .chips .chip{flex:none;min-height:38px;}
 .chip s{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;}
 #lab-groups{justify-content:safe center;}
-#lab-row{min-height:128px;padding-top:18px;gap:12px;}
-#lab-row .btl[aria-pressed=true]{transform:translateY(-8px) scale(1.06);filter:drop-shadow(0 0 10px rgba(255,194,60,.75));}
-#lab-row .btl{width:66px;}#lab-row .btl .body{width:62px;}#lab-row .btl.shk .jar{width:60px;}#lab-row .btl.shk .lid{width:54px;}
+#lab-row{min-height:216px;padding:28px 12px 0;gap:10px;}
+#lab-row .btl[aria-pressed=true]{transform:translateY(-6px) scale(1.05);filter:drop-shadow(0 0 7px rgba(255,194,60,.75));}
 #lab-row .none{align-self:center;margin:auto;}
 #wall .plank{margin-bottom:16px;}
 .lab-f{display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap;}
@@ -678,7 +671,7 @@ footer a{color:var(--mustard);}
   #wall{margin-top:26px;padding:34px 0 28px;}
   .labw{grid-template-columns:1fr;gap:16px;margin-bottom:18px;}#lab-stage{aspect-ratio:1;max-height:350px;width:min(100%,350px);}
   .lab-i{text-align:center;}.lab-i p{min-height:2.8em;font-size:16px;}.lab-i .heat{margin:6px auto 14px;}
-  #lab-groups{margin:0 -16px;padding:2px 16px;justify-content:flex-start;}#lab-row{margin:0 -16px;padding:18px 16px 0;}#wall .plank{margin:0 -16px 14px;}
+  #lab-groups{margin:0 -16px;padding:2px 16px;justify-content:flex-start;}#lab-row{margin:0 -16px;padding:28px 16px 0;}#wall .plank{margin:0 -16px 14px;}
   .lab-f .chips{margin:0 -16px;padding:2px 16px;max-width:none;width:calc(100% + 32px);}
   #stamps{padding:28px 0 !important;}#stamps .card,#stamps .how{display:none;}#stamps p{margin:8px 0 14px;}
   #locs .grid{grid-template-columns:1fr 1fr !important;}.loc{padding:14px 10px;border-right:1px solid var(--ink) !important;}.loc:nth-child(2n){border-right:0 !important;}.loc h4{font-size:20px;}.loc p.type{display:none;}.loc .acts{gap:6px;}.loc .acts a{padding:8px 8px;letter-spacing:.5px;}
@@ -842,7 +835,7 @@ footer a{color:var(--mustard);}
   <div class="wrap">
     <div class="sh"><h2><small>Pick a bottle. Watch it pour.</small>The Sauce Wall</h2></div>
     <div class="labw">
-      <div id="lab-stage"><canvas id="lab-cv" width="640" height="640" role="img" aria-label="A bowl of wings tossed in the flavour you picked"></canvas><div id="lab-bottle" class="btl" aria-hidden="true"></div></div>
+      <div id="lab-stage"><img id="lab-pic" alt="Wings tossed in the flavour you picked" width="640" height="640"><canvas id="lab-cv" width="640" height="640" aria-hidden="true"></canvas><div id="lab-bottle" class="btl" aria-hidden="true"></div></div>
       <div class="lab-i" aria-live="polite">
         <div class="g" id="lab-g"></div>
         <h3 id="lab-n"></h3>
@@ -1124,6 +1117,6 @@ $('ordbtn').textContent='Your order ('+n+')';$('mb-order').textContent='Your ord
 var io='IntersectionObserver' in window?new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}});},{rootMargin:'0px 0px -8% 0px'}):null;
 [].forEach.call(document.querySelectorAll('.rv'),function(el){io?io.observe(el):el.classList.add('in');});
 </script>
-<script src="/sauce-lab.js?v=2" defer></script>
+<script src="/sauce-lab.js?v=3" defer></script>
 </body>
 </html>
