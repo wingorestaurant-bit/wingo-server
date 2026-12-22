@@ -1121,6 +1121,10 @@ app.post('/api/orders', async (req, res) => {
       }
     }
   } catch (e) { /* fail-open if DB check fails */ }
+  // All you can eat is dine-in only: never an online order (also covers old carts and pages left open)
+  if (Array.isArray(items) && items.some(i => i && (i.ayce || /^ayce/i.test(String(i.id || '')) || /\bAYCE\b|all you can eat/i.test(String(i.name || ''))))) {
+    return res.status(400).json({ error: 'All You Can Eat is dine-in only, Tuesdays 5 to 10 PM. Please remove it from your cart and order it in the restaurant.' });
+  }
   if (!customer?.firstName || !customer?.phone) return res.status(400).json({ error: 'Missing customer info' });
   if (!items || !items.length) return res.status(400).json({ error: 'No items' });
   // Winnipeg-only deals (Jets 99¢ wings, Game Night packs) can't be ordered from another store
