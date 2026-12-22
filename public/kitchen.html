@@ -66,6 +66,13 @@ header{background:var(--ink);border-bottom:3px solid var(--yellow);padding:.85re
 
 /* ========== MAIN GRID ========== */
 main{flex:1;display:grid;grid-template-rows:1fr auto;overflow:hidden}
+main:has(#tables:not([hidden])){display:flex;flex-direction:column}main:has(#tables:not([hidden])) .lanes{flex:1;min-height:0}
+#tables{background:#2a1f05;border-bottom:3px solid #F5A800;padding:.7rem 1.25rem;flex:none}#tables[hidden]{display:none}
+.tb-h{font-family:var(--font-head);font-weight:700;letter-spacing:1.5px;color:#F5A800}.tb-h small{color:#ddd;font-weight:400;letter-spacing:0;margin-left:.75rem;font-size:.85rem}
+.tb-l{display:flex;gap:.7rem;overflow-x:auto;padding-top:.6rem}
+.tb{flex:none;width:230px;background:#141414;border:1.5px solid #F5A800;border-radius:6px;padding:.6rem .75rem;display:flex;flex-direction:column;gap:.15rem;font-size:.88rem;color:#ccc}
+.tb b{font-size:1.35rem;color:#fff}.tb .tb-n{font-weight:700;color:#F5A800;font-size:1rem}.tb div{display:flex;gap:.4rem;margin-top:auto;padding-top:.4rem}
+.tb button{flex:1;padding:.55rem;border:0;border-radius:4px;background:#2D8A3E;color:#fff;font-weight:700;cursor:pointer}.tb button.x{background:#444}
 .lanes{display:grid;grid-template-columns:1.4fr 1fr;gap:0;height:100%;overflow:hidden}
 .lane{display:flex;flex-direction:column;overflow:hidden}
 .lane.pending{background:#1a0a08;border-right:2px solid var(--yellow)}
@@ -194,6 +201,7 @@ main{flex:1;display:grid;grid-template-rows:1fr auto;overflow:hidden}
 
 <!-- ========== MAIN ========== -->
 <main>
+  <div id="tables" hidden></div>
   <div class="lanes">
     <section class="lane pending">
       <div class="lane-hd">
@@ -388,6 +396,7 @@ tickClock();
 function startPolling(){
   fetchOrders();
   setInterval(fetchOrders, POLL_MS);
+  fetchTables(); setInterval(fetchTables, 20000);
 }
 
 async function fetchOrders(){
@@ -428,6 +437,33 @@ async function fetchOrders(){
   } catch(e){
     setStatus(false);
   }
+}
+
+// All You Can Eat tables reserved for tonight (dine-in, not orders: don't cook until they sit down)
+var knownTables = null;
+async function fetchTables(){
+  try{
+    var r = await fetch(API_BASE + '/api/kitchen/reservations?loc=' + LOCATION + '&pw=' + encodeURIComponent(PASSWORD));
+    if(!r.ok) return;
+    var list = (await r.json()).tables || [], box = document.getElementById('tables');
+    var key = function(t){ return t.ref + '|' + t.time + '|' + t.people; };
+    if(knownTables && list.some(function(t){ return knownTables.indexOf(key(t)) < 0; })){ playBell(); showToast('🍽️ New dine-in table reserved'); }
+    knownTables = list.map(key);
+    box.hidden = !list.length;
+    var total = list.reduce(function(n,t){ return n + t.people; }, 0);
+    box.innerHTML = '<div class="tb-h">🍽️ TABLES TONIGHT · ' + list.length + ' reserved · ' + total + ' people<small>All You Can Eat, dine-in. Cook when they sit down.</small></div><div class="tb-l">' + list.map(function(t){
+      return '<div class="tb"><b>' + escapeHtml(t.time) + '</b><span class="tb-n">' + escapeHtml(t.name) + ' · ' + t.people + (t.people > 1 ? ' people' : ' person') + '</span><span>' + escapeHtml(t.phone) + (t.flavour ? ' · ' + escapeHtml(t.flavour) : '') + '</span>' + (t.notes ? '<span>📝 ' + escapeHtml(t.notes) + '</span>' : '') +
+        '<div><button onclick="setTable(\'' + t.id + '\',\'arrived\')">✓ Arrived</button><button class="x" onclick="setTable(\'' + t.id + '\',\'cancelled\')">Cancel</button></div></div>';
+    }).join('') + '</div>';
+  }catch(e){}
+}
+async function setTable(id, status){
+  if(status === 'cancelled' && !confirm('Cancel this table? The customer is not told, so call them if needed.')) return;
+  try{
+    var r = await fetch(API_BASE + '/api/kitchen/reservations/' + id, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({status:status, loc:LOCATION, pw:PASSWORD}) });
+    if(!r.ok) throw 0;
+  }catch(e){ showToast('That did not save. Try again.'); }
+  fetchTables();
 }
 
 function setStatus(ok){

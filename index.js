@@ -1121,6 +1121,10 @@ app.post('/api/orders', async (req, res) => {
       }
     }
   } catch (e) { /* fail-open if DB check fails */ }
+  // All you can eat is dine-in only: never an online order (also covers old carts and pages left open)
+  if (Array.isArray(items) && items.some(i => i && (i.ayce || /^ayce/i.test(String(i.id || '')) || /\bAYCE\b|all you can eat/i.test(String(i.name || ''))))) {
+    return res.status(400).json({ error: 'All You Can Eat is dine-in only, Tuesdays 5 to 10 PM. It can\'t be ordered for pickup. Tap the All You Can Eat deal to reserve a table instead.' });
+  }
   if (!customer?.firstName || !customer?.phone) return res.status(400).json({ error: 'Missing customer info' });
   if (!items || !items.length) return res.status(400).json({ error: 'No items' });
   // Winnipeg-only deals (Jets 99¢ wings, Game Night packs) can't be ordered from another store
@@ -3567,6 +3571,16 @@ require('./merch')({
 
 // ── LORD OF FLAMES CHALLENGE (sign-up with a signed waiver) ──
 require('./challenge')({ app, connectDB, sendEmail, escHtml, clientIp, ownerEmail: ALERT_TO });
+
+// ── ALL YOU CAN EAT TABLES (Tuesday dine-in reservations; shown on the kitchen screen) ──
+require('./reservations')({
+  app, connectDB, ObjectId, LOCATIONS, SEASON_CLOSED, storeLocalNow, holidayCheck, checkKitchenAuth, sendEmail, escHtml, clientIp, ownerEmail: ALERT_TO,
+  storeOff: async id => {
+    const database = await connectDB(); if (!database) return false;
+    const doc = await database.collection('settings').findOne({ key: 'location_status' });
+    return effectiveStatus(doc?.status, 'startsOff')[id] === false;
+  },
+});
 
 // ── TV LIVE SLIDES (game day, cold weather, Clover stats, Instagram, pickup wait, phone alerts) ──
 // ── APP FEATURES (live order tracker, Sauce Pass, store push alerts) ──
