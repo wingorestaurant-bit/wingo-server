@@ -622,6 +622,7 @@ footer a{color:var(--mustard);}
 #lab-groups{justify-content:safe center;}
 #lab-row{min-height:128px;padding-top:18px;gap:12px;}
 #lab-row .btl[aria-pressed=true]{transform:translateY(-8px) scale(1.06);filter:drop-shadow(0 0 10px rgba(255,194,60,.75));}
+#lab-row .btl{width:66px;}#lab-row .btl .body{width:62px;}#lab-row .btl.shk .jar{width:60px;}#lab-row .btl.shk .lid{width:54px;}
 #lab-row .none{align-self:center;margin:auto;}
 #wall .plank{margin-bottom:16px;}
 .lab-f{display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap;}
@@ -640,6 +641,25 @@ footer a{color:var(--mustard);}
 .quote span{display:block;font:15px "Source Serif 4",serif;margin-top:4px;color:var(--ink2);}
 .fr-line{text-align:center;margin-top:18px;font-size:16px;}
 .fr-line b{color:var(--red);}
+/* the record */
+#record{background:var(--red);color:#fff;padding:44px 0 48px;margin-top:40px;}
+.rc{display:grid;grid-template-columns:1fr 1.15fr;gap:46px;align-items:center;max-width:980px;}
+.rc h2{font:900 clamp(29px,4vw,46px)/1.05 "Playfair Display";text-wrap:balance;}
+.rc .n{font:400 clamp(190px,25vw,320px)/.8 "Bebas Neue";color:var(--mustard);text-shadow:6px 6px 0 #7d0a04;text-align:center;margin-top:12px;}
+.rc .n+p{text-align:center;font-size:17px;margin-top:10px;}
+.rc label{display:block;font:900 clamp(25px,3vw,34px)/1.1 "Playfair Display";}
+.rc output{display:flex;align-items:baseline;gap:12px;font-size:18px;margin:10px 0 4px;}
+.rc output b{font:400 74px/.9 "Bebas Neue";min-width:1.25em;}
+#rg{width:100%;height:44px;accent-color:var(--mustard);cursor:pointer;}
+.bars{margin:12px 0 22px;}
+.bars div{display:flex;justify-content:space-between;font-weight:600;margin-top:8px;}
+.bars i{display:block;height:22px;background:var(--c);border:2px solid var(--ink);transition:width .3s;}
+.rc .btn2{background:var(--mustard);color:var(--ink);}
+/* seasonal editions (EDITIONS in the script) */
+.ed{color:var(--edt);background:var(--edc);position:relative;z-index:2;overflow:hidden;}
+.ed #mast{padding-top:20px;}
+.ed .edline{border-color:currentColor;}
+.ed svg.scene{overflow:visible;display:block;width:100%;height:clamp(70px,10vw,130px);margin-top:26px;}
 @media (max-width:900px){#ads{grid-template-columns:repeat(3,1fr);}.tiles{grid-template-columns:1fr 1fr;}.tile{aspect-ratio:1;}}
 @media (max-width:760px){
   .sec{padding:34px 16px 6px;}
@@ -664,6 +684,8 @@ footer a{color:var(--mustard);}
   #locs .grid{grid-template-columns:1fr 1fr !important;}.loc{padding:14px 10px;border-right:1px solid var(--ink) !important;}.loc:nth-child(2n){border-right:0 !important;}.loc h4{font-size:20px;}.loc p.type{display:none;}.loc .acts{gap:6px;}.loc .acts a{padding:8px 8px;letter-spacing:.5px;}
   .loc .st{font-size:11px;padding:3px 5px;}
   footer{margin-top:34px;}
+  #record{padding:30px 0 34px;margin-top:0;}.rc{grid-template-columns:1fr;gap:20px;}.rc h2{text-align:center;}.rc .n{font-size:170px;}.rc .btn2{width:100%;justify-content:center;}
+  .ed svg.scene{margin-top:14px;height:58px;}.ed .edline span:nth-child(2){font-size:11px;}
   #xm-toggle{left:auto !important;right:14px !important;}
 }
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none !important;transition:none !important;}.rv{opacity:1;transform:none;}#hl .w{opacity:1;transform:none;}}
@@ -857,6 +879,20 @@ footer a{color:var(--mustard);}
   </div>
 </section>
 
+<!-- THE RECORD: numbers match /all-you-can-eat-wings -->
+<section id="record">
+  <div class="wrap rc">
+    <div class="rv"><h2>The all-you-can-eat record</h2><div class="n">96</div><p>wings, one person, one sitting</p></div>
+    <div class="rv">
+      <label for="rg">How many could you eat?</label>
+      <output for="rg" id="ro"><b>30</b><span></span></output>
+      <input type="range" id="rg" min="1" max="110" value="30">
+      <div class="bars"><div><span>You</span><span id="ry">30</span></div><i id="rb" style="--c:var(--mustard);width:27%"></i><div><span>Winnipeg</span><span>52</span></div><i style="--c:#1d4f91;width:47%"></i><div><span>Regina</span><span>96</span></div><i style="--c:#0b6b3a;width:87%"></i></div>
+      <a class="order btn2" href="/all-you-can-eat-wings">Come prove it on Tuesday →</a>
+    </div>
+  </div>
+</section>
+
 <!-- PROOF -->
 <section class="sec wrap" id="proof">
   <div class="sh"><h2><small>Google reviews</small>Don't Take Our Word For It</h2></div>
@@ -978,6 +1014,30 @@ function opensTxt(s){
   var f=fc[reg.getDate()%fc.length];$('fc-t').textContent=f[0];$('fc-s').textContent=f[1];}
 })();
 
+/* seasonal front pages. Christmas and Halloween have their own scripts; these cover the rest of the year.
+   from/to are month*100+day, Regina time. Preview any of them with /?edition=game, valentine or green. */
+var hill=function(a,b){return '<path d="M0 60Q110 28 220 54T400 46V92H0z" fill="'+a+'"/><path d="M0 76Q120 52 240 74T400 68V92H0z" fill="'+b+'"/>';},
+heart=function(x,y,s,c){return '<path transform="translate('+x+' '+y+') scale('+s+')" d="M0 9C-22-6-13-22 0-11 13-22 22-6 0 9z" fill="'+c+'"/>';};
+var EDITIONS=[
+ {k:'game',from:125,to:207,n:'Big Game Edition',c:'#1a1512',t:'#ffc23c',h:'The Wings Are The Main Event',s:'<path d="M-900 62h2200v30H-900z" fill="#1f7a3f"/>'+[-3,-2,-1,0,1,2,3,4,5,6,7,8,9,10].map(function(i){return '<path d="M'+(20+i*52)+' 62h5l'+((i-3.5)*5)+' 30h-7z" fill="#f2e8d3"/>';}).join('')+'<path d="M186 62V38h-32V4h5v29h82V4h5v34h-32v24z" fill="#ffc23c"/><g transform="rotate(-24 82 40)"><ellipse cx="82" cy="40" rx="30" ry="17" fill="#8a451c"/><path d="M66 38h32v3H66zM72 34h2v11h-2zM81 34h2v11h-2zM90 34h2v11h-2z" fill="#fff"/></g>'},
+ {k:'valentine',from:208,to:214,n:"Valentine's Edition",c:'#a90f2c',t:'#fff0ea',h:'Sticky Fingers Are A Love Language',s:heart(200,58,2.9,'#ffd3cf')+heart(122,66,1.7,'#ff8f8a')+heart(278,64,1.8,'#ff8f8a')+heart(58,50,1,'#e8485a')+heart(342,46,1.1,'#e8485a')+heart(28,78,.9,'#ffd3cf')+heart(376,80,.9,'#ffd3cf')},
+ {k:'green',from:901,to:907,sk:true,n:'Green & White Edition',c:'#0b5c33',t:'#fff',h:'Saskatchewan Runs On Wings And Stubbornness',s:'<path d="M-900 66h2200v26H-900z" fill="#e2b23f"/>'+Array.apply(null,{length:34}).map(function(_,i){return '<path d="M'+(i*12+4)+' 92q-2-22 '+(i%3*2-2)+' -'+(30+i%4*4)+'" stroke="#a87818" stroke-width="2.5" fill="none"/>';}).join('')+'<path d="M254 72V34l19-15 19 15v38z" fill="#fff"/><path d="M292 46h30v26h-30z" fill="#e6e6e0"/><path d="M267 48h12v24h-12z" fill="#0b5c33"/><circle cx="84" cy="36" r="17" fill="#fff3b8"/>'}
+];
+(function(){
+  var d=localNow('America/Regina'),md=(d.getMonth()+1)*100+d.getDate(),want=new URLSearchParams(location.search).get('edition'),st='';try{st=localStorage.getItem('wingo_store')||'';}catch(e){}
+  var e=EDITIONS.filter(function(x){return want?x.k===want:md>=x.from&&md<=x.to&&!(x.sk&&st==='winnipeg');})[0];if(!e)return;
+  var m=$('mast'),w=document.createElement('div');w.className='ed';w.style.setProperty('--edc',e.c);w.style.setProperty('--edt',e.t);
+  m.parentNode.insertBefore(w,m);w.appendChild(m);w.insertAdjacentHTML('beforeend','<svg class="scene" viewBox="0 0 400 92" preserveAspectRatio="xMidYMax meet" aria-hidden="true">'+e.s+'</svg>');
+  $('hl').textContent=e.h;$('today').textContent+=' · '+e.n;
+})();
+
+/* the record: how many could you eat? */
+(function(){
+  var r=$('rg'),o=$('ro');function up(){var n=+r.value;o.children[0].textContent=$('ry').textContent=n;$('rb').style.width=n/110*100+'%';
+    o.children[1].textContent=n>96?'New record. Bring a witness.':n===96?'Tied. One more.':n>52?'You’d beat Winnipeg. '+(96-n)+' short of Regina.':n===52?'Tied with Winnipeg.':(52-n)+' short of the Winnipeg record.';}
+  r.oninput=up;up();
+})();
+
 /* headline stamp-in */
 (function(){var el=$('hl');el.innerHTML=el.textContent.split(' ').map(function(w,i){return '<span class="w" style="animation-delay:'+(.15+i*.12)+'s">'+w+'</span>';}).join(' ');})();
 
@@ -1061,6 +1121,6 @@ $('ordbtn').textContent='Your order ('+n+')';$('mb-order').textContent='Your ord
 var io='IntersectionObserver' in window?new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}});},{rootMargin:'0px 0px -8% 0px'}):null;
 [].forEach.call(document.querySelectorAll('.rv'),function(el){io?io.observe(el):el.classList.add('in');});
 </script>
-<script src="/sauce-lab.js?v=1" defer></script>
+<script src="/sauce-lab.js?v=2" defer></script>
 </body>
 </html>

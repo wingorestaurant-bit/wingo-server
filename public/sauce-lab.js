@@ -23,6 +23,11 @@
     if (!parts.length) { var o = one(name); return o || { c: rgb(BY_HEAT[heat]), m: 0 }; }
     var r = { c: [0, 0, 0], m: 0 }; parts.forEach(function (p) { for (var i = 0; i < 3; i++) r.c[i] += p.c[i] / parts.length; r.m += p.m / parts.length; }); return r;
   }
+  // what it tastes like, from the name and the mix
+  var TASTE = [[/reaper|dead angel/i, 'serious Reaper heat'], [/devil/i, 'sweet, then a bite'], [/buffalo/i, 'tangy buffalo heat'], [/teriyaki/i, 'sweet soy'], [/thai/i, 'sweet chili'], [/curry/i, 'warm curry'], [/pineapple/i, 'pineapple'],
+    [/jerk/i, 'island spice'], [/maple/i, 'maple'], [/honey/i, 'honey'], [/dill/i, 'fresh dill'], [/ranch/i, 'cool ranch'], [/caesar/i, 'creamy caesar'], [/blue cheese/i, 'blue cheese'], [/parmesan/i, 'salty parmesan'], [/garlic/i, 'garlic'],
+    [/bbq|hickory|mesquite|applewood/i, 'smoky BBQ'], [/mustard/i, 'mustard tang'], [/mango/i, 'mango'], [/habanero/i, 'habanero heat'], [/lemon|citrus|lime/i, 'bright citrus'], [/greek|italian/i, 'herbs'], [/cajun|creole/i, 'cajun spice'], [/coconut/i, 'coconut'], [/jalapeno/i, 'jalapeno'], [/pizza/i, 'pizza spice'], [/\bhot\b(?! bbq)/i, 'straight-up heat']];
+  function taste(n) { var m = n.match(/\((.*)\)/), t = TASTE.filter(function (x) { return x[0].test(m ? m[1] : n); }).slice(0, 3).map(function (x) { return x[1]; }); return t.length ? ' Think ' + t.join(', ') + '.' : ''; }
   function css(c, k) { k = k || 1; return 'rgb(' + c.map(function (v) { return Math.round(Math.min(255, v * k)); }).join(',') + ')'; }
 
   var ALL = [], cur = null, group = 0, heat = -1, q = '';
@@ -105,7 +110,7 @@
     var name = s.n; cur = s;
     var m = name.match(/\((.*)\)/);
     $('lab-g').textContent = s.rub ? 'Dry rub' : s.g; $('lab-n').textContent = short(name);
-    $('lab-m').textContent = s.rub ? 'Shaken on. No sauce, no mess.' : m ? 'We mix ' + m[1].replace(/ \+ /g, ', ').replace(/, ([^,]*)$/, ' and $1') + '.' : 'One of our signature sauces.';
+    $('lab-m').textContent = (s.rub ? 'Dry rub, shaken on.' : m ? 'We mix ' + m[1].replace(/ \+ /g, ', ').replace(/, ([^,]*)$/, ' and $1') + '.' : 'One of our signature sauces.') + taste(name);
     $('lab-meter').innerHTML = HEAT.map(function (h, i) { return '<i' + (i <= s.h ? ' class="f"' : '') + '></i>'; }).join('');
     $('lab-h').textContent = HEAT[s.h].k;
     $('lab-go').href = '/order#sauce=' + encodeURIComponent(name);
