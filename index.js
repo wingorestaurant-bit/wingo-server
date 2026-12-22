@@ -51,6 +51,19 @@ app.get('/.well-known/assetlinks.json', (req, res) => {
     target: { namespace: 'android_app', package_name: ANDROID_PACKAGE, sha256_cert_fingerprints: [...new Set(fps)] }
   }] : []);
 });
+// Meta Pixel for Facebook/Instagram ads. Set META_PIXEL_ID on Railway to turn it on; remove it to turn it off.
+const META_PIXEL_ID = String(process.env.META_PIXEL_ID || '').trim();
+let metaPixelJs = '/* Meta Pixel is off: META_PIXEL_ID is not set */';
+if (/^\d{8,20}$/.test(META_PIXEL_ID)) {
+  try {
+    metaPixelJs = require('fs').readFileSync(path.join(__dirname, 'meta-pixel.client.js'), 'utf8').replace('(META_PIXEL_ID)', `('${META_PIXEL_ID}')`);
+    console.log('✅ Meta Pixel on');
+  } catch (e) { console.warn('⚠️ Meta Pixel not loaded:', e.message); }
+} else if (META_PIXEL_ID) console.warn('⚠️ META_PIXEL_ID should be only the number from Meta Events Manager');
+app.get('/meta-pixel.js', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  res.type('application/javascript').send(metaPixelJs);
+});
 // extensions: lets clean URLs like /regina-albert-st serve regina-albert-st.html (SEO pages)
 // Photos and fonts: phones keep them for a week instead of re-checking every visit.
 // Pages and the service worker: always re-checked, so site updates show up right away.
