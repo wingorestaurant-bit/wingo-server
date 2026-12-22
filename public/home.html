@@ -17,6 +17,7 @@
 <meta property="og:site_name" content="Wing-O Restaurants">
 <link rel="manifest" href="/manifest.json">
 <script src="/app-extras.js?v=2" defer></script>
+<script src="/holiday-hours.js?v=1"></script>
 <script src="/christmas.js?v=3" defer></script>
 <script>
 /* Opened from the Home Screen (the installed app): go to ordering, where deal alerts and the cart live */
@@ -1119,13 +1120,23 @@ var ADS=[
 
 function $(id){return document.getElementById(id);}
 function localNow(tz){return new Date(new Date().toLocaleString('en-US',{timeZone:tz}));}
-function isOpen(s){
-  if(s.season)return false;
-  var n=localNow(s.tz),h=n.getHours()+n.getMinutes()/60,d=n.getDay(),y=(d+6)%7;
-  var HH=hrsOf(s),t=HH[d],p=HH[y];
-  return (h>=t[0]&&h<t[1])||(h+24<p[1]);
+function dayHrs(s,d){var r=hrsOf(s)[d.getDay()];return window.WO_HOURS?WO_HOURS.on(d,r):r;}
+function plusDays(d,n){return new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);}
+function hrTxt(h){h=h%24;return (h%12||12)+(h<12?' AM':' PM');}
+/* the hours the store is open under right now, or null when closed (holiday hours: holiday-hours.js) */
+function openHrs(s){
+  if(s.season)return null;
+  var n=localNow(s.tz),h=n.getHours()+n.getMinutes()/60,t=dayHrs(s,n),p=dayHrs(s,plusDays(n,-1));
+  if(p&&h+24<p[1])return p;
+  return t&&h>=t[0]&&h<t[1]?t:null;
 }
-function closesAt(s){var n=localNow(s.tz),d=n.getDay(),h=n.getHours(),y=(d+6)%7;var HH=hrsOf(s);var e=(h<11&&h+24<HH[y][1])?HH[y][1]:HH[d][1];e=e%24;return (e===0?'12':e>12?e-12:e)+(e<12?' AM':' PM');}
+function isOpen(s){return !!openHrs(s);}
+function closesAt(s){var o=openHrs(s);return o?hrTxt(o[1]):'';}
+function opensTxt(s){
+  var n=localNow(s.tz),h=n.getHours()+n.getMinutes()/60;
+  for(var i=0;i<8;i++){var d=plusDays(n,i),t=dayHrs(s,d);if(t&&(i>0||h<t[0]))return 'opens '+hrTxt(t[0])+(i===0?' today':i===1?' tomorrow':' '+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()]);}
+  return '';
+}
 
 /* ticker */
 (function(){
@@ -1229,7 +1240,7 @@ $('ig').innerHTML=['wings-bowls.jpg','platter-making-love.jpg','boneless-sauce.j
 
 /* locations */
 $('lgrid').innerHTML=STORES.map(function(s){
-  var o=isOpen(s),st=s.season?'<span class="st closed">Closed for the season · See ya next summer ☀</span>':o?'<span class="st open">● Open now · till '+closesAt(s)+'</span>':'<span class="st closed">Closed · opens 11 AM</span>';
+  var o=isOpen(s),st=s.season?'<span class="st closed">Closed for the season · See ya next summer ☀</span>':o?'<span class="st open">● Open now · till '+closesAt(s)+'</span>':'<span class="st closed">Closed · '+opensTxt(s)+'</span>';
   return '<div class="loc rv'+(s.season?' season':'')+'"><div class="city">'+s.city+'</div><h4>'+s.name+'</h4><p>'+s.addr+(s.phone?'<br>'+s.phone:'')+'</p>'+st+
     '<p class="type" style="font-size:12px;">'+(s.season?'Every day 11 AM–10 PM in summer':(s.id==='albert-st'?'Sun–Wed 11 AM–12 AM<br>Thu–Sat 11 AM–1 AM':'Every day 11 AM–12 AM'))+(s.tz==='America/Winnipeg'?' · Winnipeg time':'')+'</p>'+
     '<div class="acts"><a href="'+s.page+'">Store info</a>'+(s.season?'':'<a href="/order" onclick="pick(\''+s.id+'\')">Order here</a>')+(s.phone?'<a href="tel:'+s.phone.replace(/-/g,'')+'">Call</a>':'')+'<a target="_blank" rel="noopener" href="https://maps.google.com/?q='+s.map+'">Map</a></div></div>';
