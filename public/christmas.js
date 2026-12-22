@@ -144,7 +144,7 @@
 
   var nightCss = [
     // Night-sky masthead
-    '.xm-night{position:relative;overflow:hidden;background:linear-gradient(180deg,#040a1f 0%,#0a1838 38%,#15305e 70%,#2a4d7d 100%);padding-bottom:170px;margin-bottom:-10px;isolation:isolate;}',
+    '.xm-night{position:relative;overflow:hidden;background:linear-gradient(180deg,#040a1f 0%,#0a1838 38%,#15305e 70%,#2a4d7d 100%);padding-bottom:34px;margin-bottom:-10px;isolation:isolate;}',
     '.xm-sky{position:absolute;inset:0;z-index:0;pointer-events:none;}',
     '.xm-stars{position:absolute;left:0;top:0;width:100%;height:75%;}',
     '.xm-stars .tw{animation:xmstar 3.2s ease-in-out infinite;}',
@@ -262,7 +262,7 @@
     '.xm-ed{color:#ffc23c;font-weight:700;}',
     '#mast .mh1 .xm-holly{position:absolute;right:-.4em;top:-.2em;width:.66em;height:auto;transform:rotate(14deg);pointer-events:none;z-index:2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4));}',
     '.xm-ribbon{display:inline-block;margin:4px 0 12px;background:linear-gradient(180deg,#26774a,#14522f);color:#fff;font:700 12px/1 Oswald,Arial,sans-serif;letter-spacing:3px;text-transform:uppercase;padding:7px 16px 6px;border-radius:2px;border:1px solid #ffc23c;box-shadow:0 0 0 3px rgba(255,194,60,.25),3px 3px 0 #000;transform:rotate(-1.5deg);}',
-    '@media (max-width:768px){.xm-night{padding-bottom:112px;}.xm-night #mast{padding-top:58px;}.xm-ground{height:150px;}.xm-moon{width:40px;height:40px;top:auto;bottom:104px;left:7%;right:auto;}.xm-sleigh{width:150px;height:52px;top:9%;}.xm-au{filter:blur(22px);}.xm-ribbon{font-size:10px;letter-spacing:2px;}}',
+    '@media (max-width:768px){.xm-night #mast{padding-top:52px;}.xm-moon{display:none;}.xm-sleigh{width:150px;height:52px;top:9%;}.xm-au{filter:blur(22px);}.xm-ribbon{font-size:10px;letter-spacing:2px;}}',
 
     // Lead story + forecast
     '#lead .kicker.xm-k{color:var(--xm-pine) !important;}',
@@ -348,6 +348,7 @@
     '.xm-door.shake .tip{opacity:1;}',
     '.xm-door.past .in{filter:saturate(.75);}',
     '@media (max-width:820px){.xm-doors{grid-template-columns:repeat(4,1fr);gap:10px;}.xm-door .in .jk{display:none;}}',
+    '@media (max-width:820px){.xm-adv.live .xm-door.past{display:none;}.xm-adv.live .xm-doors{grid-template-columns:repeat(3,1fr);}.xm-adv.live .xm-door.today{order:-1;}.xm-adv:not(.live) .xm-doors{display:none;}}',
     '@media (max-width:420px){.xm-door .in .bg{font-size:20px;}.xm-door .in .dy{font-size:9px;}}',
 
     // Candy-cane order button
@@ -792,7 +793,7 @@
     var night = document.createElement('div'); night.className = 'xm-night';
     night.innerHTML = '<div class="xm-sky" aria-hidden="true">' + starsSVG() +
       '<div class="xm-au a1 xm-anim"></div><div class="xm-au a2 xm-anim"></div><div class="xm-au a3 xm-anim"></div>' +
-      '<div class="xm-moon"></div>' + (reduceMotion ? '' : sleighSVG()) + groundSVG() + '</div>';
+      '<div class="xm-moon"></div>' + (reduceMotion ? '' : sleighSVG()) + '</div>';
     mast.parentNode.insertBefore(night, mast);
     night.appendChild(mast);
     // snow-capped letters: a copy of the title text with a white top, laid over the original
@@ -884,7 +885,7 @@
       return '<button type="button" class="xm-door p' + (i % 6) + ' ' + state + '" data-n="' + n + '" aria-label="Door ' + n + '">' +
         '<span class="in">' + inner + '</span><span class="lid"><b>' + n + '</b></span><span class="tip">Opens Dec ' + n + ' ✨</span></button>';
     }).join('');
-    var sec = document.createElement('section'); sec.className = 'xm-adv'; sec.id = 'xm-advent';
+    var sec = document.createElement('section'); sec.className = 'xm-adv' + (today && today <= 24 ? ' live' : ''); sec.id = 'xm-advent';
     sec.innerHTML = '<div class="wrap"><div class="sh"><h2><small>Holiday Section · Open daily</small>The Wing-O Advent Calendar</h2></div>' +
       '<p class="xm-adv-sub">' + (today && today <= 24 ? 'Door ' + today + ' is ready. Open it for today’s deal.' : today > 24 ? 'Every door is open. Merry Christmas from all of us at Wing-O!' : 'The doors open December 1.') + '</p>' +
       '<div class="xm-doors">' + html + '</div></div>';
