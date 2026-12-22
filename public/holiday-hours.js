@@ -26,7 +26,7 @@
   function show() {
     var k = key(new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Regina' })));
     if (k < NOTICE.from || k > NOTICE.to || document.getElementById('wo-holiday')) return;
-    var after = document.querySelector('.store-bar') || document.querySelector('nav');
+    var after = document.querySelector('.store-bar') || document.querySelector('.xm-night') || document.getElementById('mast') || document.querySelector('nav');
     if (after) {
       var n = document.createElement('div'); n.id = 'wo-holiday'; n.setAttribute('role', 'note');
       n.style.cssText = 'position:relative;z-index:2;background:#14532d;color:#fff;text-align:center;padding:.6rem .9rem;font:600 14px/1.45 Inter,Arial,sans-serif;border-bottom:2px solid #1A1208;';
