@@ -6,7 +6,7 @@
 // HTML files always check network first (so updates appear instantly).
 // Static assets (images/fonts) use cache-first (fast, rarely change).
 // ─────────────────────────────────────────────────────────────────
-const CACHE_VERSION = 'v25';
+const CACHE_VERSION = 'v26';
 const CACHE_NAME = `wingo-${CACHE_VERSION}`;
 
 // ── PUSH NOTIFICATION HANDLER ──────────────────────────────────
@@ -120,7 +120,7 @@ self.addEventListener('fetch', event => {
   }
 
   // 2b. TV screen pictures/videos — the browser caches them itself, and videos need range requests
-  if (url.pathname.startsWith('/media/')) {
+  if (url.pathname.startsWith('/media/') || url.pathname.startsWith('/video/')) {
     return;
   }
 
