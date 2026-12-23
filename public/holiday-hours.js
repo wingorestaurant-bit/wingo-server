@@ -9,7 +9,8 @@
     '2026-12-26': [16, 22],
     '2027-01-01': null
   };
-  var NOTICE = { from: '2026-12-22', to: '2027-01-01', html: '<b>HOLIDAY HOURS</b> · Dec 24, 25 &amp; 26: 4–10 PM · Jan 1: Closed · All other days: regular hours' };
+  var NOTICE = { from: '2026-12-22', to: '2027-01-01', html: '<b>HOLIDAY HOURS</b> · Dec 24, 25 &amp; 26: 4–10 PM · Jan 1: Closed · All other days: regular hours',
+    after: '<b>HOLIDAY HOURS</b> · New Year\'s Eve: regular hours · New Year\'s Day (Jan 1): Closed' };
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function key(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function has(k) { return Object.prototype.hasOwnProperty.call(DAYS, k); }
@@ -30,7 +31,7 @@
     if (after) {
       var n = document.createElement('div'); n.id = 'wo-holiday'; n.setAttribute('role', 'note');
       n.style.cssText = 'position:relative;z-index:2;background:#14532d;color:#fff;text-align:center;padding:.6rem .9rem;font:600 14px/1.45 Inter,Arial,sans-serif;border-bottom:2px solid #1A1208;';
-      n.innerHTML = NOTICE.html;
+      n.innerHTML = k > '2026-12-26' ? NOTICE.after : NOTICE.html;
       after.parentNode.insertBefore(n, after.nextSibling);
     }
     var t = document.querySelector('table.hours');
