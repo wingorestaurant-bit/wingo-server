@@ -25,7 +25,7 @@
 // Ordering page: a holiday strip with the garland, countdown and gift card
 //   offer, snow, and a Santa hat on the logo.
 //
-// SEASON: Nov 24 – Dec 31 (Regina time); off by itself after that.
+// SEASON: Nov 24 – Dec 25 (TV menu board: Dec 31), Regina time. newyear.js takes over on Dec 26.
 // Preview any day with ?xmas=1, force off with ?xmas=0.
 // The ❄ button turns snow and motion off; the choice is remembered.
 // ═══════════════════════════════════════════════════════════════════
@@ -47,7 +47,11 @@
   var force = null;
   try { force = new URLSearchParams(location.search).get('xmas'); } catch (e) {}
   if (force === '0') return;
-  if (force !== '1' && (MD < SEASON_START || MD > SEASON_END)) return;
+  // From Dec 26 newyear.js decorates the home and ordering pages; the TV menu board keeps this theme to Dec 31
+  var NY = null; try { NY = new URLSearchParams(location.search).get('newyear'); } catch (e) {}
+  if (NY && NY !== '0') return;
+  var LAST = /^\/tv(\.html)?$/.test(location.pathname) ? SEASON_END : 1225;
+  if (force !== '1' && (MD < SEASON_START || MD > LAST)) return;
 
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); v ? localStorage.setItem(k, v === true ? '1' : v) : localStorage.removeItem(k); } catch (e) { return null; } }
   var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
