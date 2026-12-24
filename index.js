@@ -835,7 +835,7 @@ function storeLocalNow(loc) {
 }
 function storeOpenNow(loc) {
   if (SEASON_CLOSED.includes(loc) || !LOCATIONS[loc]) return false;
-  return holidayCheck.openNow(STORE_HOURS[loc] || STORE_HOURS.default, storeLocalNow(loc));
+  return holidayCheck.openNow(STORE_HOURS[loc] || STORE_HOURS.default, storeLocalNow(loc), loc);
 }
 // Is a slide on right now? Dates, then times (a window like 23:00–03:00 runs past midnight and
 // belongs to the day it started), then weekdays.
@@ -1105,7 +1105,7 @@ app.post('/api/orders', async (req, res) => {
   if (!locationId || !LOCATIONS[locationId]) return res.status(400).json({ error: 'Invalid location' });
   if (SEASON_CLOSED.includes(locationId)) return res.status(400).json({ error: `${LOCATIONS[locationId].name} is closed for the season. See ya next summer! Please pick another location.` });
   // No orders for a time the store is closed, on the store's own clock (also covers pages left open past closing)
-  const hoursProblem = holidayCheck.orderProblem(STORE_HOURS[locationId] || STORE_HOURS.default, storeLocalNow(locationId), preOrder || scheduled ? openTime : null);
+  const hoursProblem = holidayCheck.orderProblem(STORE_HOURS[locationId] || STORE_HOURS.default, storeLocalNow(locationId), preOrder || scheduled ? openTime : null, locationId);
   if (hoursProblem) return res.status(400).json({ error: hoursProblem });
   // Check if location is enabled
   try {
