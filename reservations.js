@@ -32,7 +32,7 @@ module.exports = function reservations({ app, connectDB, ObjectId, LOCATIONS, SE
     if (phone.length !== 10) return bad('Please enter a 10-digit phone number.');
     if (!/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/.test(email)) return bad('Please enter your email so we can send your reservation.');
     if (tooMany(clientIp(req))) return res.status(429).json({ error: `Too many tries. Please call ${loc.phone}.` });
-    const holiday = holidayCheck.orderProblem({ ...n, mins }, null);
+    const holiday = holidayCheck.holidayProblem(n.date, mins);
     if (holiday) return bad(holiday);
     try { if (await storeOff(b.locationId)) return bad(`${loc.name} is closed right now. Please call ${loc.phone}.`); } catch (e) { /* fail-open */ }
 

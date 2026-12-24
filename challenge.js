@@ -14,7 +14,7 @@ const STORES = {
   'albert-st':    { name: 'Wing-O Albert Street', address: '#3 155 Albert St N, Regina, Saskatchewan', short: '155 Albert St N, Regina', province: 'Saskatchewan', tz: 'America/Regina' },
   'east-regina':  { name: 'Wing-O East Regina', address: '534 University Park Drive, Regina, Saskatchewan', short: '534 University Park Dr, Regina', province: 'Saskatchewan', tz: 'America/Regina' },
   'regina-beach': { name: 'Wing-O Regina Beach', address: '110 Centre St, Regina Beach, Saskatchewan', short: '110 Centre St, Regina Beach', province: 'Saskatchewan', tz: 'America/Regina' },
-  'winnipeg':     { name: 'Wing-O Winnipeg', address: '1530 Dakota St, Unit 4001, Winnipeg, Manitoba', short: '1530 Dakota St, Winnipeg', province: 'Manitoba', tz: 'America/Winnipeg' },
+  'winnipeg':     { name: 'Wing-O Winnipeg', address: '1530 Dakota St, Unit 4001, Winnipeg, Manitoba', short: '1530 Dakota St, Winnipeg', province: 'Manitoba', tz: 'Etc/GMT+5' },
 };
 const WAIVER = [
   ['The challenge', 'I am voluntarily taking part in the Lord of Flames Challenge at the Wing-O location named below (the "Store"). The challenge is to eat nine (9) chicken wings tossed in Wing-O\'s house-made Dead Angel sauce, made with Carolina Reaper peppers (among the hottest peppers in the world), within nine (9) minutes, with no water, milk, other drinks, napkins or other relief until the challenge ends or I stop.'],
@@ -96,7 +96,7 @@ module.exports = function setupChallenge(ctx) {
     } catch (err) { doc = null; }
     const k = String(req.query.k || '');
     if (!doc || !doc.token || k.length !== doc.token.length || !crypto.timingSafeEqual(Buffer.from(k), Buffer.from(doc.token))) return res.status(404).send('Not found');
-    const st = STORES[doc.store] || {}, tz = st.tz || 'America/Winnipeg';
+    const st = STORES[doc.store] || {}, tz = st.tz || 'Etc/GMT+5';
     const signed = new Date(doc.signedAt).toLocaleString('en-CA', { timeZone: tz, dateStyle: 'long', timeStyle: 'short' });
     res.send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Signed waiver · ${e(doc.name)}</title>
       <style>body{font-family:Georgia,serif;color:#1A1208;background:#F4EBD7;margin:0;padding:20px;}main{max-width:760px;margin:0 auto;background:#fff;padding:32px;border:2px solid #1A1208;}
