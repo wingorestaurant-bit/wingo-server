@@ -3318,7 +3318,7 @@ const DEALS = require('./deal-emails');
 const reginaDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Regina', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const CUSTOMER_CAMPAIGNS_FIXED = [require('./customer-thursday-email')];
 // Seasonal emails go first on /email-admin until their offer ends, then drop off the list
-const CUSTOMER_CAMPAIGNS_SEASONAL = [require('./customer-christmas-email')];
+const CUSTOMER_CAMPAIGNS_SEASONAL = [require('./customer-christmas-eve-email'), require('./customer-christmas-email')];
 function customerCampaigns() {
   const dow = new Date(reginaDate() + 'T12:00:00Z').getUTCDay();
   const seasonal = CUSTOMER_CAMPAIGNS_SEASONAL.filter(c => !c.UNTIL || Date.now() < c.UNTIL.getTime());
