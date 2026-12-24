@@ -139,6 +139,7 @@ tr:hover td{background:#222;color:white;}
       <div class="hd-actions">
         <button class="btn" onclick="loadCustomers()">↻ Refresh</button>
         <button class="btn gold" onclick="exportCSV()">📥 Export CSV</button>
+        <button class="btn gold" onclick="exportMeta()">📥 Meta format</button>
         <button class="btn" onclick="logout()">Lock</button>
       </div>
     </div>
@@ -430,6 +431,26 @@ function openDetail(i){
 function closeModal(){ document.getElementById('modal-ov').classList.remove('open'); }
 
 // === EXPORT ===
+// Meta's customer-list format: phone with country code, fn, ln. Uses the filters on screen; each number once;
+// skips bad numbers and anyone who said stop to our texts, WhatsApp or emails.
+function exportMeta(){
+  if(STATE.filtered.some(function(c){ return typeof c.optedOut !== 'boolean'; })){ alert('We couldn\'t check who asked us to stop. Tap Refresh and try again.'); return; }
+  var q = function(v){ v = String(v || '').replace(/\s+/g, ' ').trim(); if(/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+  var seen = {}, stopped = {}, bad = 0, lines = [];
+  STATE.filtered.forEach(function(c){ if(c.optedOut) stopped[c.phone.slice(-10)] = 1; });
+  STATE.filtered.forEach(function(c){
+    var d = c.phone.length === 11 && c.phone[0] === '1' ? c.phone.slice(1) : c.phone;
+    if(!/^[2-9]\d{2}[2-9]\d{6}$/.test(d)){ bad++; return; }
+    if(seen[d] || stopped[d]) return;
+    seen[d] = 1; lines.push('1' + d + ',' + q(c.firstName) + ',' + q(c.lastName));
+  });
+  if(!lines.length){ alert('No customers to download with these filters.'); return; }
+  var a = document.createElement('a'), url = URL.createObjectURL(new Blob(['phone,fn,ln\n' + lines.join('\n')], { type: 'text/csv' }));
+  a.href = url; a.download = 'wingo-meta-customers-' + new Date().toISOString().slice(0,10) + '.csv'; a.click();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 5000);
+  var n = Object.keys(stopped).length;
+  alert(lines.length + ' customers downloaded.' + (n ? ' Left out ' + n + ' who asked us to stop.' : '') + (bad ? ' Left out ' + bad + ' with a wrong number.' : ''));
+}
 function exportCSV(){
   var headers = ['First Name','Last Name','Phone','Email','Total Orders','Lifetime Spent','Avg Order','Favorite Location','First Order','Last Order','Loyalty Member','Stamps','Referrals'];
   var rows = STATE.filtered.map(function(c){

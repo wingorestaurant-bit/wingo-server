@@ -3870,6 +3870,16 @@ app.get('/api/customers', async (req, res) => {
       if (!c.email && o.customer?.email) c.email = o.customer.email;
     });
 
+    // Anyone who said stop to our texts, WhatsApp or emails: left out of the Meta download.
+    // null (the lists couldn't be read) = the page won't make that download at all.
+    let stops = null;
+    try {
+      const off = { status: 'unsubscribed' }, p = { projection: { _id: 1 } };
+      const [t, w, m] = await Promise.all([database.collection('sms_subscribers').find(off, p).toArray(), database.collection('wa_subscribers').find(off, p).toArray(),
+        database.collection('customer_list').find({ unsubscribed: true }, { projection: { email_normalized: 1 } }).toArray()]);
+      stops = { phones: new Set([...t, ...w].map(x => String(x._id).replace(/\D/g, '').slice(-10))), emails: new Set(m.map(x => x.email_normalized).filter(Boolean)) };
+    } catch (e) { console.warn('[Customers] opt-out lists:', e.message); }
+
     // Convert to array + enrich with loyalty data
     const customers = Object.values(customerMap).map(c => {
       const loyalty = loyaltyMap[c.phone];
@@ -3881,6 +3891,7 @@ app.get('/api/customers', async (req, res) => {
       });
       return {
         ...c,
+        optedOut: stops ? stops.phones.has(c.phone.slice(-10)) || stops.emails.has(String(c.email || '').trim().toLowerCase()) : null,
         avgOrderValue: c.totalRevenue / c.totalOrders,
         favoriteLocation: favLocation,
         isLoyaltyMember: !!loyalty,
