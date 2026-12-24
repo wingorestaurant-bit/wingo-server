@@ -1,0 +1,22 @@
+# owner/repo, read by "./install.sh repos". Licences and uses are in README.md.
+Zulko/moviepy
+mifi/editly
+motion-canvas/motion-canvas
+remotion-dev/remotion
+Comfy-Org/ComfyUI
+Wan-Video/Wan2.2
+Lightricks/LTX-Video
+KlingTeam/LivePortrait
+danielgatis/rembg
+facebookresearch/sam2
+PeterL1n/RobustVideoMatting
+xinntao/Real-ESRGAN
+hzwer/ECCV2022-RIFE
+SYSTRAN/faster-whisper
+OHF-Voice/piper1-gpl
+facebookresearch/audiocraft
+adefossez/demucs
+Rikorose/DeepFilterNet
+AcademySoftwareFoundation/OpenColorIO
+facebookresearch/co-tracker
+colmap/colmap
