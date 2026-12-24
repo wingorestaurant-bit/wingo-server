@@ -733,11 +733,11 @@ footer a{color:var(--mustard);}
 <script>
 (function(){
   var J99D=['2026-12-15'];
-  function today(){var d=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Winnipeg'}));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function today(){var d=new Date(new Date().toLocaleString('en-US',{timeZone:'Etc/GMT+5'}));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
   function show(){var s=document.getElementById('j99h');if(!s)return false;var st='';try{st=localStorage.getItem('wingo_store')||'';}catch(e){}var on=J99D.indexOf(today())>=0&&(!st||st==='winnipeg');s.classList.toggle('on',on);return on;}
   function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function score(){if(!show())return;var el=document.getElementById('j99h-sb');fetch('/api/jets/live').then(function(r){return r.json();}).then(function(d){var g=d&&d.game;if(!g){el.classList.remove('on');return;}var st=g.state||'',h;
-    if(st==='FUT'||st==='PRE'||g.wpg==null){var t=g.start?new Date(g.start).toLocaleTimeString('en-US',{timeZone:'America/Winnipeg',hour:'numeric',minute:'2-digit'}):'';h='Tonight · Jets '+(g.home?'vs':'at')+' '+esc(g.opp)+(t?' · Puck drop '+t:'');}
+    if(st==='FUT'||st==='PRE'||g.wpg==null){var t=g.start?new Date(g.start).toLocaleTimeString('en-US',{timeZone:'Etc/GMT+5',hour:'numeric',minute:'2-digit'}):'';h='Tonight · Jets '+(g.home?'vs':'at')+' '+esc(g.opp)+(t?' · Puck drop '+t:'');}
     else{var fin=st==='FINAL'||st==='OFF';h=(fin?'FINAL · ':'<span class="lv"></span>')+'WPG '+g.wpg+' – '+g.oppScore+' '+esc(g.oppAbbr||g.opp)+(fin?'':' · '+(g.intermission?esc(g.period)+' INT':esc(g.period)+(g.clock?' '+esc(g.clock):'')));}
     el.innerHTML=h;el.classList.add('on');}).catch(function(){});}
   show();setInterval(show,2000);setTimeout(score,300);setInterval(score,30000);
@@ -950,7 +950,7 @@ var HEAT=[{k:'Sweet',c:'#e8a317'},{k:'Mild',c:'#7aa63a'},{k:'Neutral',c:'#9a8f80
 var STORES=[
   {id:'albert-st',page:'/regina-albert-st',city:'Regina',name:'Albert St',addr:'#3 155 Albert St N',phone:'639-997-0553',tz:'America/Regina',map:'155+Albert+St+N+Regina'},
   {id:'east-regina',page:'/regina-east',city:'East Regina',name:'University Park',addr:'534 University Park Dr',phone:'306-522-2114',tz:'America/Regina',map:'534+University+Park+Dr+Regina'},
-  {id:'winnipeg',page:'/winnipeg',city:'Winnipeg',name:'Dakota St',addr:'1530 Dakota St, Unit 4001',phone:'204-255-4055',tz:'America/Winnipeg',map:'1530+Dakota+St+Winnipeg'},
+  {id:'winnipeg',page:'/winnipeg',city:'Winnipeg',name:'Dakota St',addr:'1530 Dakota St, Unit 4001',phone:'204-255-4055',tz:'Etc/GMT+5',map:'1530+Dakota+St+Winnipeg'},
   {id:'regina-beach',page:'/regina-beach',city:'Regina Beach',name:'Centre St',addr:'110 Centre St',phone:'',tz:'America/Regina',season:true,map:'110+Centre+St+Regina+Beach'}
 ];
 var HRS={0:[11,24],1:[11,24],2:[11,24],3:[11,24],4:[11,24],5:[11,24],6:[11,24]};
@@ -1090,7 +1090,7 @@ function flyTo(from,done){
 $('lgrid').innerHTML=STORES.map(function(s){
   var o=isOpen(s),st=s.season?'<span class="st closed">Closed for the season · See ya next summer ☀</span>':o?'<span class="st open">● Open now · till '+closesAt(s)+'</span>':'<span class="st closed">Closed · '+opensTxt(s)+'</span>';
   return '<div class="loc rv'+(s.season?' season':'')+'"><div class="city">'+s.city+'</div><h4>'+s.name+'</h4><p>'+s.addr+(s.phone?'<br>'+s.phone:'')+'</p>'+st+
-    '<p class="type" style="font-size:12px;">'+(s.season?'Every day 11 AM–10 PM in summer':(s.id==='albert-st'?'Sun–Wed 11 AM–12 AM<br>Thu–Sat 11 AM–1 AM':'Every day 11 AM–12 AM'))+(s.tz==='America/Winnipeg'?' · Winnipeg time':'')+'</p>'+
+    '<p class="type" style="font-size:12px;">'+(s.season?'Every day 11 AM–10 PM in summer':(s.id==='albert-st'?'Sun–Wed 11 AM–12 AM<br>Thu–Sat 11 AM–1 AM':'Every day 11 AM–12 AM'))+(s.tz==='Etc/GMT+5'?' · Winnipeg time':'')+'</p>'+
     '<div class="acts"><a href="'+s.page+'">Store info</a>'+(s.season?'':'<a href="/order" onclick="pick(\''+s.id+'\')">Order here</a>')+(s.phone?'<a href="tel:'+s.phone.replace(/-/g,'')+'">Call</a>':'')+'<a target="_blank" rel="noopener" href="https://maps.google.com/?q='+s.map+'">Map</a></div></div>';
 }).join('');
 function pick(id){try{localStorage.setItem('wingo_store',id);}catch(e){}}

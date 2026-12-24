@@ -333,7 +333,7 @@ module.exports = function setupTvLive(ctx) {
     // Today's special leads the loop (after the game, on game day) and comes back halfway through
     const sp = st.special.enabled ? specialFor(loc) : null;
     // Jets 99¢ wings nights (Winnipeg): same dates as JETS99_DATES on the home page (public/index.html)
-    const j99 = loc === 'winnipeg' && JETS99_DATES.includes(localDate(new Date(), 'America/Winnipeg'));
+    const j99 = loc === 'winnipeg' && JETS99_DATES.includes(localDate(new Date(), 'Etc/GMT+5'));
     if (g) {
       const T = TEAM[g.team] || TEAM.other;
       out.slides.push({ id: 'auto-gameday', kind: 'gameday', seconds: 15, priority: true,
@@ -466,8 +466,8 @@ module.exports = function setupTvLive(ctx) {
           period, clock: clk.timeRemaining || '', intermission: !!clk.inIntermission } };
       } else {
         // No game in today's NHL scoreboard: fall back to the schedule (today, Winnipeg time)
-        const today = localDate(new Date(), 'America/Winnipeg');
-        const s = jets.games.find(x => localDate(new Date(x.start), 'America/Winnipeg') === today);
+        const today = localDate(new Date(), 'Etc/GMT+5');
+        const s = jets.games.find(x => localDate(new Date(x.start), 'Etc/GMT+5') === today);
         if (s) v = { game: { home: s.home, opp: s.opponent, oppAbbr: '', start: s.start, state: s.state || 'FUT', wpg: null, oppScore: null, period: '', clock: '', intermission: false } };
       }
     } catch (e) { warn('Jets live', e); if (live.v) return live.v; }
@@ -495,9 +495,9 @@ module.exports = function setupTvLive(ctx) {
   // Each goes once per game (remembered in Mongo, so a restart doesn't resend).
   async function jetsAlerts() {
     if (!ctx.pushStore) return;
-    const today = localDate(new Date(), 'America/Winnipeg');
+    const today = localDate(new Date(), 'Etc/GMT+5');
     if (!JETS99_DATES.includes(today) || !(await settings()).gameday.enabled) return;
-    const g = jets.games.find(x => localDate(new Date(x.start), 'America/Winnipeg') === today);
+    const g = jets.games.find(x => localDate(new Date(x.start), 'Etc/GMT+5') === today);
     if (!g) return;
     const database = await connectDB(); if (!database) return;
     const col = database.collection('settings'), key = 'jets99_alerts';
@@ -505,7 +505,7 @@ module.exports = function setupTvLive(ctx) {
     const sent = (doc.sent || {})[today] || [];
     const mark = async what => col.updateOne({ key }, { $set: { [`sent.${today}`]: sent.concat(what) } }, { upsert: true });
     const start = new Date(g.start).getTime(), now = Date.now();
-    const time = new Date(start).toLocaleTimeString('en-CA', { timeZone: 'America/Winnipeg', hour: 'numeric', minute: '2-digit' });
+    const time = new Date(start).toLocaleTimeString('en-CA', { timeZone: 'Etc/GMT+5', hour: 'numeric', minute: '2-digit' });
     if (!sent.includes('pregame') && now > start - 2.25 * 3600e3 && now < start - 0.25 * 3600e3) {
       await mark('pregame');
       await ctx.pushStore('winnipeg', { title: '🏒 99¢ wings tonight!', body: `Jets ${g.home ? 'vs' : 'at'} ${g.opponent} at ${time}. 99¢ wings for dine-in & takeout at Dakota St. Pre-order for puck drop.`,

@@ -184,7 +184,7 @@ function sw(on, fn){ return '<button class="sw'+(on?' on':'')+'" aria-pressed="'
 function storeChips(list, fn){ return LOCS.map(function(l){ var on = list.indexOf(l.id) >= 0; return '<button class="chip'+(on?' on':'')+'" onclick="'+fn+'(\''+l.id+'\')">'+esc(locName(l.id))+'</button>'; }).join(''); }
 // Game times in the team's city (Jets: Winnipeg time, everything else: Regina time), whatever phone this is on
 function fmtGame(g){
-  var d = new Date(g.start), tz = g.team === 'jets' ? 'America/Winnipeg' : 'America/Regina';
+  var d = new Date(g.start), tz = g.team === 'jets' ? 'Etc/GMT+5' : 'America/Regina';
   var o = function(x){ x.timeZone = tz; return x; };
   try { return d.toLocaleDateString('en-CA', o({ weekday:'short', month:'short', day:'numeric' }))+' · '+d.toLocaleTimeString('en-CA', o({ hour:'numeric', minute:'2-digit' }))+(g.team === 'jets' ? ' Wpg' : ''); }
   catch(e){ return d.toLocaleString(); }

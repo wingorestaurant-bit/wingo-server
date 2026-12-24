@@ -151,7 +151,9 @@ const LOCATIONS = {
     cloverPublicKey: envTrim('CLOVER_PUBLIC_KEY_WINNIPEG'),
     cloverPrivateKey: envTrim('CLOVER_PRIVATE_KEY_WINNIPEG'),
     pst: 0.07,
-    timeZone: "America/Winnipeg",
+    // Manitoba stays on UTC-5 all year since Oct 31, 2026 (one hour ahead of Regina). The fixed zone (its name
+    // has the sign backwards) is right even on phones and servers whose America/Winnipeg data is out of date.
+    timeZone: "Etc/GMT+5",
     startsOff: true
   }
 };
@@ -1102,9 +1104,9 @@ app.post('/api/orders', async (req, res) => {
   const { locationId, orderType, customer, items, notes, subtotal, tax, total, preOrder, openTime, scheduled } = req.body;
   if (!locationId || !LOCATIONS[locationId]) return res.status(400).json({ error: 'Invalid location' });
   if (SEASON_CLOSED.includes(locationId)) return res.status(400).json({ error: `${LOCATIONS[locationId].name} is closed for the season. See ya next summer! Please pick another location.` });
-  // Holiday hours: no orders for a time the store is closed (also covers pages left open since before the holiday)
-  const holidayProblem = holidayCheck.orderProblem(storeLocalNow(locationId), preOrder || scheduled ? openTime : null);
-  if (holidayProblem) return res.status(400).json({ error: holidayProblem });
+  // No orders for a time the store is closed, on the store's own clock (also covers pages left open past closing)
+  const hoursProblem = holidayCheck.orderProblem(STORE_HOURS[locationId] || STORE_HOURS.default, storeLocalNow(locationId), preOrder || scheduled ? openTime : null);
+  if (hoursProblem) return res.status(400).json({ error: hoursProblem });
   // Check if location is enabled
   try {
     const database = await connectDB();
