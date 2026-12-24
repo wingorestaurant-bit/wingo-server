@@ -1341,6 +1341,7 @@ app.post('/api/orders', async (req, res) => {
   const stampResult = await autoAddStamp(customer.phone, orderNum, customer.firstName);
   // Ticked "Text me Wing-O deals" at checkout (unticked by default): their own consent, recorded with time and IP
   if (req.body.smsOptIn === true && SMS) SMS.optIn({ phone: customer.phone, name: customer.firstName, store: locationId, source: 'checkout', ip: clientIp(req) }).catch(e => console.warn('SMS opt-in failed:', e.message));
+  if (req.body.whatsappOptIn === true && WHATSAPP) WHATSAPP.optIn({ phone: customer.phone, name: [customer.firstName, customer.lastName].filter(Boolean).join(' '), store: locationId, source: 'checkout', ip: clientIp(req) }).catch(e => console.warn('WhatsApp opt-in failed:', e.message));
 
   // If Clover didn't get the order, this email IS the alert: urgent subject + red banner, so nobody misses it.
   const cloverFailBanner = cloverSuccess ? '' : `<div style="background:#E8190A;color:#fff;padding:16px 18px;font-size:16px;line-height:1.5;">
@@ -3340,6 +3341,7 @@ let custCampaignRunning = false, custCampaignLast = null, custIndexed = false, c
 let OSYNC = null;   // set up below (require('./onesignal-sync'))
 let ETRACK = null;  // set up below (require('./email-tracking')): opens, clicks and orders per email
 let SMS = null;     // set up below (require('./sms')): deal texts through Twilio
+let WHATSAPP = null; // set up below (require('./whatsapp')): people who asked for deals on WhatsApp
 
 async function syncCustomerList(database) {
   const col = database.collection('customer_list');
@@ -3553,6 +3555,8 @@ OSYNC = require('./onesignal-sync')({ app, connectDB, isAdmin, fetch });
 ETRACK = require('./email-tracking')({ app, connectDB, isAdmin, ObjectId });
 // ── SMS DEAL TEXTS (Twilio): opt-ins, STOP handling, sends from /email-admin (see sms.js) ──
 SMS = require('./sms')({ app, express, connectDB, isAdmin, fetch, LOCATIONS, loyaltyPhone });
+// ── WHATSAPP DEALS LIST (/whatsapp sign-up, download on /email-admin) ──
+WHATSAPP = require('./whatsapp')({ app, connectDB, isAdmin, LOCATIONS, e164: SMS.e164, clientIp });
 // ── MARKETING RESULTS (/marketing): emails + texts sent, opens, clicks, orders, on one phone page ──
 require('./marketing-results')({ app, connectDB, isAdmin, getEtrack: () => ETRACK, getSms: () => SMS });
 
@@ -3866,6 +3870,16 @@ app.get('/api/customers', async (req, res) => {
       if (!c.email && o.customer?.email) c.email = o.customer.email;
     });
 
+    // Anyone who said stop to our texts, WhatsApp or emails: left out of the Meta download.
+    // null (the lists couldn't be read) = the page won't make that download at all.
+    let stops = null;
+    try {
+      const off = { status: 'unsubscribed' }, p = { projection: { _id: 1 } };
+      const [t, w, m] = await Promise.all([database.collection('sms_subscribers').find(off, p).toArray(), database.collection('wa_subscribers').find(off, p).toArray(),
+        database.collection('customer_list').find({ unsubscribed: true }, { projection: { email_normalized: 1 } }).toArray()]);
+      stops = { phones: new Set([...t, ...w].map(x => String(x._id).replace(/\D/g, '').slice(-10))), emails: new Set(m.map(x => x.email_normalized).filter(Boolean)) };
+    } catch (e) { console.warn('[Customers] opt-out lists:', e.message); }
+
     // Convert to array + enrich with loyalty data
     const customers = Object.values(customerMap).map(c => {
       const loyalty = loyaltyMap[c.phone];
@@ -3877,6 +3891,7 @@ app.get('/api/customers', async (req, res) => {
       });
       return {
         ...c,
+        optedOut: stops ? stops.phones.has(c.phone.slice(-10)) || stops.emails.has(String(c.email || '').trim().toLowerCase()) : null,
         avgOrderValue: c.totalRevenue / c.totalOrders,
         favoriteLocation: favLocation,
         isLoyaltyMember: !!loyalty,

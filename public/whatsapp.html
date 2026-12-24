@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wing-O deals on WhatsApp</title>
+<meta name="description" content="Get Wing-O deals on WhatsApp, at most twice a week. Regina and Winnipeg.">
+<link rel="canonical" href="https://wingorestaurants.com/whatsapp">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#F4EBD7;color:#1A1208;font:16px/1.5 Arial,sans-serif;padding:20px 16px 48px}
+.wrap{max-width:440px;margin:0 auto}
+.logo{height:46px;display:block;margin:6px auto 18px}
+h1{font:400 clamp(46px,14vw,62px)/.92 "Bebas Neue",sans-serif;text-align:center}
+h1 em{font-style:normal;color:#E8190A}
+.sub{text-align:center;margin:10px 0 20px;color:#4A3B28}
+form,.done{background:#fff;border:3px solid #1A1208;box-shadow:8px 8px 0 #E8190A;padding:20px}
+label{display:block;font-weight:700;margin:0 0 14px}
+input[type=text],input[type=tel],select{display:block;width:100%;margin-top:5px;padding:12px;font:16px Arial,sans-serif;border:2px solid #1A1208;border-radius:0;background:#fff;color:#1A1208}
+.tick{display:flex;gap:10px;font-weight:400;align-items:flex-start}
+.tick input{width:22px;height:22px;flex:none;accent-color:#E8190A}
+button{width:100%;padding:15px;border:0;background:#E8190A;color:#fff;font:700 18px Oswald,sans-serif;letter-spacing:1px;box-shadow:0 4px 0 #A8120A;cursor:pointer}
+button:disabled{opacity:.6}
+:focus-visible{outline:3px solid #0B63CE;outline-offset:2px}
+.err{color:#B5120A;font-weight:700;margin-top:12px}
+.err:empty{display:none}
+.done{text-align:center}.done b{display:block;font:400 38px "Bebas Neue",sans-serif}
+.fine{font-size:14px;color:#4A3B28;margin-top:16px}
+details{margin-top:28px}summary{cursor:pointer;font-weight:700;padding:8px 0}
+details form{box-shadow:none;margin-top:8px}details button{background:#1A1208;box-shadow:none}
+a{color:#B5120A}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a href="/" aria-label="Wing-O home"><img class="logo" src="/images/wingo-logo-wide.png" alt="Wing-O"></a>
+  <h1>Deals on <em>WhatsApp</em></h1>
+  <p class="sub">Wing nights, game-day specials and new sauces. Two messages a week at most.</p>
+  <form id="join" novalidate>
+    <label>Name<input type="text" id="n" autocomplete="name" maxlength="60"></label>
+    <label>Mobile number<input type="tel" id="p" autocomplete="tel" placeholder="(306) 555-0123"></label>
+    <label>Your Wing-O<select id="s"><option value="albert-st">Albert Street, Regina</option><option value="east-regina">East Regina</option><option value="winnipeg">Winnipeg</option></select></label>
+    <label class="tick"><input type="checkbox" id="a"><span>Yes, send me Wing-O deals on WhatsApp (max 2 a week). I can stop anytime.</span></label>
+    <button>Join the list</button>
+    <p class="err" role="alert"></p>
+  </form>
+  <div class="done" id="ok" hidden role="status"><b>You're on the list</b>Watch for a WhatsApp message from Wing-O when we start sending deals.<br><br><a href="/order">Order wings</a></div>
+  <p class="fine">Wingo Restaurants Limited, 202 Thomson Ave, Regina, SK S4N 5L4 · <a href="tel:+16399970553">639-997-0553</a>. We only use your number for these messages. <a href="/privacy">Privacy</a></p>
+  <details id="off"><summary>Take me off the list</summary>
+    <form id="leave" novalidate><label>Mobile number<input type="tel" id="lp" autocomplete="tel"></label><button>Stop the messages</button><p class="err" role="alert"></p></form>
+    <p id="gone" hidden role="status">Done. That number won't get WhatsApp deals from us.</p>
+  </details>
+</div>
+<script>
+function $(i){return document.getElementById(i)}
+function send(form,url,body,ok){var b=form.querySelector('button'),e=form.querySelector('.err');e.textContent='';b.disabled=true;
+  fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'')})}).then(function(){form.hidden=true;ok.hidden=false})
+  .catch(function(x){e.textContent=x instanceof TypeError||x instanceof SyntaxError||!x.message?'That didn\'t go through. Check your connection and try again.':x.message}).then(function(){b.disabled=false})}
+var st='';try{st=localStorage.getItem('wingo_store')||''}catch(e){}
+if([].some.call($('s').options,function(o){return o.value===st}))$('s').value=st;
+$('join').addEventListener('submit',function(e){e.preventDefault();send(this,'/api/whatsapp/join',{name:$('n').value,phone:$('p').value,store:$('s').value,agree:$('a').checked},$('ok'))});
+$('leave').addEventListener('submit',function(e){e.preventDefault();send(this,'/api/whatsapp/leave',{phone:$('lp').value},$('gone'))});
+if(location.hash==='#stop')$('off').open=true;
+</script>
+</body>
+</html>
