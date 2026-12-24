@@ -191,6 +191,7 @@ function login(){ PW = $('pw').value;
     try{ sessionStorage.setItem('wingo_inv_pw', PW); }catch(e){}
     $('csv-from').value = TODAY.slice(0,4)+'-01-01'; $('csv-to').value = TODAY;
     tab('list');
+    fromLink();
   }).catch(function(e){ $('lerr').textContent = e.message; });
 }
 $('pw').addEventListener('keydown', function(e){ if(e.key==='Enter') login(); });
@@ -294,6 +295,24 @@ function newInvoice(inv){
   ['list','view','settings'].forEach(function(x){ $('t-'+x).classList.add('hidden'); }); $('t-edit').classList.remove('hidden');
   document.querySelectorAll('.tabs button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-t')==='edit' && !inv); });
   totals();
+}
+// A link can open a filled-in new invoice: /invoices#new=winnipeg&for=Sauces&items=Buffalo*2|Creamy Bliss*0.5
+// Prices always come from the price list here, and nothing is saved until the owner taps Save.
+function fromLink(){
+  var h = new URLSearchParams(location.hash.slice(1)); if(!h.get('new')) return;
+  history.replaceState(null, '', location.pathname);
+  var key = function(n){ return String(n||'').toLowerCase().replace(/[^a-z0-9]+/g,''); }, missing = [];
+  newInvoice();
+  if(custById(h.get('new'))){ $('e-cust').value = h.get('new'); custChanged(); }
+  $('e-period').value = (h.get('for')||'').slice(0,60);
+  (h.get('items')||'').split('|').slice(0,100).forEach(function(x){
+    var m = x.split('*'), c = S.catalog.filter(function(i){ return key(i.name)===key(m[0]); })[0], q = Number(m[1])||1;
+    if(!m[0].trim()) return;
+    if(!c) missing.push(m[0]);
+    addLine(c ? {desc:c.name,unit:c.unit,qty:q,price:(withMarkup(c.price)/100).toFixed(2),gst:c.gst} : {desc:m[0],qty:q,price:0,gst:0});
+  });
+  totals();
+  $('e-err').textContent = missing.length ? 'Not on your price list, so add a price: '+missing.join(', ') : '';
 }
 function editCurrent(){ if(CUR.invoice.void) return alert('This invoice is void.'); newInvoice(CUR.invoice); }
 function withMarkup(c){ return Math.round(c * (1 + (Number(S.markup)||0)/100)); }
