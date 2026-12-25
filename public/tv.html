@@ -167,11 +167,14 @@
   /* Christmas film: the tall video on the right at full height, greeting and this store's hours on the left */
   .auto.xf,.xm-tv .auto.xf{padding:0 !important;display:flex;flex-direction:row;align-items:stretch;background:#0f3d24;color:#F4EBD7;text-align:left;}
   .xf-l{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:7vh 3vw 6vh 4.4vw;}
-  .layer .xf-l img{width:auto;height:13vh;align-self:flex-start;background:#F4EBD7;padding:1.4vh 2.2vh;object-fit:contain;}
-  .xf-h{font-family:"Playfair Display",Georgia,serif;font-weight:900;font-size:14.6vh;line-height:1;letter-spacing:-.03em;margin-top:3vh;color:#fff;white-space:nowrap;}
-  .xf-p{font-family:Georgia,serif;font-size:4.8vh;line-height:1.3;margin-top:1vh;}
-  .xf-t{margin-top:3.4vh;border-top:.5vh solid #F5C044;}
-  .xf-t div{display:flex;justify-content:space-between;gap:3vw;padding:1.7vh 0 1vh;border-bottom:.2vh solid rgba(244,235,215,.35);font-family:"Bebas Neue";font-size:9vh;line-height:1;}
+  /* red logo straight on the green: a thin white edge keeps it readable from across the room */
+  .layer img.xf-logo{width:auto;height:15vh;align-self:flex-start;object-fit:contain;filter:drop-shadow(.28vh 0 0 #fff) drop-shadow(-.28vh 0 0 #fff) drop-shadow(0 .28vh 0 #fff) drop-shadow(0 -.28vh 0 #fff);}
+  .xf-s{display:flex;align-items:center;gap:2.4vw;margin-top:.6vh;}
+  .layer .xf-s img{width:auto;height:14vh;object-fit:contain;filter:brightness(0) invert(1);transform:rotate(-3deg);}
+  .xf-h{font-family:"Playfair Display",Georgia,serif;font-weight:900;font-size:14.6vh;line-height:1;letter-spacing:-.03em;margin-top:2vh;color:#fff;white-space:nowrap;}
+  .xf-p{font-family:Georgia,serif;font-size:4.8vh;line-height:1.3;}
+  .xf-t{margin-top:1.6vh;border-top:.5vh solid #F5C044;}
+  .xf-t div{display:flex;justify-content:space-between;gap:3vw;padding:1.5vh 0 .8vh;border-bottom:.2vh solid rgba(244,235,215,.35);font-family:"Bebas Neue";font-size:9vh;line-height:1;}
   .xf-t b{font-weight:400;color:#F5C044;}
   .layer .xf video{flex:none;width:auto;height:100%;aspect-ratio:9/16;object-fit:cover;border-left:1vh solid #F4EBD7;background:#0a1524;}
   .igq{flex:none;background:#fff;padding:2.4vh;border:.6vh solid #F4EBD7;box-shadow:1.6vh 1.6vh 0 #E8190A;text-align:center;}
@@ -540,8 +543,8 @@
   // Returns the slide with its video inside; show() plays it like any other video
   function xmasFilm(it, v){
     var d = document.createElement('div'); d.className = 'auto xf';
-    d.innerHTML = '<div class="xf-l"><img src="/images/wingo-logo-wide.png" alt=""><div class="xf-h">Merry Christmas</div>'+
-      '<div class="xf-p">From all of us at Wing-O.</div><div class="xf-t">'+
+    d.innerHTML = '<div class="xf-l"><img class="xf-logo" src="/images/wingo-logo-wide.png" alt=""><div class="xf-h">Merry Christmas</div>'+
+      '<div class="xf-s"><div class="xf-p">From all of us at Wing-O,</div><img src="/images/sig-clean.png" alt="Sauce Boss"></div><div class="xf-t">'+
       (it.hours || []).map(function(h){ return '<div><span>'+esc(h[0])+'</span><b>'+esc(h[1])+'</b></div>'; }).join('')+'</div></div>';
     d.appendChild(v);
     return d;
