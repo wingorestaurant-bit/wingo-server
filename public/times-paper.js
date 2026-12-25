@@ -137,8 +137,8 @@ function fold(pg,p){
  var o=Math.min(1,p*6)*Math.min(1,(1-p)*5);under.style.opacity=o;over.style.opacity=o*.55;
 }
 function draw(y){
- var u=Math.max(0,Math.min(N-1,y/step)),i=Math.min(N-2,Math.floor(u)),f=u-i,p=f<HOLD?0:(f-HOLD)/(1-HOLD);if(u>=N-1){i=N-2;p=1}
- var turning=p>.001&&p<.999,key=i+(p>=.999?1:0);
+ var u=Math.max(0,Math.min(N-1,y/step)),i=Math.min(N-2,Math.floor(u)),f=u-i,p=f<HOLD?0:(f-HOLD)/(1-HOLD);if(u>=N-1){i=N-2;p=1}if(p>.985)p=1;
+ var turning=p>.001&&p<.999,key=i+(p>.5?1:0);
  pages.forEach(function(g,j){var on=j===i&&p<.999||j===i+1&&p>.001;if(g.classList.contains('on')!==on)g.classList.toggle('on',on);g.style.zIndex=j===i?50:10;if(j!==i||!turning)g.style.clipPath=g.style.webkitClipPath='none';films(g,on&&inView,turning)});
  flap.style.visibility=under.style.visibility=over.style.visibility=turning?'visible':'hidden';
  if(turning)fold(pages[i],p);
@@ -155,7 +155,7 @@ function wake(){if(inView&&!running){running=true;requestAnimationFrame(tick)}}
 size();fit();addEventListener('resize',function(){size();fit()});
 if(window.ResizeObserver&&document.getElementById('nav'))new ResizeObserver(function(){if(document.getElementById('nav').offsetHeight!==nav){size();fit()}}).observe(document.getElementById('nav'));
 /* nothing runs while the paper is off screen */
-if('IntersectionObserver' in window)new IntersectionObserver(function(e){inView=e[e.length-1].isIntersecting;last=-1;if(inView)wake();else pages.forEach(function(g){films(g,false)})}).observe(track);else{inView=true;wake()}
+if('IntersectionObserver' in window)new IntersectionObserver(function(e){inView=e[e.length-1].isIntersecting;last=-1;document.documentElement.classList.toggle('paper-open',inView);if(inView)wake();else pages.forEach(function(g){films(g,false)})}).observe(track);else{inView=true;wake()}
 addEventListener('keydown',function(e){if(!inView||at0()>step*(N-1)+4)return;var k={ArrowRight:1,PageDown:1,ArrowLeft:-1,PageUp:-1}[e.key];if(!k||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;var y=at0(),i=Math.round(y/step)+k;if(i<0||i>=N)return;e.preventDefault();scrollTo({top:scrollY+i*step-y,behavior:'smooth'})});
 draw(0);
 })();

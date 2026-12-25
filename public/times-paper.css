@@ -114,3 +114,5 @@
 #times #t-p1{padding-bottom:calc(var(--bar) + 53px)}
 #times.calm #t-p1{padding-bottom:12px}
 #times #t-ed button{white-space:nowrap}
+/* the snow on/off button would sit on top of the paper's own buttons; it comes back below the paper */
+.paper-open #xm-toggle{display:none !important}
