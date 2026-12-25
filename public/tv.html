@@ -164,6 +164,19 @@
   .sp-qr{position:absolute;right:3vh;bottom:3vh;background:#fff;padding:1.6vh;border:.5vh solid #1A1208;box-shadow:1vh 1vh 0 #1A1208;text-align:center;}
   .layer .sp-qr img{width:22vh;height:22vh;display:block;}
   .sp-qr p{font-family:Oswald;font-weight:700;font-size:1.9vh;letter-spacing:.35vh;color:#1A1208;margin-top:.8vh;}
+  /* Christmas film: the tall video on the right at full height, greeting and this store's hours on the left */
+  .auto.xf,.xm-tv .auto.xf{padding:0 !important;display:flex;flex-direction:row;align-items:stretch;background:#0f3d24;color:#F4EBD7;text-align:left;}
+  .xf-l{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:7vh 3vw 6vh 4.4vw;}
+  /* red logo straight on the green: a thin white edge keeps it readable from across the room */
+  .layer img.xf-logo{width:auto;height:15vh;align-self:flex-start;object-fit:contain;filter:drop-shadow(.28vh 0 0 #fff) drop-shadow(-.28vh 0 0 #fff) drop-shadow(0 .28vh 0 #fff) drop-shadow(0 -.28vh 0 #fff);}
+  .xf-s{display:flex;align-items:center;gap:2.4vw;margin-top:.6vh;}
+  .layer .xf-s img{width:auto;height:14vh;object-fit:contain;filter:brightness(0) invert(1);transform:rotate(-3deg);}
+  .xf-h{font-family:"Playfair Display",Georgia,serif;font-weight:900;font-size:14.6vh;line-height:1;letter-spacing:-.03em;margin-top:2vh;color:#fff;white-space:nowrap;}
+  .xf-p{font-family:Georgia,serif;font-size:4.8vh;line-height:1.3;}
+  .xf-t{margin-top:1.6vh;border-top:.5vh solid #F5C044;}
+  .xf-t div{display:flex;justify-content:space-between;gap:3vw;padding:1.5vh 0 .8vh;border-bottom:.2vh solid rgba(244,235,215,.35);font-family:"Bebas Neue";font-size:9vh;line-height:1;}
+  .xf-t b{font-weight:400;color:#F5C044;}
+  .layer .xf video{flex:none;width:auto;height:100%;aspect-ratio:9/16;object-fit:cover;border-left:1vh solid #F4EBD7;background:#0a1524;}
   .igq{flex:none;background:#fff;padding:2.4vh;border:.6vh solid #F4EBD7;box-shadow:1.6vh 1.6vh 0 #E8190A;text-align:center;}
   .layer .igq img{width:56vh;height:56vh;display:block;}
   .igq p{font-family:Oswald;font-weight:700;font-size:3vh;letter-spacing:.6vh;color:#1A1208;margin-top:1.4vh;}
@@ -527,6 +540,15 @@
       '</div>';
     return d;
   }
+  // Returns the slide with its video inside; show() plays it like any other video
+  function xmasFilm(it, v){
+    var d = document.createElement('div'); d.className = 'auto xf';
+    d.innerHTML = '<div class="xf-l"><img class="xf-logo" src="/images/wingo-logo-wide.png" alt=""><div class="xf-h">Merry Christmas</div>'+
+      '<div class="xf-s"><div class="xf-p">From all of us at Wing-O,</div><img src="/images/sig-clean.png" alt="Sauce Boss"></div><div class="xf-t">'+
+      (it.hours || []).map(function(h){ return '<div><span>'+esc(h[0])+'</span><b>'+esc(h[1])+'</b></div>'; }).join('')+'</div></div>';
+    d.appendChild(v);
+    return d;
+  }
   var AUTO_KINDS = { gameday: gamedaySlide, weather: weatherSlide, stats: statsSlide, insta: instaSlide, igfollow: igFollowSlide, special: specialSlide };
 
   function show(){
@@ -563,7 +585,7 @@
       v.onended = go;
       v.onerror = function(){ setTimeout(go, 500); };
       v.onloadedmetadata = function(){ clearTimeout(timer); timer = setTimeout(go, ((isFinite(v.duration) ? v.duration : 60) + 5) * 1000); };
-      L.appendChild(v);
+      L.appendChild(it.kind === 'xmasfilm' ? xmasFilm(it, v) : v);
       var p = v.play(); if(p && p.catch) p.catch(function(){ setTimeout(go, 3000); });
       v.addEventListener('playing', reveal, { once:true });
       if(list.length === 1){ v.loop = true; v.onended = null; v.onloadedmetadata = null; }
@@ -594,7 +616,7 @@
         setReady(d.ready);
         return whenFonts().then(function(){
         var items = expandMenus(d.items || []);
-        var sig = function(a){ return JSON.stringify(a.map(function(x){ return AUTO_KINDS[x.kind] ? x : [x.id, x.seconds, x.url, x.title, x.menu || null, x.qr || null, x.page || '']; })); };
+        var sig = function(a){ return JSON.stringify(a.map(function(x){ return AUTO_KINDS[x.kind] ? x : [x.id, x.seconds, x.url, x.title, x.menu || null, x.qr || null, x.page || '', x.hours || null]; })); };
         var firstLoad = !started; started = true;
         if(firstLoad || sig(items) !== sig(list)){
           var cur = list[idx];
