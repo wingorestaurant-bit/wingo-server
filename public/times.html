@@ -62,10 +62,10 @@ a{color:inherit}button{font:inherit;color:inherit;cursor:pointer}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;background:var(--red);color:#fff;font:700 17px/1 Oswald,sans-serif;text-decoration:none;border:0}
 
 /* 1 front */
-#p1 .live{margin:10px 0 10px}#p1 .tabs{position:absolute;left:8px;right:8px;top:8px;z-index:3;max-width:260px}
+#p1 .live{margin:10px 0 10px}#p1 .tabs{position:absolute;left:0;bottom:0;z-index:3;gap:0}#p1 .tabs button{padding:0 12px;border-width:1.5px 1.5px 0 0}
 #p1 .tabs button{background:#efe5cfe6;border-color:var(--ink)}#p1 .tabs button[aria-pressed=true]{background:var(--ink)}
 #p1 .cols{margin-top:7px;font-size:14px;line-height:1.36}
-.turn{position:absolute;right:0;bottom:0;font:400 13px/1 "Special Elite",monospace;z-index:8;background:var(--paper);padding:8px 8px 5px 10px}
+.turn{position:absolute;right:0;bottom:0;font:400 12px/1 "Special Elite",monospace;z-index:8;background:var(--paper);padding:9px 8px 6px 9px}
 /* 2 receipt */
 #p2{background-color:#6d4526;color:var(--ink)}#p2 .fol,#p2 .sec{color:#f7ecd6}
 #rc{position:relative;width:min(92%,410px);margin:8px auto 0;background:#f8f6f1;padding:26px 24px 10px;box-shadow:0 12px 26px #1a0b0280;transform:rotate(-1.1deg);font:400 clamp(13px,2.1svh,18px)/1 "Special Elite",monospace;display:flex;flex-direction:column;
@@ -213,6 +213,8 @@ fv.addEventListener('loadedmetadata',function(){fv.currentTime=CITY[city].t[0]})
 function lap(){var t=CITY[city].t;if(!fv.seeking&&(fv.currentTime>=t[1]||fv.currentTime<t[0]-.4))fv.currentTime=t[0]}
 fv.addEventListener('timeupdate',lap);
 setCity(city);
+/* the pour stops looking fresh once the wing is buried, so start again there */
+var pv=$('#p4 video');pv.addEventListener('timeupdate',function(){if(pv.currentTime>3.3)pv.currentTime=0});
 $$('video').forEach(function(v){v.addEventListener('playing',function(){v.classList.add('ok')})});
 function films(pg,on){[].forEach.call(pg.querySelectorAll('[data-film]'),function(b){var v=b.querySelector('video');if(!v)return;
  if(on){if(!v.src)v.src=FILM[b.dataset.film];if(v.paused){var r=v.play();if(r&&r.catch)r.catch(function(){})}}else if(!v.paused)v.pause()})}
