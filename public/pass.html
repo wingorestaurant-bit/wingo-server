@@ -14,6 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@500;700&family=Inter:wght@400;600;700&family=Special+Elite&display=swap" rel="stylesheet">
 <script src="/vendor/qrcode-generator-1.4.4.js"></script>
 <script src="/flavour-heat.js?v=2"></script>
+<script src="/ink-stamps.js?v=1"></script>
 <style>
 :root{--ink:#1A1208;--paper:#F2E8D3;--red:#E8190A;--gold:#F5A800;--muted:#7a6a55;--line:#d9c9a8;--green:#2D8A3E}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -34,6 +35,7 @@ h2 small{font-family:Inter;font-size:13px;color:var(--muted);letter-spacing:0}
 .stamps i{aspect-ratio:1;border-radius:50%;border:2px dashed #555;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px}
 .stamps i.on{border:2px solid var(--red);background:rgba(232,25,10,.15)}
 .stamps i.gift{border-color:var(--gold)}
+#ink .ik{margin:12px -18px 14px}
 .reward{background:var(--gold);color:var(--ink);border-radius:12px;padding:12px;text-align:center;margin:10px 0}
 .reward b{display:block;font-family:'Bebas Neue';font-size:34px;letter-spacing:2px}
 .qr{background:#fff;border-radius:12px;width:170px;height:170px;margin:14px auto 6px;padding:10px;display:flex;align-items:center;justify-content:center}
@@ -161,7 +163,7 @@ function render(d){
     '<div class="kick">Wing-O Sauce Pass</div><h1>Hey '+esc(m.name||'there')+' 👋</h1>'+
     (d.active?'<a class="live" href="/track/'+esc(d.active.token)+'"><span>'+(d.active.ready?'🍗':'🔥')+'</span><span>'+esc(d.active.orderNum)+' is '+(d.active.ready?'ready!':'cooking')+'</span><span>Track →</span></a>':'')+
     '<div class="card"><div class="hd"><span>SAUCY STAMPS</span><span>'+stamps+' / 10</span></div>'+
-    '<div class="stamps">'+grid+'</div>'+
+    '<div id="ink"><div class="stamps">'+grid+'</div></div>'+
     (m.freeAvailable>0&&m.rewardCode?'<div class="reward">FREE WINGS READY 🎉<b>'+esc(m.rewardCode)+(m.freeAvailable>1?' ×'+m.freeAvailable:'')+'</b><span style="font-size:12px">Show this at the counter to redeem</span></div>'
       :'<div style="font-size:14px">'+(10-stamps)+' more '+(10-stamps===1?'order':'orders')+' to a <b style="color:var(--gold)">free half order of wings</b></div>')+
     '<div class="qr" id="qr"></div><div class="cap">Eating in? Show this at the counter and we\'ll stamp your card.<br>Card ending '+esc(m.phoneLast4||'')+'</div></div>'+
@@ -178,6 +180,7 @@ function render(d){
     '<a class="out" href="#" id="out">Not you? Sign out</a>';
 
   try{var qr=qrcode(0,'M');qr.addData('https://wingorestaurants.com/stamps-admin?card='+m.token);qr.make();document.getElementById('qr').innerHTML=qr.createSvgTag({cellSize:4,margin:0,scalable:true});}catch(e){document.getElementById('qr').innerHTML='<span class="muted">Card ending '+esc(m.phoneLast4)+'</span>';}
+  if(window.InkStamps)InkStamps.card(document.getElementById('ink'),{name:m.name,stamps:stamps,history:m.history});
   smsBox(m.token);
   document.getElementById('out').onclick=function(e){e.preventDefault();ls(KEY,null);signedOut();};
   var bs=document.getElementById('bsave');
