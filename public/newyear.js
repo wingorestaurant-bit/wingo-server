@@ -14,7 +14,7 @@
 // the page's own rules still hold: it loads after the page, and never on data
 // saver or for people who ask for less motion (they see the still picture).
 //
-// SEASON: Dec 26 – Jan 3 (Regina time); off by itself after that.
+// SEASON: Dec 26 – Jan 3 on the store's own clock; off by itself after that.
 // Preview any day with ?newyear=1, force off with ?newyear=0.
 // ?newyear=midnight shows the page as it looks once the new year starts.
 // ═══════════════════════════════════════════════════════════════════
@@ -22,8 +22,9 @@
   'use strict';
   var FILM = 'https://d2ol7oe51mr4n9.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/03a749a8-94ba-49ea-a891-923caf0abdea.mp4';
   var STILL = '/images/newyear-regina.webp', STILL2 = '/images/newyear-winnipeg.webp';
-  // Regina is UTC-6 all year; Winnipeg is the same in winter, so one clock is right for both cities.
-  var OFFSET = 6 * 36e5, PREF_KEY = 'wingo_ny_off';
+  // Regina is UTC-6 all year. Winnipeg is UTC-5 all year, so its midnight comes an hour sooner.
+  var WPG = false; try { WPG = localStorage.getItem('wingo_store') === 'winnipeg'; } catch (e) {}
+  var OFFSET = (WPG ? 5 : 6) * 36e5, PREF_KEY = 'wingo_ny_off';
   var force = null;
   try { force = new URLSearchParams(location.search).get('newyear'); } catch (e) {}
   if (force === '0') return;
