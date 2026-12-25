@@ -17,6 +17,7 @@
 //
 // Everything here fails quietly: if a source is down, its slide just doesn't show.
 
+const HOLIDAYS = require('./public/holiday-hours.js');
 module.exports = function setupTvLive(ctx) {
   const { app, connectDB, LOCATIONS, SEASON_CLOSED, locTz, signageAuth, storeLocalNow, storeOpenNow, getLiveSettings, fetch, fs, path } = ctx;
   const stores = () => Object.keys(LOCATIONS).filter(l => !SEASON_CLOSED.includes(l));
@@ -313,6 +314,18 @@ module.exports = function setupTvLive(ctx) {
       tomorrow: n && n.h ? { day: n.d || '', headline: n.h } : null };
   }
 
+  // The Christmas film (tree and lit-up Wing-O sign), on every TV through Boxing Day, with that store's hours
+  // for the days still to come (public/holiday-hours.js). Comes back halfway through the loop.
+  const XMAS_FILM = 'https://d2ol7oe51mr4n9.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/50aeb1f6-d928-436a-b310-2807ce27df94.mp4';
+  function xmasFilm(loc) {
+    const today = storeLocalNow(loc).date;
+    if (today < '2026-12-24' || today > '2026-12-26') return null;
+    const hr = h => `${h % 12 || 12}${h < 12 ? ' AM' : ' PM'}`;
+    const hours = [['2026-12-24', 'Christmas Eve'], ['2026-12-25', 'Christmas Day'], ['2026-12-26', 'Boxing Day'], ['2027-01-01', 'New Year\'s Day']]
+      .filter(([d]) => d >= today).map(([d, name]) => { const h = HOLIDAYS.forKey(d, undefined, loc); return h === undefined ? null : [d === today ? 'Today' : name, h ? `${hr(h[0]).replace(/ PM$/, h[1] >= 12 ? '' : ' PM')} – ${hr(h[1])}` : 'Closed']; }).filter(Boolean).slice(0, 3);
+    return { id: 'auto-xmasfilm', kind: 'xmasfilm', type: 'video', url: XMAS_FILM, seconds: 15, priority: true, hours };
+  }
+
   // ══ PHONE ALERTS (ntfy) ════════════════════════════════════
   async function phone(title, message, tags) {
     try {
@@ -343,6 +356,8 @@ module.exports = function setupTvLive(ctx) {
     if (j99) out.slides.push({ id: 'auto-jets99', kind: 'special', seconds: 15, priority: true, day: 'Jets game', stamp: 'GAME',
       headline: 'Jets game night', text: 'Dine-in & takeout at Dakota St. Min 10 wings per flavour. Order ahead at wingorestaurants.com.',
       big: ['99¢', 'WINGS'], img: '/images/wings-flying.jpg', qr: `/images/tv-qr-${loc}.svg`, tomorrow: null });
+    const film = xmasFilm(loc);
+    if (film) out.slides.push(film);
     if (sp) out.slides.push(sp);
     const w = weather[loc];
     if (st.weather.enabled && w && Date.now() - w.at < 3 * 3600e3 && w.feels <= Number(st.weather.threshold))
