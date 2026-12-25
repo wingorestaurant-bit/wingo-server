@@ -64,6 +64,9 @@ a{color:inherit}button{font:inherit;color:inherit;cursor:pointer}
 /* 1 front */
 #p1 .live{margin:10px 0 10px}#p1 .tabs{position:absolute;left:0;bottom:0;z-index:3;gap:0}#p1 .tabs button{padding:0 12px;border-width:1.5px 1.5px 0 0}
 #p1 .tabs button{background:#efe5cfe6;border-color:var(--ink)}#p1 .tabs button[aria-pressed=true]{background:var(--ink)}
+/* tapping the other city floods the whole front page with the sauce wave from the film */
+#p1 .live{transition:transform .5s cubic-bezier(.5,0,.2,1);z-index:4}#p1 .live.flood{z-index:20}#p1 .live.flood .tabs,#p1 .live.flood .turn{visibility:hidden}
+#p1 .live:before{content:"";position:absolute;inset:0;z-index:2;background:#8d1205;opacity:0;transition:opacity .7s;pointer-events:none}#p1 .live.red:before{opacity:1;transition:none}
 #p1 .cols{margin-top:7px;font-size:14px;line-height:1.36}
 .turn{position:absolute;right:0;bottom:0;font:400 12px/1 "Special Elite",monospace;z-index:8;background:var(--paper);padding:9px 8px 6px 9px}
 /* 2 receipt */
@@ -174,10 +177,10 @@ a{color:inherit}button{font:inherit;color:inherit;cursor:pointer}
 'use strict';
 var $=function(s){return document.querySelector(s)},$$=function(s){return [].slice.call(document.querySelectorAll(s))};
 /* Films are hosted beside the TV film. Each one starts only while its page is showing. */
-var FILM=window.TIMES_FILMS||{front:'https://d2ol7oe51mr4n9.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/bdf24fd8-e7eb-4c9a-96d2-22a373d0379b.mp4',pour:'https://d8j0ntlcm91z4.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/hf_20261225_082849_5a36199d-fea1-4819-8111-7f9217dbb6cf.mp4',fingers:'https://d8j0ntlcm91z4.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/hf_20261225_082849_35d85c19-7240-46ba-97ed-15ba0a76fb64.mp4',burgers:'https://d8j0ntlcm91z4.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/hf_20261225_082850_2ea9236e-6be0-4f84-b23c-1564654e2945.mp4',wings:'https://d8j0ntlcm91z4.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/hf_20261225_082850_f202d0b8-6db3-4383-b99e-506e16e52516.mp4',ny:'https://d2ol7oe51mr4n9.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/25422cd7-863f-407a-925b-ca42a5fc35c3.jpg'};
+var FILM=window.TIMES_FILMS||{front:'https://d2ol7oe51mr4n9.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/d44cfcba-d679-4852-9361-0ed132c60930.mp4',pour:'https://d8j0ntlcm91z4.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/hf_20261225_082849_5a36199d-fea1-4819-8111-7f9217dbb6cf.mp4',fingers:'https://d8j0ntlcm91z4.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/hf_20261225_082849_35d85c19-7240-46ba-97ed-15ba0a76fb64.mp4',burgers:'https://d8j0ntlcm91z4.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/hf_20261225_082850_2ea9236e-6be0-4f84-b23c-1564654e2945.mp4',wings:'https://d8j0ntlcm91z4.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/hf_20261225_082850_f202d0b8-6db3-4383-b99e-506e16e52516.mp4',ny:'https://d2ol7oe51mr4n9.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/25422cd7-863f-407a-925b-ca42a5fc35c3.jpg'};
 var CITY={
- regina:{t:[0,6.25],k:'Developing story',h:'Giant Man Rises Behind Regina. City Asks For Extra Sauce',p:'Witnesses report a large man in a black sweater pouring what experts call “the good stuff” over downtown. Traffic is slow. Nobody is complaining.'},
- winnipeg:{t:[6.5,11.3],k:'Winnipeg edition',h:'House-Sized Wing Lands Downtown. Winnipeg Brings Napkins',p:'The wing landed near the river at suppertime. Crews were sent to clean it up and have asked for more ranch.'}};
+ regina:{t:[0,6.4],k:'Developing story',h:'Giant Man Rises Behind Regina. City Asks For Extra Sauce',p:'Witnesses report a large man in a black sweater pouring what experts call “the good stuff” over downtown. Traffic is slow. Nobody is complaining.'},
+ winnipeg:{t:[9,13.7],k:'Winnipeg edition',h:'House-Sized Wing Lands Downtown. Winnipeg Brings Napkins',p:'The wing landed near the river at suppertime. Crews were sent to clean it up and have asked for more ranch.'}};
 var DEALS=[
  ['Sunday','89¢','each',[['Wings','lost count'],['Flavours','135+'],['Dishes to wash','0'],['Regrets','white shirt']],'All day. Every flavour.'],
  ['Monday','50%','off 2nd',[['Bones','0'],['Boneless orders','2'],['Second one','half price'],['Mondays fixed','1']],'Boneless Monday.'],
@@ -206,12 +209,20 @@ $('[data-img=ny]').src=FILM.ny;
 /* Front page: two city films in one file, each looping over its own part */
 var fv=$('#p1 video'),city='regina';
 try{var sv=localStorage.getItem('timesCity');if(CITY[sv])city=sv}catch(e){}
-function setCity(c){city=c;var x=CITY[c];$('#fk').textContent=x.k;$('#fh').textContent=x.h;$('#fp').textContent=x.p;
- $$('#ed button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.c===c)});try{fv.currentTime=x.t[0]}catch(e){}}
-$$('#ed button').forEach(function(b){b.onclick=function(){try{localStorage.setItem('timesCity',b.dataset.c)}catch(e){}setCity(b.dataset.c)}});
+function setCity(c,keep){city=c;var x=CITY[c];$('#fk').textContent=x.k;$('#fh').textContent=x.h;$('#fp').textContent=x.p;
+ $$('#ed button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.c===c)});if(!keep)try{fv.currentTime=x.t[0]}catch(e){}}
+$$('#ed button').forEach(function(b){b.onclick=function(){try{localStorage.setItem('timesCity',b.dataset.c)}catch(e){}pour(b.dataset.c)}});
 fv.addEventListener('loadedmetadata',function(){fv.currentTime=CITY[city].t[0]});
-function lap(){var t=CITY[city].t;if(!fv.seeking&&(fv.currentTime>=t[1]||fv.currentTime<t[0]-.4))fv.currentTime=t[0]}
+var flood=0;
+function lap(){var t=CITY[city].t,box=fv.parentNode;
+ if(flood){if(flood==='regina'&&fv.currentTime>=8.3){box.classList.add('red');fv.currentTime=0;dry(city='regina');setTimeout(function(){box.classList.remove('red')},120)}else if(fv.currentTime>=8.95||fv.currentTime<6)dry();return}
+ if(!fv.seeking&&(fv.currentTime>=t[1]||fv.currentTime<t[0]-.4))fv.currentTime=t[0]}
 fv.addEventListener('timeupdate',lap);
+function dry(){flood=0;fv.parentNode.style.transform='';fv.parentNode.classList.remove('flood')}
+function pour(c){var b=fv.parentNode,a=b.getBoundingClientRect(),pg=book.getBoundingClientRect();
+ if(flood||c===city)return;if(calm||fv.readyState<3){setCity(c);return}
+ var k=Math.max(pg.width/a.width,pg.height/a.height)*1.03;flood=c;setCity(c,1);fv.currentTime=6.55;b.classList.add('flood');
+ b.style.transform='translate('+((pg.left+pg.width/2)-(a.left+a.width/2))+'px,'+((pg.top+pg.height/2)-(a.top+a.height/2))+'px) scale('+k+')';setTimeout(function(){if(flood)dry()},4500)}
 setCity(city);
 /* the pour stops looking fresh once the wing is buried, so start again there */
 var pv=$('#p4 video');pv.addEventListener('timeupdate',function(){if(pv.currentTime>3.3)pv.currentTime=0});
