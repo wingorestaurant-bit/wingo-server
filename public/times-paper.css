@@ -1,0 +1,116 @@
+/* The Sauce Boss Times: the newspaper at the top of the home page. Everything is scoped to #times so the rest of the page is untouched. */
+#times{--paper:#efe5cf;--ink:#1b1512;--ink2:#51453b;--red:#d3150a;--mustard:#ffc23c;--bar:0px;--nav:63px}
+#times *{box-sizing:border-box;margin:0;padding:0}
+#times{color:var(--ink);font:400 15px/1.4 "Source Serif 4",Georgia,serif;-webkit-text-size-adjust:100%}
+#times a{color:inherit}#times button{font:inherit;color:inherit;cursor:pointer}
+#times :focus-visible{outline:3px solid #1467c8;outline-offset:2px}
+
+/* The table the paper lies on, and the stage that stays put while you scroll */
+/* 7 pages, one and a bit screens of scrolling each: times-paper.js uses the same numbers */
+#times #t-track{position:relative;height:calc(min(100svh - var(--nav),1100px)*8.291)}
+#times #t-stage{position:sticky;top:var(--nav);height:min(100vh - var(--nav),1100px);height:min(100svh - var(--nav),1100px);overflow:hidden;background:radial-gradient(120% 90% at 30% 10%,#5b3d26,#2a1c12 75%)}
+#times #t-book{position:absolute;inset:0;margin:auto;max-width:760px}
+
+/* One newspaper page */
+#times .pg{position:absolute;inset:0;visibility:hidden;background-color:var(--paper);display:flex;flex-direction:column;
+  padding:12px 18px calc(var(--bar) + 12px);overflow:hidden}
+#times .pg.on{visibility:visible}
+/* newsprint: grain, a soft centre crease and darker edges */
+#times .pg:after,#times .back:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:6;
+  background:url(/images/newsprint.png) 0 0/220px,
+  linear-gradient(180deg,transparent 49.4%,#6b513022 49.9%,transparent 50.6%),
+  linear-gradient(90deg,#4a321a4d,transparent 7%,transparent 95%,#4a321a26)}
+#times .dark{background-color:#17110e;color:#f3e8d2}
+
+/* The page being turned: the flap is the back of the paper */
+#times #t-flap{position:absolute;inset:0;visibility:hidden;z-index:60;pointer-events:none}
+#times #t-flap .back{position:absolute;inset:0;transform-origin:0 0;background-color:#e6dabf;overflow:hidden}
+#times .back .bkt{position:absolute;inset:0;opacity:.17;padding:22px 20px;columns:3;column-gap:16px;font:400 11px/1.35 "Source Serif 4",serif;overflow:hidden}
+#times .back .bkt b{display:block;font:900 30px/1 "Playfair Display",serif;margin:0 0 10px;column-span:all}
+#times .shade{position:absolute;left:0;top:0;width:3000px;height:4400px;transform-origin:0 50%;pointer-events:none;z-index:7}
+#times #t-flapshade{background:linear-gradient(90deg,#3a26128c 0,#5a40221f 12px,#fff9 30px,#fff3 56px,#5a402233 130px,#3a261214 260px,#3a26124d 700px)}
+#times #t-under{position:absolute;inset:0;overflow:hidden;visibility:hidden;z-index:40;pointer-events:none}
+#times #t-undershade{background:linear-gradient(90deg,#140a03b3 0,#140a0359 38px,#140a0324 110px,transparent 230px)}
+#times #t-over{position:absolute;inset:0;overflow:hidden;visibility:hidden;z-index:55;pointer-events:none}
+#times #t-overshade{background:linear-gradient(90deg,#140a0361 0,#140a0321 40px,transparent 120px);transform-origin:0 50%}
+
+/* Type */
+#times .fol{display:flex;justify-content:space-between;gap:10px;font:400 11px/1.2 "Special Elite",monospace;border-bottom:1.5px solid;padding-bottom:6px;white-space:nowrap}
+#times .mast{font:700 clamp(30px,min(9.7vw,7.2svh),84px)/1 UnifrakturCook,serif;text-align:center;padding:10px 0 9px;border-bottom:4px double;white-space:nowrap}
+#times .ttl{font:900 clamp(34px,min(11vw,6.6svh),76px)/.98 "Playfair Display",serif;letter-spacing:-.02em;margin:12px 0 4px}
+#times .dek{font-style:italic;color:var(--ink2);margin-bottom:10px}#times .dark .dek{color:#cbbd9f}
+#times h1{font:italic 700 clamp(11.5px,min(3.5vw,2.4svh),21px)/1.2 "Playfair Display",serif;text-align:center;padding:6px 0 0;white-space:nowrap}
+#times .kick{font:700 12px/1.2 Oswald,sans-serif;color:var(--red);margin-bottom:5px}
+#times .hed{font:900 clamp(26px,min(8.3vw,4.9svh),58px)/1.02 "Playfair Display",serif;letter-spacing:-.015em;text-wrap:balance}
+#times .live{position:relative;overflow:hidden;background:#cdbf9f;border:1.5px solid var(--ink)}
+#times .live video,#times .live img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#times .live{z-index:7}#times .live video{opacity:0;transition:opacity .5s}#times .live video.ok{opacity:1}
+/* halftone dots so the film sits in the paper like a printed photo */
+#times .live:after{content:"";position:absolute;inset:0;background:radial-gradient(circle,#2a1c1238 .7px,transparent 1px) 0 0/3px 3px;pointer-events:none}
+#times .grow{flex:1 1 0;min-height:0}
+#times .tabs{display:flex;gap:6px}#times .tabs button{flex:1;min-height:44px;background:none;border:1.5px solid;font:700 14px/1 Oswald,sans-serif;padding:0 4px}
+#times .tabs button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}#times .dark .tabs button[aria-pressed=true]{background:var(--mustard);color:#17110e;border-color:var(--mustard)}
+#times .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;background:var(--red);color:#fff;font:700 17px/1 Oswald,sans-serif;text-decoration:none;border:0}
+
+/* 1 front */
+#times #t-p1 .live{margin:10px 0 10px}#times #t-p1 .tabs{position:absolute;left:0;bottom:0;z-index:3;gap:0}#times #t-p1 .tabs button{padding:0 12px;border-width:1.5px 1.5px 0 0}
+#times #t-p1 .tabs button{background:#efe5cfe6;border-color:var(--ink)}#times #t-p1 .tabs button[aria-pressed=true]{background:var(--ink)}
+#times #t-p1 .cols{margin-top:7px;font-size:14px;line-height:1.36}
+#times .turn{position:absolute;right:0;bottom:0;font:400 12px/1 "Special Elite",monospace;z-index:8;background:var(--paper);padding:9px 8px 6px 9px}
+/* 2 receipt */
+#times #t-p2{background-color:#6d4526;color:var(--ink)}#times #t-p2 .fol,#times #t-p2 .ttl{color:#f7ecd6}
+/* the printer: the receipt is fed out of the slot a line at a time */
+#times #t-feed{position:relative;flex:1 1 0;min-height:0;margin:9px -6px 0;overflow:hidden}
+#times #t-slot{position:absolute;left:0;right:0;top:0;height:15px;border-radius:8px;background:linear-gradient(#111,#3a332d 45%,#0b0a09);box-shadow:0 5px 9px #0008;z-index:3}
+#times #t-rcfit{transform-origin:50% 0;padding-top:7px}
+#times #t-rc{position:relative;width:min(91%,410px);margin:0 auto;background:#f8f6f1;padding:26px 24px 10px;box-shadow:0 12px 26px #1a0b0280;font:400 17px/1 "Special Elite",monospace;display:flex;flex-direction:column;
+  -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%;mask:conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) top/14px 51% repeat-x,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/14px 51% repeat-x}
+#times #t-rc img{width:132px;display:block;margin:0 auto 8px}#times #t-rc .c{text-align:center}
+#times #t-rc hr{border:0;border-top:2px solid #333;margin:12px 0 5px}#times #t-rc p{display:flex;justify-content:space-between;gap:12px;padding:10px 0}
+#times #t-rc .tot{display:flex;align-items:flex-end;justify-content:space-between;font:400 36px/1 "Bebas Neue",sans-serif;margin-top:8px}
+#times #t-rc .tot b{font:400 90px/.82 "Bebas Neue",sans-serif;color:var(--red)}
+#times #t-rc .day{font:400 50px/1 "Bebas Neue",sans-serif;text-align:center;margin:12px 0 5px}
+#times #t-tear{width:100%;margin-top:9px;flex:none}
+#times #t-week{display:flex;gap:4px;margin-top:8px;flex:none}#times #t-week button{flex:1;min-height:44px;background:#f7ecd61f;border:1.5px solid #f7ecd680;color:#f7ecd6;font:700 13px/1 Oswald,sans-serif;padding:0}
+#times #t-week button[aria-pressed=true]{background:var(--mustard);color:var(--ink);border-color:var(--mustard)}
+/* 3 menu */
+#times .menu{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1.5fr 1fr 1fr 1fr;gap:8px}
+#times .menu a{position:relative;text-decoration:none;color:#fff;overflow:hidden;border:1.5px solid var(--ink)}#times .menu a.big{grid-column:1/-1}
+#times .menu a .live{position:absolute;inset:0;border:0}
+#times .menu span{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:26px 10px 8px;background:linear-gradient(#0000,#120a05d9);display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+#times .menu b{font:400 clamp(19px,2.9svh,30px)/1 "Bebas Neue",sans-serif}#times .menu i{font:italic 400 13px/1 "Source Serif 4",serif;white-space:nowrap}
+/* 4 sauce */
+#times #t-p4 .live{border-color:#f3e8d255;margin:2px 0 10px}#times #t-p4 .tabs{margin-bottom:11px}#times #t-p4 .nm{font:900 clamp(28px,4.6svh,46px)/1 "Playfair Display",serif}
+/* 5 sport */
+#times #t-p5 .n{font:900 clamp(110px,min(40vw,21svh),260px)/.84 "Playfair Display",serif;color:var(--red);letter-spacing:-.05em;font-variant-numeric:lining-nums}
+#times .score{display:grid;grid-template-columns:auto 1fr auto;gap:9px 10px;align-items:center;margin:12px 0;font:700 15px/1 Oswald,sans-serif}#times .score div{height:20px;background:var(--ink)}
+#times .stars{display:grid;grid-template-columns:repeat(3,1fr);border-block:1.5px solid;margin-top:auto}#times .stars a{padding:12px 4px;text-align:center;text-decoration:none;font-size:13px}#times .stars a+a{border-left:1px solid}
+#times .stars b{font-variant-numeric:lining-nums;display:block;font:900 32px/1 "Playfair Display",serif;color:var(--red)}
+/* 6 your own front page */
+#times #t-cv{display:block;margin:4px auto 10px;min-height:0;flex:1 1 0;max-width:100%;object-fit:contain;filter:drop-shadow(0 8px 14px #1a0b0266)}
+#times #t-p6 .row{display:flex;gap:7px;margin-bottom:7px}#times #t-p6 input[type=text]{flex:1;min-width:0;height:46px;border:1.5px solid var(--ink);border-radius:0;background:#fffaf0;color:var(--ink);font:600 17px/1 "Source Serif 4",serif;padding:0 12px}
+#times #t-p6 label.ph{display:flex;align-items:center;height:46px;padding:0 14px;border:1.5px solid;font:700 14px/1 Oswald,sans-serif;cursor:pointer}#times #t-p6 label.ph input{position:absolute;opacity:0;width:1px;height:1px}#times #t-p6 label.ph:focus-within{outline:3px solid #1467c8;outline-offset:2px}
+#times #t-p6 .tabs{margin-bottom:8px}#times #t-p6 .tabs button{font-size:13px}#times #t-p6 .btn{width:100%}
+/* a greasy print wherever you touch the paper */
+#times .fp{position:absolute;width:58px;height:79px;margin:-40px 0 0 -29px;pointer-events:none;z-index:7;background:center/contain no-repeat}
+/* 7 back page */
+#times .clf{border:1.5px solid;padding:11px 12px;margin-top:9px}#times .clf h3{font:900 21px/1.05 "Playfair Display",serif}#times .clf p{font-size:14px;margin:3px 0 8px}
+#times .clf div{display:flex;gap:7px}#times .clf div a{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;border:1.5px solid;text-decoration:none;font:700 14px/1 Oswald,sans-serif}#times .clf div a:first-child{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#times .sig{height:54px;align-self:flex-end;margin-top:auto}
+@media (max-height:640px){#times .ttl{margin:7px 0 2px}#times .dek{margin-bottom:6px}#times #t-p1 .cols{display:none}#times .clf p{margin:1px 0 5px}#times .clf{padding:7px 10px;margin-top:6px}#times .sig{display:none}#times #t-p5 .live{display:none}#times #t-p5 .n{font-size:28svh}#times .clf p{display:none}#times .clf h3{margin-bottom:5px}}
+@media (min-width:761px){#times .pg{padding-left:34px;padding-right:34px}#times #t-p1 .cols{columns:2;column-gap:22px}}
+/* people who ask their phone for less motion get plain pages, no folding and no film */
+#times.calm #t-stage{position:static;height:auto;overflow:visible}#times.calm #t-book{position:static}#times.calm #t-track{height:auto}#times.calm .pg{position:relative;visibility:visible;height:min(100svh - var(--nav),900px);margin:0 auto 14px;inset:auto}
+#times.calm #t-flap,#times.calm #t-under,#times.calm #t-over,#times.calm .turn{display:none}
+/* phone: the pill links make the menu taller, and the Order bar sits over the bottom of the page */
+@media (max-width:900px){#times{--nav:104px}}
+@media (max-width:600px){#times{--bar:68px}}
+#times{position:relative;z-index:3}
+@media (min-width:761px){#times #t-p1 .live{max-height:62%}}
+@media (max-width:600px){#times #t-ed button{padding:0 9px;font-size:13px}#times .turn{font-size:11px;padding:8px 6px 6px 8px}}
+/* most phones: the store film gets the room, the small print goes */
+@media (max-width:600px) and (max-height:860px){#times #t-p1 .cols{display:none}#times #t-p1 .hed{font-size:clamp(22px,min(7.2vw,3.9svh),34px)}#times #t-p1 .mast{padding:8px 0 7px}}
+/* page 1 opens with the red ticker above it, which pushes it down by that much */
+#times #t-p1{padding-bottom:calc(var(--bar) + 53px)}
+#times.calm #t-p1{padding-bottom:12px}
+#times #t-ed button{white-space:nowrap}

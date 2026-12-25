@@ -327,7 +327,7 @@ if(h==='#locations'){history.replaceState(null,'','#locs');return;}
 if(ok.indexOf(h)<0)location.replace('/order'+location.search+h);})();
 </script>
 <link rel="icon" href="/images/logo.jpg">
-<link rel="preload" as="image" href="/video/hero.jpg"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="image" href="/images/front-albert-st.webp"><link rel="stylesheet" href="/times-paper.css?v=1"><script src="/times-paper.js?v=1" defer></script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@500;700&family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Permanent+Marker&family=Special+Elite&family=UnifrakturCook:wght@700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -336,7 +336,7 @@ if(ok.indexOf(h)<0)location.replace('/order'+location.search+h);})();
   --rule:#1b1512;
 }
 *{margin:0;padding:0;box-sizing:border-box;}
-html{scroll-behavior:smooth;}
+/* jumps are instant: a smooth one would flip through the whole newspaper */
 body{background:var(--paper);color:var(--ink);font-family:"Source Serif 4",Georgia,serif;-webkit-font-smoothing:antialiased;overflow-x:hidden;}
 body:before{content:'';position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.35;mix-blend-mode:multiply;
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .36  0 0 0 0 .25  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");}
@@ -743,6 +743,75 @@ footer a{color:var(--mustard);}
   show();setInterval(show,2000);setTimeout(score,300);setInterval(score,30000);
 })();
 </script>
+<!-- THE SAUCE BOSS TIMES: the paper you page through (times-paper.css / .js) -->
+<div id="times">
+<div id="t-track"><div id="t-stage"><div id="t-book">
+
+<section class="pg" id="t-p1" aria-label="Front page">
+  <div class="fol"><span id="t-date"></span><span>Regina &amp; Winnipeg</span><span>Free, extra sauce</span></div>
+  <div class="mast" role="img" aria-label="The Sauce Boss Times">The Sauce Boss Times</div>
+  <h1>Chicken Wings &amp; Fried Chicken in Regina &amp; Winnipeg</h1>
+  <div class="live grow"><img id="t-fi" src="/images/front-albert-st.webp" width="800" height="860" alt="Wing-O on Albert St in Regina" fetchpriority="high"><video muted playsinline loop preload="none" aria-hidden="true" tabindex="-1"></video>
+    <div class="tabs" id="t-ed"><button aria-pressed="true" data-c="albert-st">Albert St</button><button aria-pressed="false" data-c="east-regina">East Regina</button><button aria-pressed="false" data-c="winnipeg">Winnipeg</button></div><div class="turn">Scroll to turn</div></div>
+  <div class="kick" id="t-fk"></div><h2 class="hed" id="t-fh"></h2><p class="cols" id="t-fp"></p>
+</section>
+
+<section class="pg" id="t-p2" aria-label="Deals">
+  <div class="fol"><span>Page 2</span><span>The Deals</span></div>
+  <h2 class="ttl">Today's receipt</h2>
+  <div id="t-feed"><div id="t-slot"></div><div id="t-rcfit"><div id="t-rc" aria-live="polite"></div></div></div>
+  <a class="btn" id="t-tear" href="/order#deal"></a>
+  <div id="t-week"></div>
+</section>
+
+<section class="pg" id="t-p3" aria-label="Menu">
+  <div class="fol"><span>Page 3</span><span>The Food Section</span></div>
+  <h2 class="ttl">Still hot</h2><p class="dek">Tap a photo to order it.</p>
+  <div class="menu grow" id="t-menu"></div>
+</section>
+
+<section class="pg dark" id="t-p4" aria-label="Sauces">
+  <div class="fol"><span>Page 4</span><span>Sauce Desk</span></div>
+  <h2 class="ttl">The real sauce</h2>
+  <div class="live grow" id="t-sv"><video muted playsinline loop preload="none" aria-label="Our own wings being sauced"></video></div>
+  <div class="tabs" id="t-st"></div>
+  <div class="nm" id="t-sn"></div><p class="dek" id="t-sd"></p>
+  <a class="btn" href="/order#cat-wings">Pick from 135+ flavours</a>
+</section>
+
+<section class="pg" id="t-p5" aria-label="Sports">
+  <div class="fol"><span>Page 5</span><span>Sports</span></div>
+  <h2 class="ttl">One person ate</h2><div class="n">96</div><p class="dek" style="margin:10px 0 0">wings in one sitting. Regina holds the record. Winnipeg, we're waiting.</p>
+  <div class="score"><span>Regina</span><div></div><span>96</span><span>Winnipeg</span><div style="width:54%"></div><span>52</span></div>
+  <div class="live grow"><img loading="lazy" src="/images/food/flames.jpg" alt="A tower of saucy wings"></div>
+  <p style="margin:9px 0 10px">All you can eat is every Tuesday, 5 to 10 PM, $28.99 a person, dine-in.</p>
+  <div class="stars"><a href="/regina-albert-st"><b>4.5</b>Albert St</a><a href="/regina-east"><b>4.6</b>East Regina</a><a href="/winnipeg"><b>4.9</b>Winnipeg</a></div>
+</section>
+
+<section class="pg" id="t-p6" aria-label="Make your own front page">
+  <div class="fol"><span>Page 6</span><span>You, Famous</span></div>
+  <h2 class="ttl">Make the news</h2>
+  <canvas id="t-cv" width="1080" height="1920" role="img" aria-label="Your own newspaper front page"></canvas>
+  <div class="row"><input type="text" id="t-nm" maxlength="14" placeholder="Your first name" aria-label="Your first name" autocomplete="given-name" enterkeyhint="done"><label class="ph">Add a photo<input type="file" id="t-ph" accept="image/*"></label></div>
+  <div class="tabs" id="t-or"></div>
+  <button class="btn" id="t-share">Share my front page</button>
+</section>
+
+<section class="pg" id="t-p7" aria-label="Classifieds">
+  <div class="fol"><span>Back page</span><span>Classifieds</span></div>
+  <h2 class="ttl">Find a Wing-O</h2>
+  <div id="t-ads"></div>
+  <div class="clf" style="background:var(--mustard)"><h3>Wanted: one new city</h3><p>Own a Wing-O. Must love sauce.</p><div><a href="/order#franchise">Ask about a franchise</a></div></div>
+  <img class="sig" src="/images/sig-clean.png" alt="Signed, the Sauce Boss">
+</section>
+
+<div id="t-under"><div class="shade" id="t-undershade"></div></div>
+<div id="t-over"><div class="shade" id="t-overshade"></div></div>
+<div id="t-flap" aria-hidden="true"><div class="back"><div class="bkt"></div><div class="shade" id="t-flapshade"></div></div></div>
+</div>
+</div></div>
+</div>
+
 <header id="mast" class="wrap">
   <div class="edline"><span>Vol. IV · No. <span id="issue">1</span></span><span id="today">—</span><span>Price: one napkin (or 12)</span></div>
   <div class="mh1" role="img" aria-label="The Sauce Boss Times">The Sauce Boss Times
@@ -779,7 +848,7 @@ footer a{color:var(--mustard);}
 <!-- FRONT PAGE PHOTO: our own wings (video/hero.mp4, still picture first) -->
 <section class="wrap" id="hero">
   <div class="hv">
-    <div class="hm"><img src="/video/hero.jpg" alt="Wing-O wings in a black bowl, glazed and drizzled with ranch" fetchpriority="high" width="864" height="1080"><video id="hv" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div>
+    <div class="hm"><img src="/video/hero.jpg" alt="Wing-O wings in a black bowl, glazed and drizzled with ranch" loading="lazy" width="864" height="1080"><video id="hv" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div>
     <a class="stamp" id="hs" href="/order#deal"><small>TODAY</small><b>DEAL</b><small></small></a>
     <div id="lead">
       <div class="kicker">Extra! Extra!</div>
@@ -789,7 +858,7 @@ footer a{color:var(--mustard);}
     </div>
   </div>
   <div class="under">
-    <h1 class="tagline">Chicken Wings &amp; Fried Chicken in Regina &amp; Winnipeg</h1>
+    <p class="tagline">Chicken Wings &amp; Fried Chicken in Regina &amp; Winnipeg</p>
     <div class="edline2"><a class="g-rate" href="#proof" aria-label="Rated 4.5 out of 5 on Google, 2,100+ reviews across Google, Uber Eats and DoorDash">★★★★★ <b>4.5</b> ON GOOGLE · 2,100+ REVIEWS ACROSS APPS</a><span>135+ FLAVOURS</span><span>OPEN LATE</span></div>
   </div>
 </section>
@@ -1107,7 +1176,9 @@ fetch('/api/donation').then(function(r){return r.json();}).then(function(d){
   if(c.saveData||/2g/.test(c.effectiveType||'')||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
   function go(){v.src=window.WO_HERO_VIDEO||'/video/hero.mp4';v.addEventListener('playing',function(){v.classList.add('on');},{once:true});var p=v.play();if(p)p.catch(function(){});
     if('IntersectionObserver' in window)new IntersectionObserver(function(e){if(e[0].isIntersecting){var q=v.play();if(q)q.catch(function(){});}else v.pause();}).observe(v);}
-  if(document.readyState==='complete')go();else addEventListener('load',go);
+  /* the film is below the newspaper now, so it loads when you get near it */
+  function near(){if(!('IntersectionObserver' in window))return go();var o=new IntersectionObserver(function(e){if(e[0].isIntersecting){o.disconnect();go();}},{rootMargin:'600px'});o.observe(v);}
+  if(document.readyState==='complete')near();else addEventListener('load',near);
 })();
 
 /* returning customer: show their saved cart on the Order buttons */
