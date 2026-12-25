@@ -3,11 +3,11 @@
 'use strict';
 var $=function(s){return document.querySelector(s)},$$=function(s){return [].slice.call(document.querySelectorAll(s))};
 /* Our own footage, plus two of our own photos brought to life. Each film starts only while its page is showing. */
-var V='/video/times/',FILM=window.TIMES_FILMS||{wings:V+'wings.mp4',fingers:'https://d8j0ntlcm91z4.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/hf_20261225_082849_35d85c19-7240-46ba-97ed-15ba0a76fb64.mp4',burgers:'https://d8j0ntlcm91z4.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/hf_20261225_082850_2ea9236e-6be0-4f84-b23c-1564654e2945.mp4'};
+var V='/video/times/',FILM=window.TIMES_FILMS||{wings:V+'wings.mp4?v=2',fingers:'https://d8j0ntlcm91z4.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/hf_20261225_082849_35d85c19-7240-46ba-97ed-15ba0a76fb64.mp4',burgers:'https://d8j0ntlcm91z4.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/hf_20261225_082850_2ea9236e-6be0-4f84-b23c-1564654e2945.mp4'};
 var HF='https://d2ol7oe51mr4n9.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/';
 /* Front page: one film per store. The photo shows first and stays if the film can't play. */
 var CITY={
- 'albert-st':{f:V+'albert.mp4',a:'Wing-O on Albert St in Regina',at:'50% 45%',k:'Albert St edition',h:'Albert St Smells Amazing Again. Neighbours Getting Hungry',p:'The smell was first noticed around lunch. By supper, people three streets over were asking who is frying and whether there is extra sauce.'},
+ 'albert-st':{f:V+'albert.mp4?v=2',a:'Wing-O on Albert St in Regina',at:'50% 45%',k:'Albert St edition',h:'Albert St Smells Amazing Again. Neighbours Getting Hungry',p:'The smell was first noticed around lunch. By supper, people three streets over were asking who is frying and whether there is extra sauce.'},
  'east-regina':{f:HF+'a04ed02b-db3a-4238-8666-ffc68e7d78b7.mp4',a:'Wing-O on University Park Drive in East Regina',at:'50% 14%',k:'East Regina edition',h:'East Side Has Its Own Wings Now. Nobody Is Driving Across Town',p:'Residents near University Park Drive have run out of excuses. The sign is lit, the walls are covered in old news and the fryer is on.'},
  'winnipeg':{f:HF+'ce689a15-4d7a-4c30-a313-89115e8c13ee.mp4',a:'Wing-O on Dakota St in Winnipeg',at:'50% 10%',k:'Winnipeg edition',h:'Door Opens On Dakota St. The Smell Gets Out First',p:'Witnesses say they only came in to look. They left with nine wings, two sauces and no regrets. The white shirt did not make it.'}};
 /* Keep these in step with DEALS in home.html */
@@ -51,7 +51,7 @@ var fv=$('#t-p1 video'),fi=$('#t-fi'),city='albert-st',thrifty=(navigator.connec
 try{var sv=localStorage.getItem('timesCity')||localStorage.getItem('wingo_store');if(CITY[sv])city=sv}catch(e){}
 function setCity(c,go){city=c;var x=CITY[c];$('#t-fk').textContent=x.k;$('#t-fh').textContent=x.h;$('#t-fp').textContent=x.p;
  $$('#t-ed button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.c===c)});
- fv.classList.remove('ok');var s='/images/front-'+c+'.webp';if(fi.getAttribute('src')!==s)fi.src=s;fi.alt=x.a;fi.style.objectPosition=c==='albert-st'?'50% 22%':x.at;fv.style.objectPosition=x.at;
+ fv.classList.remove('ok');var s='/images/front-'+c+'.webp?v=2';if(fi.getAttribute('src')!==s)fi.src=s;fi.alt=x.a;fi.style.objectPosition=c==='albert-st'?'50% 22%':x.at;fv.style.objectPosition=x.at;
  if(go)front()}
 function front(){if(calm||thrifty)return;if(fv.getAttribute('src')!==CITY[city].f)fv.src=CITY[city].f;if(fv.paused)play(fv)}
 $$('#t-ed button').forEach(function(b){b.onclick=function(){try{localStorage.setItem('timesCity',b.dataset.c)}catch(e){}setCity(b.dataset.c,1);cover()}});
@@ -60,7 +60,7 @@ setCity(city);
 /* 4. Real sauce. To add a flavour: film it, drop the file in /video/times (or give a full link) and add a line here. */
 var SAUCE=[['squeeze','Squeeze','The big squeeze','No measuring cup. We just know.'],[HF+'152e0bdc-320b-48d2-8a05-eb6d225df3bf.mp4','Toss','The toss','Nobody leaves the bowl dry.'],['drizzle','Drizzle','The extra drizzle','Because one coat is a suggestion.']];
 var tv=$('#t-sv video'),sauce=1;
-function setSauce(i){sauce=i;var x=SAUCE[i];$('#t-sn').textContent=x[2];$('#t-sd').textContent=x[3];$$('#t-st button').forEach(function(b,j){b.setAttribute('aria-pressed',j===i)});tv.classList.remove('ok');tv.src=x[0].indexOf('http')?V+x[0]+'.mp4':x[0];play(tv)}
+function setSauce(i){sauce=i;var x=SAUCE[i];$('#t-sn').textContent=x[2];$('#t-sd').textContent=x[3];$$('#t-st button').forEach(function(b,j){b.setAttribute('aria-pressed',j===i)});tv.classList.remove('ok');tv.src=x[0].indexOf('http')?V+x[0]+'.mp4?v=2':x[0];play(tv)}
 function play(v){var r=v.play();if(r&&r.catch)r.catch(function(){})}
 $('#t-st').innerHTML=SAUCE.map(function(x){return '<button>'+x[1]+'</button>'}).join('');
 $$('#t-st button').forEach(function(b,i){b.onclick=function(){setSauce(i)}});
