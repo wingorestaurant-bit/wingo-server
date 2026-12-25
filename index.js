@@ -280,11 +280,11 @@ function publicCard(member) {
     rewardCode: free > 0 ? 'SAUCY-' + last4 : null,
     referralCode: member.referralCode || null,
     referralCount: member.referralCount || 0,
-    history: (member.history || []).map(h => ({ orderNum: h.orderNum, date: h.date, stamp: h.stamp, referral: !!h.referral, redeemed: !!h.redeemed }))
+    history: (member.history || []).map(h => ({ orderNum: h.orderNum, date: h.date, stamp: h.stamp, referral: !!h.referral, redeemed: !!h.redeemed, loc: h.loc || null }))
   };
 }
 
-async function autoAddStamp(phone, orderNum, customerName) {
+async function autoAddStamp(phone, orderNum, customerName, loc) {
   if (!phone || !orderNum) return null;
   const cleanPhone = loyaltyPhone(phone);
   try {
@@ -302,7 +302,8 @@ async function autoAddStamp(phone, orderNum, customerName) {
     const finalStamps = gotFree ? 0 : newStamps;
     const newFreeEarned = gotFree ? (member.freeEarned || 0) + 1 : (member.freeEarned || 0);
     const newHistory = [
-      { orderNum, date: new Date().toLocaleDateString('en-CA'), stamp: newTotalOrders, auto: true },
+      // The store's own date, so an evening order isn't stamped with tomorrow's. loc is inked on the stamp card.
+      { orderNum, date: new Date().toLocaleDateString('en-CA', { timeZone: loc === 'winnipeg' ? 'Etc/GMT+5' : 'America/Regina' }), stamp: newTotalOrders, auto: true, ...(loc ? { loc } : {}) },
       ...(member.history || [])
     ].slice(0, 50);
     await database.collection('loyalty').updateOne(
@@ -1338,7 +1339,7 @@ app.post('/api/orders', async (req, res) => {
     `<p>Order <b>${escHtml(orderNum)}</b> (${escHtml(customer.firstName)}, <a href="tel:${escHtml(customer.phone)}">${escHtml(customer.phone)}</a>) could not be saved to the database, so it won't show on the kitchen screen, in Customers or on the loyalty card.</p>
      <p>${cloverSuccess ? 'It <b>did</b> reach Clover, so the store has it.' : 'It also did <b>not</b> reach Clover. See the other alert.'}</p>`);
 
-  const stampResult = await autoAddStamp(customer.phone, orderNum, customer.firstName);
+  const stampResult = await autoAddStamp(customer.phone, orderNum, customer.firstName, locationId);
   // Ticked "Text me Wing-O deals" at checkout (unticked by default): their own consent, recorded with time and IP
   if (req.body.smsOptIn === true && SMS) SMS.optIn({ phone: customer.phone, name: customer.firstName, store: locationId, source: 'checkout', ip: clientIp(req) }).catch(e => console.warn('SMS opt-in failed:', e.message));
   if (req.body.whatsappOptIn === true && WHATSAPP) WHATSAPP.optIn({ phone: customer.phone, name: [customer.firstName, customer.lastName].filter(Boolean).join(' '), store: locationId, source: 'checkout', ip: clientIp(req) }).catch(e => console.warn('WhatsApp opt-in failed:', e.message));
