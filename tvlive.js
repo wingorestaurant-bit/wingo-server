@@ -314,15 +314,18 @@ module.exports = function setupTvLive(ctx) {
       tomorrow: n && n.h ? { day: n.d || '', headline: n.h } : null };
   }
 
-  // The Christmas film (tree and lit-up Wing-O sign), on every TV through Boxing Day, with that store's hours
+  // The Christmas film (tree and lit-up Wing-O sign) until the end of Christmas Day, then the New Year film
+  // (fireworks over Regina and Winnipeg, drawn by public/newyear-tv.js) until Jan 3, with that store's hours
   // for the days still to come (public/holiday-hours.js). Comes back halfway through the loop.
   const XMAS_FILM = 'https://d2ol7oe51mr4n9.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/50aeb1f6-d928-436a-b310-2807ce27df94.mp4';
-  function xmasFilm(loc) {
+  const NY_FILM = 'https://d2ol7oe51mr4n9.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/03a749a8-94ba-49ea-a891-923caf0abdea.mp4';
+  function holidayFilm(loc) {
     const today = storeLocalNow(loc).date;
-    if (today < '2026-12-24' || today > '2026-12-26') return null;
+    if (today < '2026-12-24' || today > '2027-01-03') return null;
     const hr = h => `${h % 12 || 12}${h < 12 ? ' AM' : ' PM'}`;
     const hours = [['2026-12-24', 'Christmas Eve'], ['2026-12-25', 'Christmas Day'], ['2026-12-26', 'Boxing Day'], ['2027-01-01', 'New Year\'s Day']]
       .filter(([d]) => d >= today).map(([d, name]) => { const h = HOLIDAYS.forKey(d, undefined, loc); return h === undefined ? null : [d === today ? 'Today' : name, h ? `${hr(h[0]).replace(/ PM$/, h[1] >= 12 ? '' : ' PM')} – ${hr(h[1])}` : 'Closed']; }).filter(Boolean).slice(0, 3);
+    if (today > '2026-12-25') return { id: 'auto-nyfilm', kind: 'nyfilm', type: 'video', url: NY_FILM, seconds: 19, laps: 2, priority: true, hours };
     return { id: 'auto-xmasfilm', kind: 'xmasfilm', type: 'video', url: XMAS_FILM, seconds: 15, priority: true, hours };
   }
 
@@ -356,7 +359,7 @@ module.exports = function setupTvLive(ctx) {
     if (j99) out.slides.push({ id: 'auto-jets99', kind: 'special', seconds: 15, priority: true, day: 'Jets game', stamp: 'GAME',
       headline: 'Jets game night', text: 'Dine-in & takeout at Dakota St. Min 10 wings per flavour. Order ahead at wingorestaurants.com.',
       big: ['99¢', 'WINGS'], img: '/images/wings-flying.jpg', qr: `/images/tv-qr-${loc}.svg`, tomorrow: null });
-    const film = xmasFilm(loc);
+    const film = holidayFilm(loc);
     if (film) out.slides.push(film);
     if (sp) out.slides.push(sp);
     const w = weather[loc];

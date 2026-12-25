@@ -25,19 +25,27 @@
 // Ordering page: a holiday strip with the garland, countdown and gift card
 //   offer, snow, and a Santa hat on the logo.
 //
-// SEASON: Nov 24 – Dec 25 (TV menu board: Dec 31), Regina time. newyear.js takes over on Dec 26.
+// SEASON: Nov 24 – Dec 25 on the store's own clock (Regina time until a Winnipeg store is picked).
+// On Dec 26 newyear.js takes over on the website and newyear-tv.js on the store TVs.
 // Preview any day with ?xmas=1, force off with ?xmas=0.
 // The ❄ button turns snow and motion off; the choice is remembered.
 // ═══════════════════════════════════════════════════════════════════
 (function () {
   'use strict';
 
-  var SEASON_START = 1124, SEASON_END = 1231;   // MMDD, inclusive
+  var SEASON_START = 1124, SEASON_END = 1225;   // MMDD, inclusive
   var PREF_KEY = 'wingo_xmas_off';
 
+  // Winnipeg is an hour ahead of Regina
+  function zone() {
+    try {
+      var id = /^\/tv(\.html)?$/.test(location.pathname) ? new URLSearchParams(location.search).get('loc') || localStorage.getItem('wingo_tv_loc') : localStorage.getItem('wingo_store');
+      return id === 'winnipeg' ? 'Etc/GMT+5' : 'America/Regina';
+    } catch (e) { return 'America/Regina'; }
+  }
   function regina() {
     try {
-      var p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Regina', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
+      var p = new Intl.DateTimeFormat('en-CA', { timeZone: zone(), year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
       var o = {}; p.forEach(function (x) { o[x.type] = +x.value; });
       if (o.month && o.day) return { y: o.year, m: o.month, d: o.day };
     } catch (e) {}
@@ -47,11 +55,9 @@
   var force = null;
   try { force = new URLSearchParams(location.search).get('xmas'); } catch (e) {}
   if (force === '0') return;
-  // From Dec 26 newyear.js decorates the home and ordering pages; the TV menu board keeps this theme to Dec 31
   var NY = null; try { NY = new URLSearchParams(location.search).get('newyear'); } catch (e) {}
   if (NY && NY !== '0') return;
-  var LAST = /^\/tv(\.html)?$/.test(location.pathname) ? SEASON_END : 1225;
-  if (force !== '1' && (MD < SEASON_START || MD > LAST)) return;
+  if (force !== '1' && (MD < SEASON_START || MD > SEASON_END)) return;
 
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); v ? localStorage.setItem(k, v === true ? '1' : v) : localStorage.removeItem(k); } catch (e) { return null; } }
   var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
