@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Sauce Boss Times (preview)</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#2a1c12">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@500;700&family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Special+Elite&family=UnifrakturCook:wght@700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#efe5cf;--ink:#1b1512;--ink2:#51453b;--red:#d3150a;--mustard:#ffc23c;--bar:62px}
+*{box-sizing:border-box;margin:0}
+html{background:#2a1c12}
+body{color:var(--ink);font:400 15px/1.4 "Source Serif 4",Georgia,serif;-webkit-text-size-adjust:100%}
+a{color:inherit}button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #1467c8;outline-offset:2px}
+
+/* The table the paper lies on, and the stage that stays put while you scroll */
+#track{position:relative}
+#stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:radial-gradient(120% 90% at 30% 10%,#5b3d26,#2a1c12 75%)}
+#book{position:absolute;inset:0;margin:auto;max-width:760px}
+
+/* One newspaper page */
+.pg{position:absolute;inset:0;visibility:hidden;background-color:var(--paper);display:flex;flex-direction:column;
+  padding:max(12px,env(safe-area-inset-top)) 18px calc(var(--bar) + 12px + env(safe-area-inset-bottom));overflow:hidden}
+.pg.on{visibility:visible}
+/* newsprint: grain, a soft centre crease and darker edges */
+.pg:after,.back:after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;z-index:6;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .27 0 0 0 0 .17 0 0 0 .55 -.12'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.42'/%3E%3C/svg%3E"),
+  linear-gradient(180deg,transparent 49.4%,#6b513022 49.9%,transparent 50.6%),
+  linear-gradient(90deg,#4a321a4d,transparent 7%,transparent 95%,#4a321a26)}
+.dark{background-color:#17110e;color:#f3e8d2}
+
+/* The page being turned: the flap is the back of the paper */
+#flap{position:absolute;inset:0;visibility:hidden;z-index:60;pointer-events:none;filter:drop-shadow(0 6px 16px #1a0e05a6)}
+#flap .back{position:absolute;inset:0;transform-origin:0 0;background-color:#e6dabf;overflow:hidden}
+.back .ghost{position:absolute;inset:0;opacity:.17;padding:22px 20px;columns:3;column-gap:16px;font:400 11px/1.35 "Source Serif 4",serif;overflow:hidden}
+.back .ghost b{display:block;font:900 30px/1 "Playfair Display",serif;margin:0 0 10px;column-span:all}
+.shade{position:absolute;left:0;top:0;width:3000px;height:4400px;transform-origin:0 50%;pointer-events:none;z-index:7}
+#flapshade{background:linear-gradient(90deg,#3a26128c 0,#5a40221f 12px,#fff9 30px,#fff3 56px,#5a402233 130px,#3a261214 260px,#3a26124d 700px)}
+#under{position:absolute;inset:0;overflow:hidden;visibility:hidden;z-index:40;pointer-events:none}
+#undershade{background:linear-gradient(90deg,#140a03b3 0,#140a0359 38px,#140a0324 110px,transparent 230px)}
+#over{position:absolute;inset:0;overflow:hidden;visibility:hidden;z-index:55;pointer-events:none}
+#overshade{background:linear-gradient(90deg,#140a0361 0,#140a0321 40px,transparent 120px);transform-origin:0 50%}
+
+/* Type */
+.fol{display:flex;justify-content:space-between;gap:10px;font:400 11px/1.2 "Special Elite",monospace;border-bottom:1.5px solid;padding-bottom:6px;white-space:nowrap}
+.mast{font:700 clamp(30px,min(9.7vw,7.2svh),84px)/1 UnifrakturCook,serif;text-align:center;padding:10px 0 9px;border-bottom:4px double;white-space:nowrap}
+.sec{font:900 clamp(34px,min(11vw,6.6svh),76px)/.98 "Playfair Display",serif;letter-spacing:-.02em;margin:12px 0 4px}
+.dek{font-style:italic;color:var(--ink2);margin-bottom:10px}.dark .dek{color:#cbbd9f}
+.kick{font:700 12px/1.2 Oswald,sans-serif;color:var(--red);margin-bottom:5px}
+.hed{font:900 clamp(26px,min(8.3vw,4.9svh),58px)/1.02 "Playfair Display",serif;letter-spacing:-.015em;text-wrap:balance}
+.live{position:relative;overflow:hidden;background:#cdbf9f;border:1.5px solid var(--ink)}
+.live video,.live img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.live video{opacity:0;transition:opacity .5s}.live video.ok{opacity:1}
+/* halftone dots so the film sits in the paper like a printed photo */
+.live:after{content:"";position:absolute;inset:0;background:radial-gradient(circle,#2a1c1238 .7px,transparent 1px) 0 0/3px 3px;mix-blend-mode:multiply;pointer-events:none}
+.grow{flex:1 1 0;min-height:0}
+.tabs{display:flex;gap:6px}.tabs button{flex:1;min-height:44px;background:none;border:1.5px solid;font:700 14px/1 Oswald,sans-serif;padding:0 4px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}.dark .tabs button[aria-pressed=true]{background:var(--mustard);color:#17110e;border-color:var(--mustard)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;background:var(--red);color:#fff;font:700 17px/1 Oswald,sans-serif;text-decoration:none;border:0}
+
+/* 1 front */
+#p1 .live{margin:10px 0 10px}#p1 .tabs{position:absolute;left:0;bottom:0;z-index:3;gap:0}#p1 .tabs button{padding:0 12px;border-width:1.5px 1.5px 0 0}
+#p1 .tabs button{background:#efe5cfe6;border-color:var(--ink)}#p1 .tabs button[aria-pressed=true]{background:var(--ink)}
+#p1 .cols{margin-top:7px;font-size:14px;line-height:1.36}
+.turn{position:absolute;right:0;bottom:0;font:400 12px/1 "Special Elite",monospace;z-index:8;background:var(--paper);padding:9px 8px 6px 9px}
+/* 2 receipt */
+#p2{background-color:#6d4526;color:var(--ink)}#p2 .fol,#p2 .sec{color:#f7ecd6}
+/* the printer: the receipt is fed out of the slot a line at a time */
+#feed{position:relative;flex:1 1 0;min-height:0;margin:9px -6px 0;overflow:hidden}
+#slot{position:absolute;left:0;right:0;top:0;height:15px;border-radius:8px;background:linear-gradient(#111,#3a332d 45%,#0b0a09);box-shadow:0 5px 9px #0008;z-index:3}
+#rcfit{transform-origin:50% 0;padding-top:7px}
+#rc{position:relative;width:min(91%,410px);margin:0 auto;background:#f8f6f1;padding:26px 24px 10px;box-shadow:0 12px 26px #1a0b0280;font:400 17px/1 "Special Elite",monospace;display:flex;flex-direction:column;
+  -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%;mask:conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) top/14px 51% repeat-x,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/14px 51% repeat-x}
+#rc img{width:132px;display:block;margin:0 auto 8px}#rc .c{text-align:center}
+#rc hr{border:0;border-top:2px solid #333;margin:12px 0 5px}#rc p{display:flex;justify-content:space-between;gap:12px;padding:10px 0}
+#rc .tot{display:flex;align-items:flex-end;justify-content:space-between;font:400 36px/1 "Bebas Neue",sans-serif;margin-top:8px}
+#rc .tot b{font:400 90px/.82 "Bebas Neue",sans-serif;color:var(--red)}
+#rc .day{font:400 50px/1 "Bebas Neue",sans-serif;text-align:center;margin:12px 0 5px}
+#tear{width:100%;margin-top:9px;flex:none}
+#week{display:flex;gap:4px;margin-top:8px;flex:none}#week button{flex:1;min-height:44px;background:#f7ecd61f;border:1.5px solid #f7ecd680;color:#f7ecd6;font:700 13px/1 Oswald,sans-serif;padding:0}
+#week button[aria-pressed=true]{background:var(--mustard);color:var(--ink);border-color:var(--mustard)}
+/* 3 menu */
+.menu{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1.5fr 1fr 1fr 1fr;gap:8px}
+.menu a{position:relative;text-decoration:none;color:#fff;overflow:hidden;border:1.5px solid var(--ink)}.menu a.big{grid-column:1/-1}
+.menu a .live{position:absolute;inset:0;border:0}
+.menu span{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:26px 10px 8px;background:linear-gradient(#0000,#120a05d9);display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.menu b{font:400 clamp(19px,2.9svh,30px)/1 "Bebas Neue",sans-serif}.menu i{font:italic 400 13px/1 "Source Serif 4",serif;white-space:nowrap}
+/* 4 sauce */
+#p4 .live{border-color:#f3e8d255;margin:2px 0 10px}#p4 .tabs{margin-bottom:11px}#p4 .nm{font:900 clamp(28px,4.6svh,46px)/1 "Playfair Display",serif}
+/* 5 sport */
+#p5 .n{font:900 clamp(110px,min(40vw,21svh),260px)/.84 "Playfair Display",serif;color:var(--red);letter-spacing:-.05em;font-variant-numeric:lining-nums}
+.score{display:grid;grid-template-columns:auto 1fr auto;gap:9px 10px;align-items:center;margin:12px 0;font:700 15px/1 Oswald,sans-serif}.score div{height:20px;background:var(--ink)}
+.stars{display:grid;grid-template-columns:repeat(3,1fr);border-block:1.5px solid;margin-top:auto}.stars a{padding:12px 4px;text-align:center;text-decoration:none;font-size:13px}.stars a+a{border-left:1px solid}
+.stars b{font-variant-numeric:lining-nums;display:block;font:900 32px/1 "Playfair Display",serif;color:var(--red)}
+/* 6 your own front page */
+#cv{display:block;margin:4px auto 10px;min-height:0;flex:1 1 0;max-width:100%;object-fit:contain;filter:drop-shadow(0 8px 14px #1a0b0266)}
+#p6 .row{display:flex;gap:7px;margin-bottom:7px}#p6 input[type=text]{flex:1;min-width:0;height:46px;border:1.5px solid var(--ink);border-radius:0;background:#fffaf0;color:var(--ink);font:600 17px/1 "Source Serif 4",serif;padding:0 12px}
+#p6 label.ph{display:flex;align-items:center;height:46px;padding:0 14px;border:1.5px solid;font:700 14px/1 Oswald,sans-serif;cursor:pointer}#p6 label.ph input{position:absolute;opacity:0;width:1px;height:1px}#p6 label.ph:focus-within{outline:3px solid #1467c8;outline-offset:2px}
+#p6 .tabs{margin-bottom:8px}#p6 .tabs button{font-size:13px}#p6 .btn{width:100%}
+/* a greasy print wherever you touch the paper */
+.fp{position:absolute;width:58px;height:79px;margin:-40px 0 0 -29px;pointer-events:none;z-index:7;background:center/contain no-repeat}
+/* 7 back page */
+.ad{border:1.5px solid;padding:11px 12px;margin-top:9px}.ad h3{font:900 21px/1.05 "Playfair Display",serif}.ad p{font-size:14px;margin:3px 0 8px}
+.ad div{display:flex;gap:7px}.ad div a{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;border:1.5px solid;text-decoration:none;font:700 14px/1 Oswald,sans-serif}.ad div a:first-child{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.sig{height:54px;align-self:flex-end;margin-top:auto}
+/* order bar */
+#bar{position:absolute;left:0;right:0;bottom:0;z-index:90;height:calc(var(--bar) + env(safe-area-inset-bottom));padding:7px 14px calc(7px + env(safe-area-inset-bottom));background:var(--paper);border-top:2px solid var(--ink);display:flex;align-items:center;justify-content:space-between;gap:14px}
+#bar span{font:400 12px/1.25 "Special Elite",monospace}#bar .btn{flex:0 1 210px}
+@media (max-height:640px){.sec{margin:7px 0 2px}.dek{margin-bottom:6px}#p1 .cols{display:none}.ad p{margin:1px 0 5px}.ad{padding:7px 10px;margin-top:6px}.sig{display:none}#p5 .live{display:none}#p5 .n{font-size:28svh}.ad p{display:none}.ad h3{margin-bottom:5px}}
+@media (min-width:761px){.pg{padding-left:34px;padding-right:34px}#p1 .cols{columns:2;column-gap:22px}}
+/* people who ask their phone for less motion get plain pages, no folding and no film */
+.calm #stage{position:static;height:auto;overflow:visible}.calm #book{position:static}.calm .pg{position:relative;visibility:visible;height:100svh;margin:0 auto 14px;inset:auto}
+.calm #flap,.calm #under,.calm #over,.calm .turn{display:none}.calm #bar{position:fixed}
+</style>
+</head>
+<body>
+<div id="track"><div id="stage"><main id="book">
+
+<section class="pg" id="p1" aria-label="Front page">
+  <div class="fol"><span id="date"></span><span>Regina &amp; Winnipeg</span><span>Free, extra sauce</span></div>
+  <h1 class="mast">The Sauce Boss Times</h1>
+  <div class="live grow" data-film="front"><video muted playsinline loop preload="auto" aria-label="Our own stores in Regina and Winnipeg"></video>
+    <div class="tabs" id="ed"><button aria-pressed="true" data-c="regina">Regina</button><button aria-pressed="false" data-c="winnipeg">Winnipeg</button></div><div class="turn">Scroll to turn the page</div></div>
+  <div class="kick" id="fk"></div><h2 class="hed" id="fh"></h2><p class="cols" id="fp"></p>
+</section>
+
+<section class="pg" id="p2" aria-label="Deals">
+  <div class="fol"><span>Page 2</span><span>The Deals</span></div>
+  <h2 class="sec">Today's receipt</h2>
+  <div id="feed"><div id="slot"></div><div id="rcfit"><div id="rc" aria-live="polite"></div></div></div>
+  <a class="btn" id="tear" href="/order#deal"></a>
+  <div id="week"></div>
+</section>
+
+<section class="pg" id="p3" aria-label="Menu">
+  <div class="fol"><span>Page 3</span><span>The Food Section</span></div>
+  <h2 class="sec">Still hot</h2><p class="dek">Tap a photo to order it.</p>
+  <div class="menu grow" id="menu"></div>
+</section>
+
+<section class="pg dark" id="p4" aria-label="Sauces">
+  <div class="fol"><span>Page 4</span><span>Sauce Desk</span></div>
+  <h2 class="sec">The real sauce</h2>
+  <div class="live grow" id="sv"><video muted playsinline loop preload="none" aria-label="Our own wings being sauced"></video></div>
+  <div class="tabs" id="st"></div>
+  <div class="nm" id="sn"></div><p class="dek" id="sd"></p>
+  <a class="btn" href="/order#cat-wings">Pick from 135+ flavours</a>
+</section>
+
+<section class="pg" id="p5" aria-label="Sports">
+  <div class="fol"><span>Page 5</span><span>Sports</span></div>
+  <h2 class="sec">One person ate</h2><div class="n">96</div><p class="dek" style="margin:10px 0 0">wings in one sitting. Regina holds the record. Winnipeg, we're waiting.</p>
+  <div class="score"><span>Regina</span><div></div><span>96</span><span>Winnipeg</span><div style="width:54%"></div><span>52</span></div>
+  <div class="live grow"><img src="/images/food/flames.jpg" alt="A tower of saucy wings"></div>
+  <p style="margin:9px 0 10px">All you can eat is every Tuesday, 5 to 10 PM, $28.99 a person, dine-in.</p>
+  <div class="stars"><a href="/regina-albert-st"><b>4.5</b>Albert St</a><a href="/regina-east"><b>4.6</b>East Regina</a><a href="/winnipeg"><b>4.9</b>Winnipeg</a></div>
+</section>
+
+<section class="pg" id="p6" aria-label="Make your own front page">
+  <div class="fol"><span>Page 6</span><span>You, Famous</span></div>
+  <h2 class="sec">Make the news</h2>
+  <canvas id="cv" width="1080" height="1920" role="img" aria-label="Your own newspaper front page"></canvas>
+  <div class="row"><input type="text" id="nm" maxlength="14" placeholder="Your first name" aria-label="Your first name" autocomplete="given-name" enterkeyhint="done"><label class="ph">Add a photo<input type="file" id="ph" accept="image/*"></label></div>
+  <div class="tabs" id="or"></div>
+  <button class="btn" id="share">Share my front page</button>
+</section>
+
+<section class="pg" id="p7" aria-label="Classifieds">
+  <div class="fol"><span>Back page</span><span>Classifieds</span></div>
+  <h2 class="sec">Find a Wing-O</h2>
+  <div id="ads"></div>
+  <div class="ad" style="background:var(--mustard)"><h3>Wanted: one new city</h3><p>Own a Wing-O. Must love sauce.</p><div><a href="/order#franchise">Ask about a franchise</a></div></div>
+  <img class="sig" src="/images/sig-clean.png" alt="Signed, the Sauce Boss">
+</section>
+
+<div id="under"><div class="shade" id="undershade"></div></div>
+<div id="over"><div class="shade" id="overshade"></div></div>
+<div id="flap" aria-hidden="true"><div class="back"><div class="ghost"></div><div class="shade" id="flapshade"></div></div></div>
+</main>
+<div id="bar"><span id="now"></span><a class="btn" href="/order">Order now</a></div>
+</div></div>
+
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)},$$=function(s){return [].slice.call(document.querySelectorAll(s))};
+/* Our own footage, plus two of our own photos brought to life. Each film starts only while its page is showing. */
+var V='/video/times/',FILM=window.TIMES_FILMS||{front:V+'front.mp4',wings:V+'wings.mp4',fingers:'https://d8j0ntlcm91z4.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/hf_20261225_082849_35d85c19-7240-46ba-97ed-15ba0a76fb64.mp4',burgers:'https://d8j0ntlcm91z4.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/hf_20261225_082850_2ea9236e-6be0-4f84-b23c-1564654e2945.mp4'};
+var CITY={
+ regina:{t:[0,7],k:'Regina edition',h:'Albert St Smells Amazing Again. Neighbours Getting Hungry',p:'The smell was first noticed around lunch. By supper, people three streets over were asking who is frying and whether there is extra sauce.'},
+ winnipeg:{t:[7.2,12],k:'Winnipeg edition',h:'Door Opens On Dakota St. The Smell Gets Out First',p:'Witnesses say they only came in to look. They left with nine wings, two sauces and no regrets. The white shirt did not make it.'}};
+var DEALS=[
+ ['Sunday','89¢','each',[['Wings','lost count'],['Flavours','135+'],['Dishes to wash','0'],['Regrets','white shirt']],'All day. Every flavour.'],
+ ['Monday','50%','off 2nd',[['Bones','0'],['Boneless orders','2'],['Second one','half price'],['Mondays fixed','1']],'Boneless Monday.'],
+ ['Tuesday','$28.99','all you can eat',[['Wings','no limit'],['The record','96'],['Hours','5 to 10 PM'],['Belt','loosened']],'Dine-in only.'],
+ ['Wednesday','50%','off 2nd',[['Rib orders','2'],['Second one','half price'],['Napkins','not enough'],['Shame','none']],'Rib night.'],
+ ['Thursday','50%','off 2nd',[['Wing orders','2'],['Second one','half price'],['Friends invited','optional'],['Leftovers','lol']],'Wing night.'],
+ ['Friday','$30','total',[['Wings','27'],['Flavours','3'],['Napkins','not enough'],['Sharing','debatable']],'Pickup and dine-in.'],
+ ['Saturday','$20','total',[['Burgers','2'],['Fries','yes'],['Drinks','not included'],['Plans tonight','this']],'2 for $20.']];
+var MENU=[['wings','Wings','$7.99','wings'],['chickenfingers','Chicken fingers','$7.99','fingers'],['burgers','Burgers','$15.99','burgers'],['boneless','Boneless','$7.99'],['ribs','Ribs','$7.99'],['loaded','Loaded','$8.99'],['platters','Platters','$29.99']];
+var STORES=[['Albert St, Regina','#3 155 Albert St N','639-997-0553','albert-st'],['East Regina','534 University Park Dr','306-522-2114','east-regina'],['Winnipeg','1530 Dakota St, Unit 4001','204-255-4055','winnipeg']];
+
+var now=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Regina'})),dow=now.getDay();
+$('#date').textContent=now.toLocaleDateString('en-CA',{month:'long',day:'numeric',year:'numeric'});
+$('#now').innerHTML=DEALS[dow][0]+'<br>'+DEALS[dow][4];
+/* 2. Today's deal prints out, then tears off into the order page */
+var calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches,rc=$('#rc'),tear=$('#tear'),day=dow;
+function receipt(i,print){var d=DEALS[i];day=i;
+ rc.innerHTML='<img src="/images/wingo-logo-wide.png" width="132" height="70" alt="Wing-O"><div class="c">Table for whoever shows up</div><hr>'+d[3].map(function(r){return '<p><span>'+r[0]+'</span><span>'+r[1]+'</span></p>'}).join('')+
+ '<hr><div class="tot"><span>'+d[2]+'</span><b'+(d[1].length>4?' style="font-size:66px"':'')+'>'+d[1]+'</b></div><div class="day">Every '+d[0]+'</div><div class="c" style="padding-bottom:18px">'+d[4]+' Plus tax.</div>';
+ $$('#week button').forEach(function(b,j){b.setAttribute('aria-pressed',j===i)});
+ tear.textContent=i===dow?'Tear it off and order':'See the menu for '+d[0];tear.href=i===dow?'/order#deal':'/order';
+ fit();if(print)feed()}
+function fit(){var f=$('#feed'),k=Math.min(1.12,(f.clientHeight-12)/(rc.offsetHeight+7));$('#rcfit').style.transform='scale('+Math.max(.5,k)+')'}
+function feed(){if(calm||!rc.animate)return;var h=rc.offsetHeight+30,n=17,k=[],y=1;
+ for(var j=0;j<=n;j++){k.push({transform:'translateY('+(-h*y)+'px)',offset:j/n*.999,easing:'steps(1,end)'});y=Math.max(0,1-(j+1)/n-(j%5===2?.012:0))}
+ k.push({transform:'translateY(3px)',offset:.9995},{transform:'none',offset:1});rc.animate(k,{duration:1500})}
+tear.onclick=function(e){if(calm||!rc.animate||e.metaKey||e.ctrlKey)return;e.preventDefault();var to=tear.href;if(navigator.vibrate)try{navigator.vibrate([8,30,14])}catch(x){}
+ rc.animate([{transform:'none'},{transform:'translateY(5px) rotate(2.4deg)',offset:.22,easing:'cubic-bezier(.5,0,1,.6)'},{transform:'translate(26px,'+(H||800)+'px) rotate(17deg)'}],{duration:620,fill:'forwards'});
+ $('#feed').style.overflow='visible';setTimeout(function(){location.href=to},520)};
+addEventListener('pageshow',function(e){if(e.persisted){rc.getAnimations().forEach(function(a){a.cancel()});$('#feed').style.overflow=''}});
+$('#week').innerHTML=DEALS.map(function(d){return '<button>'+d[0].slice(0,3)+'</button>'}).join('');
+$$('#week button').forEach(function(b,i){b.onclick=function(){receipt(i,1)}});receipt(dow);
+$('#menu').innerHTML=MENU.map(function(m,i){return '<a href="/order#cat-'+m[0]+'"'+(i?'':' class="big"')+'><div class="live"'+(m[3]?' data-film="'+m[3]+'"':'')+'><img src="/images/food/'+m[0]+'.jpg" alt="">'+(m[3]?'<video muted playsinline loop preload="none" aria-hidden="true"></video>':'')+'</div><span><b>'+m[1]+'</b><i>from '+m[2]+'</i></span></a>'}).join('');
+$('#ads').innerHTML=STORES.map(function(s){return '<div class="ad"><h3>'+s[0]+'</h3><p>'+s[1]+'</p><div><a href="/order?store='+s[3]+'">Order here</a><a href="tel:+1'+s[2].replace(/-/g,'')+'">'+s[2]+'</a></div></div>'}).join('');
+$('.ghost').innerHTML='<b>More saucy news inside</b>'+new Array(34).join('Local wings were seen leaving the kitchen at speed. A man in Regina ordered nine and shared none. Staff say the ranch is holding steady. ');
+
+/* Front page: both stores are in one film, each looping over its own part */
+var fv=$('#p1 video'),city='regina';
+try{var sv=localStorage.getItem('timesCity');if(CITY[sv])city=sv}catch(e){}
+function setCity(c){city=c;var x=CITY[c];$('#fk').textContent=x.k;$('#fh').textContent=x.h;$('#fp').textContent=x.p;
+ $$('#ed button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.c===c)});try{fv.currentTime=x.t[0]}catch(e){}}
+$$('#ed button').forEach(function(b){b.onclick=function(){try{localStorage.setItem('timesCity',b.dataset.c)}catch(e){}setCity(b.dataset.c);cover()}});
+fv.addEventListener('loadedmetadata',function(){fv.currentTime=CITY[city].t[0]});
+function lap(){var t=CITY[city].t;if(!fv.seeking&&(fv.currentTime>=t[1]||fv.currentTime<t[0]-.4))fv.currentTime=t[0]}
+fv.addEventListener('timeupdate',lap);
+setCity(city);
+
+/* 4. Real sauce. To add a flavour: film it, drop the file in /video/times and add a line here. */
+var SAUCE=[['squeeze','Squeeze','The big squeeze','No measuring cup. We just know.'],['toss','Toss','The toss','Nobody leaves the bowl dry.'],['drizzle','Drizzle','The extra drizzle','Because one coat is a suggestion.']];
+var tv=$('#sv video'),sauce=2;
+function setSauce(i){sauce=i;var x=SAUCE[i];$('#sn').textContent=x[2];$('#sd').textContent=x[3];$$('#st button').forEach(function(b,j){b.setAttribute('aria-pressed',j===i)});tv.classList.remove('ok');tv.src=V+x[0]+'.mp4';play(tv)}
+function play(v){var r=v.play();if(r&&r.catch)r.catch(function(){})}
+$('#st').innerHTML=SAUCE.map(function(x){return '<button>'+x[1]+'</button>'}).join('');
+$$('#st button').forEach(function(b,i){b.onclick=function(){setSauce(i)}});
+
+/* 3. The customer's own front page, drawn on their phone. The photo never leaves it. */
+var cv=$('#cv'),cx=cv.getContext('2d'),nm=$('#nm'),pic=null,order=0;
+var ORDER=[['27 wings','flames',function(n){return n+' Orders 27 Wings. Shares None'},'“They were for everyone,” says no one who was there.'],
+ ['9 wings','wings',function(n){return n+' Orders Nine Wings. Should Have Got 27'},'Experts call it “a brave but short lunch.”'],
+ ['Burger','burgers',function(n){return n+' Fights A Burger And Wins'},'The burger lasted under four minutes.'],
+ ['Eat it all','boneless',function(n){return n+' Eyes The 96 Wing Record. Kitchen Nervous'},'Extra napkins have been called in.']];
+var LOAD={};
+function photo(k,cb){if(LOAD[k]&&LOAD[k].naturalWidth)return cb(LOAD[k]);var im=LOAD[k]=new Image();im.onload=function(){cb(im)};im.src='/images/food/'+k+'.jpg'}
+var logo=new Image();logo.onload=function(){cover()};logo.src='/images/wingo-logo-wide.png';
+function lines(t,w){var o=[],l='';t.split(' ').forEach(function(x){var y=l?l+' '+x:x;if(cx.measureText(y).width>w&&l){o.push(l);l=x}else l=y});o.push(l);return o}
+function cover(){photo(ORDER[order][1],function(stock){
+ var im=pic||stock,o=ORDER[order],n=nm.value.trim().replace(/\s+/g,' ')||'Local Hero',W=1080,X=70,w=W-140,ink='#1b1512';n=n.charAt(0).toUpperCase()+n.slice(1);
+ cx.fillStyle='#efe5cf';cx.fillRect(0,0,W,1920);cx.fillStyle=ink;cx.textAlign='center';cx.textBaseline='alphabetic';
+ cx.font='400 30px "Special Elite",monospace';cx.textAlign='left';cx.fillText(now.toLocaleDateString('en-CA',{month:'long',day:'numeric',year:'numeric'}),X,196);cx.textAlign='right';cx.fillText((city==='winnipeg'?'Winnipeg':'Regina')+' edition',W-X,196);
+ cx.fillRect(X,214,w,4);cx.textAlign='center';cx.font='700 121px UnifrakturCook,serif';cx.fillText('The Sauce Boss Times',W/2,336,w);cx.fillRect(X,372,w,8);cx.fillRect(X,386,w,3);
+ cx.fillStyle='#d3150a';cx.font='700 40px Oswald,sans-serif';cx.fillText('Extra! Extra!',W/2,446);cx.fillStyle=ink;
+ var head=o[2](n).toUpperCase(),z=122,L;do{cx.font='900 '+z+'px "Playfair Display",serif';L=lines(head,w);z-=4}while(z>60&&(L.length>4||L.some(function(q){return cx.measureText(q).width>w})));z+=4;
+ var y=470;L.forEach(function(q){y+=z*1.0;cx.fillText(q,W/2,y)});y+=44;
+ var ph=1500-y,sc=Math.max(w/im.naturalWidth,ph/im.naturalHeight),sw=w/sc,sh=ph/sc;cx.drawImage(im,(im.naturalWidth-sw)/2,(im.naturalHeight-sh)*(pic?.35:.5),sw,sh,X,y,w,ph);
+ cx.save();cx.globalCompositeOperation='multiply';cx.fillStyle=dots();cx.fillRect(X,y,w,ph);cx.restore();cx.strokeStyle=ink;cx.lineWidth=4;cx.strokeRect(X,y,w,ph);
+ cx.font='italic 400 37px "Source Serif 4",serif';cx.fillText(o[3],W/2,1560,w);cx.fillRect(X,1588,w,3);
+ if(logo.naturalWidth)cx.drawImage(logo,X,1606,205,108);cx.textAlign='right';cx.font='700 46px Oswald,sans-serif';cx.fillText('wingorestaurants.com',W-X,1660);cx.font='400 30px "Special Elite",monospace';cx.fillText('Order. Eat. Make the news.',W-X,1706);
+ cx.save();cx.translate(880,y+ph-40);cx.rotate(.35);cx.globalAlpha=.85;if(P[0].naturalWidth)cx.drawImage(P[0],-75,-102,150,205);cx.restore();
+})}
+var DOT;function dots(){if(DOT)return DOT;var c=document.createElement('canvas');c.width=c.height=6;var g=c.getContext('2d');g.fillStyle='rgba(42,28,18,.3)';g.beginPath();g.arc(3,3,1.5,0,7);g.fill();return DOT=cx.createPattern(c,'repeat')}
+$('#or').innerHTML=ORDER.map(function(o){return '<button>'+o[0]+'</button>'}).join('');
+function pick(i){order=i;$$('#or button').forEach(function(b,j){b.setAttribute('aria-pressed',j===i)});cover()}
+$$('#or button').forEach(function(b,i){b.onclick=function(){pick(i)}});
+nm.oninput=function(){cover()};nm.onkeydown=function(e){if(e.key==='Enter')nm.blur();e.stopPropagation()};
+$('#ph').onchange=function(){var f=this.files[0];if(!f)return;var im=new Image();im.onload=function(){pic=im;cover()};im.src=URL.createObjectURL(f)};
+$('#share').onclick=function(){cv.toBlob(function(b){var f=new File([b],'sauce-boss-times.jpg',{type:'image/jpeg'});
+ if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(function(){});
+ else{var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click()}},'image/jpeg',.92)};
+
+/* 5. Greasy prints. They get lighter with every touch, like a real thumb, then it's back in the sauce. */
+var P=[1,2,3].map(function(i){var im=new Image();im.src='/images/print'+i+'.webp';return im}),touch=0,at=null;
+document.addEventListener('pointerdown',function(e){at=[e.clientX,e.clientY,Date.now()]});
+document.addEventListener('pointerup',function(e){if(!at||Math.hypot(e.clientX-at[0],e.clientY-at[1])>9||Date.now()-at[2]>600)return;
+ var g=e.target.closest&&e.target.closest('.pg');if(!g||e.target.closest('input,label'))return;
+ var q=g.getBoundingClientRect(),d=document.createElement('i'),k=touch++%6;d.className='fp';d.style.cssText='left:'+(e.clientX-q.left)/q.width*100+'%;top:'+(e.clientY-q.top)/q.height*100+'%;opacity:'+(.86-k*.1)+';transform:rotate('+(Math.random()*56-28)+'deg) scale('+(.9+Math.random()*.25)+');background-image:url(/images/print'+(1+touch%3)+'.webp)';
+ g.appendChild(d);var all=g.querySelectorAll('.fp');if(all.length>12)all[0].remove()});
+pick(0);if(document.fonts&&document.fonts.load)Promise.all(['700 121px UnifrakturCook','900 100px "Playfair Display"','700 40px Oswald','400 30px "Special Elite"','italic 400 37px "Source Serif 4"'].map(function(f){return document.fonts.load(f)})).then(function(){cover();fit()});
+$$('video').forEach(function(v){v.addEventListener('playing',function(){v.classList.add('ok')})});
+function films(pg,on){[].forEach.call(pg.querySelectorAll('[data-film]'),function(b){var v=b.querySelector('video');if(!v)return;
+ if(on){if(!v.src)v.src=FILM[b.dataset.film];if(v.paused){var r=v.play();if(r&&r.catch)r.catch(function(){})}}else if(!v.paused)v.pause()});
+ if(pg.id==='p4'){if(on){if(!tv.src)setSauce(sauce);else if(tv.paused)play(tv)}else if(!tv.paused)tv.pause()}}
+
+/* The fold. The bottom corner of the page is carried to the other side; the crease is always the line
+   exactly halfway between where the corner was and where it is now, the way real paper folds. */
+var pages=$$('.pg'),N=pages.length,stage=$('#stage'),book=$('#book'),track=$('#track'),flap=$('#flap'),back=$('.back'),under=$('#under'),over=$('#over');
+if(calm){document.documentElement.classList.add('calm');fit();return}
+var W,H,step,cur=0,shown=-1,HOLD=.34,printed=0;
+function size(){W=book.offsetWidth;H=stage.offsetHeight;step=H*1.15;track.style.height=(step*(N-1)+H+step*HOLD)+'px'}
+function side(p,m,n){return (p[0]-m[0])*n[0]+(p[1]-m[1])*n[1]}
+function cut(poly,m,n,s){var o=[];for(var i=0;i<poly.length;i++){var a=poly[i],b=poly[(i+1)%poly.length],da=side(a,m,n)*s,db=side(b,m,n)*s;if(da>=0)o.push(a);if((da>=0)!==(db>=0)){var k=da/(da-db);o.push([a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k])}}return o}
+function clip(p){return p.length>2?'polygon('+p.map(function(q){return q[0].toFixed(1)+'px '+q[1].toFixed(1)+'px'}).join(',')+')':'polygon(0 0,0 0,0 0)'}
+function put(el,m,deg){el.style.transform='translate('+m[0].toFixed(1)+'px,'+(m[1]-2200).toFixed(1)+'px) rotate('+deg.toFixed(2)+'deg)'}
+function fold(pg,p){
+ var c=[W,H],e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;e=e*.6+p*.4;
+ var t=[W-2.12*W*e,H-Math.sin(Math.PI*Math.min(1,p*1.04))*H*.20-p*6];
+ var n=[c[0]-t[0],c[1]-t[1]],L=Math.hypot(n[0],n[1])||1;n=[n[0]/L,n[1]/L];
+ var m=[(c[0]+t[0])/2,(c[1]+t[1])/2],box=[[0,0],[W,0],[W,H],[0,H]],deg=Math.atan2(n[1],n[0])*180/Math.PI;
+ pg.style.clipPath=pg.style.webkitClipPath=clip(cut(box,m,n,-1));
+ var gone=cut(box,m,n,1),d=2*(m[0]*n[0]+m[1]*n[1]);
+ back.style.clipPath=back.style.webkitClipPath=clip(gone);
+ back.style.transform='matrix('+[1-2*n[0]*n[0],-2*n[0]*n[1],-2*n[0]*n[1],1-2*n[1]*n[1],d*n[0],d*n[1]].map(function(v){return v.toFixed(5)}).join(',')+')';
+ put($('#flapshade'),m,deg);put($('#undershade'),m,deg);put($('#overshade'),m,deg+180);
+ var o=Math.min(1,p*6)*Math.min(1,(1-p)*5);under.style.opacity=o;over.style.opacity=o*.55;
+}
+function draw(y){
+ var u=Math.max(0,Math.min(N-1,y/step)),i=Math.min(N-2,Math.floor(u)),f=u-i,p=f<HOLD?0:(f-HOLD)/(1-HOLD);if(u>=N-1){i=N-2;p=1}
+ var turning=p>.001&&p<.999,key=i+(p>=.999?1:0);
+ pages.forEach(function(g,j){var on=j===i&&p<.999||j===i+1&&p>.001;if(g.classList.contains('on')!==on)g.classList.toggle('on',on);g.style.zIndex=j===i?50:10;if(j!==i||!turning)g.style.clipPath=g.style.webkitClipPath='none';films(g,on)});
+ flap.style.visibility=under.style.visibility=over.style.visibility=turning?'visible':'hidden';
+ if(turning)fold(pages[i],p);
+ if(key!==shown){shown=key;pages.forEach(function(g,j){g.inert=j!==key})}
+ if(!printed&&i===0&&p>.45){printed=1;fit();feed()}
+}
+var hint=0;
+function tick(){var y=window.scrollY,d=y-cur;cur=Math.abs(d)<.4?y:cur+d*.17;var v=cur;
+ if(y<4&&hint<1){hint+=1/210;v=step*(HOLD+(1-HOLD)*.13*Math.sin(Math.PI*Math.max(0,Math.min(1,(hint-.35)/.65))))}
+ lap();draw(v);requestAnimationFrame(tick)}
+size();fit();addEventListener('resize',function(){size();fit()});
+addEventListener('keydown',function(e){var k={ArrowRight:1,PageDown:1,ArrowLeft:-1,PageUp:-1}[e.key];if(k&&e.target.tagName!=='INPUT'){e.preventDefault();scrollTo({top:Math.max(0,Math.round(scrollY/step)+k)*step,behavior:'smooth'})}});
+window.__draw=draw;window.__step=function(){return step};
+requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
