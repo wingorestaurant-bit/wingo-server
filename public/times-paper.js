@@ -57,10 +57,10 @@ function front(){if(calm||thrifty)return;if(fv.getAttribute('src')!==CITY[city].
 $$('#t-ed button').forEach(function(b){b.onclick=function(){try{localStorage.setItem('timesCity',b.dataset.c)}catch(e){}setCity(b.dataset.c,1);cover()}});
 setCity(city);
 
-/* 4. Real sauce. To add a flavour: film it, drop the file in /video/times and add a line here. */
-var SAUCE=[['squeeze','Squeeze','The big squeeze','No measuring cup. We just know.'],['toss','Toss','The toss','Nobody leaves the bowl dry.'],['drizzle','Drizzle','The extra drizzle','Because one coat is a suggestion.']];
-var tv=$('#t-sv video'),sauce=2;
-function setSauce(i){sauce=i;var x=SAUCE[i];$('#t-sn').textContent=x[2];$('#t-sd').textContent=x[3];$$('#t-st button').forEach(function(b,j){b.setAttribute('aria-pressed',j===i)});tv.classList.remove('ok');tv.src=V+x[0]+'.mp4';play(tv)}
+/* 4. Real sauce. To add a flavour: film it, drop the file in /video/times (or give a full link) and add a line here. */
+var SAUCE=[['squeeze','Squeeze','The big squeeze','No measuring cup. We just know.'],[HF+'152e0bdc-320b-48d2-8a05-eb6d225df3bf.mp4','Toss','The toss','Nobody leaves the bowl dry.'],['drizzle','Drizzle','The extra drizzle','Because one coat is a suggestion.']];
+var tv=$('#t-sv video'),sauce=1;
+function setSauce(i){sauce=i;var x=SAUCE[i];$('#t-sn').textContent=x[2];$('#t-sd').textContent=x[3];$$('#t-st button').forEach(function(b,j){b.setAttribute('aria-pressed',j===i)});tv.classList.remove('ok');tv.src=x[0].indexOf('http')?V+x[0]+'.mp4':x[0];play(tv)}
 function play(v){var r=v.play();if(r&&r.catch)r.catch(function(){})}
 $('#t-st').innerHTML=SAUCE.map(function(x){return '<button>'+x[1]+'</button>'}).join('');
 $$('#t-st button').forEach(function(b,i){b.onclick=function(){setSauce(i)}});
