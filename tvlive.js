@@ -324,7 +324,7 @@ module.exports = function setupTvLive(ctx) {
     if (today < '2026-12-24' || today > '2027-01-03') return null;
     const hr = h => `${h % 12 || 12}${h < 12 ? ' AM' : ' PM'}`;
     const hours = [['2026-12-24', 'Christmas Eve'], ['2026-12-25', 'Christmas Day'], ['2026-12-26', 'Boxing Day'], ['2027-01-01', 'New Year\'s Day']]
-      .filter(([d]) => d >= today).map(([d, name]) => { const h = HOLIDAYS.forKey(d, undefined, loc); return h === undefined ? null : [d === today ? 'Today' : name, h ? `${hr(h[0]).replace(/ PM$/, h[1] >= 12 ? '' : ' PM')} – ${hr(h[1])}` : 'Closed']; }).filter(Boolean).slice(0, 3);
+      .filter(([d]) => d >= today).map(([d, name]) => { const h = HOLIDAYS.forKey(d, undefined, loc); return h === undefined ? null : [d === today ? 'Today' : name, !h ? 'Closed' : h[1] === 24 ? `${hr(h[0])} – Midnight` : `${hr(h[0]).replace(/ PM$/, h[1] >= 12 ? '' : ' PM')} – ${hr(h[1])}`]; }).filter(Boolean).slice(0, 3);
     if (today > '2026-12-25') return { id: 'auto-nyfilm', kind: 'nyfilm', type: 'video', url: NY_FILM, seconds: 19, laps: 2, priority: true, hours };
     return { id: 'auto-xmasfilm', kind: 'xmasfilm', type: 'video', url: XMAS_FILM, seconds: 15, priority: true, hours };
   }
