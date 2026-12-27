@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Deal stories · Wing-O</title>
+<link rel="icon" href="/images/wingo-logo-new.png"><script src="/holiday-hours.js?v=6"></script>
+<style>
+@font-face{font-family:Bebas;src:url(/film/BebasNeue.woff2)}@font-face{font-family:Play;src:url(/film/PlayfairDisplay.woff2);font-weight:900}
+*{box-sizing:border-box;margin:0;padding:0}body{background:#f2e8d3;color:#1b1512;font:16px/1.45 Arial,Helvetica,sans-serif;padding:16px 16px 40px}.wrap{max-width:900px;margin:0 auto;display:grid;gap:18px}
+h1{font:900 34px/1.05 Play,Georgia,serif}.sub{color:#51453b;margin-top:4px}
+#cv{display:block;width:min(100%,calc(62svh*9/16));margin:0 auto;aspect-ratio:9/16;background:#1b1512;border:3px solid #1b1512;box-shadow:6px 6px 0 #1b1512}
+.g{display:flex;gap:7px;flex-wrap:wrap}.g button{flex:1 1 auto;min-height:46px;padding:0 12px;background:#fffaf0;border:2px solid #1b1512;font:400 20px/1 Bebas,Impact,sans-serif;letter-spacing:.5px;color:#1b1512;cursor:pointer}.g button[aria-pressed=true]{background:#1b1512;color:#ffc23c}
+h2{font:bold 15px/1.2 Arial,sans-serif;margin:0 0 7px}.c{display:grid;gap:16px;align-content:start}
+.go{width:100%;min-height:58px;background:#e3170a;color:#fff;border:2px solid #1b1512;box-shadow:4px 4px 0 #1b1512;font:400 27px/1 Bebas,Impact,sans-serif;letter-spacing:1px;cursor:pointer}.go:disabled{background:#8d7f6b;box-shadow:none}
+textarea{width:100%;min-height:120px;font:15px/1.4 Arial,sans-serif;padding:10px;border:2px solid #1b1512;background:#fffaf0}.ln{min-height:46px;padding:0 16px;background:#fffaf0;border:2px solid #1b1512;font:bold 15px Arial,sans-serif;cursor:pointer;margin-top:7px}
+:focus-visible{outline:3px solid #1467c8;outline-offset:2px}#msg{min-height:22px;margin-top:9px}
+@media(min-width:820px){.wrap{grid-template-columns:1fr 1fr}.top{grid-column:1/-1}#cv{width:100%;max-width:400px}}
+</style></head><body><div class="wrap">
+<div class="top"><h1>Today's deal, ready to post</h1><p class="sub">The price and your store hours are already on it.</p></div>
+<div><canvas id="cv" width="540" height="960" role="img" aria-label="Preview of the story"></canvas></div>
+<div class="c"><div><button class="go" id="go">Make the video</button><p id="msg" role="status"></p></div>
+<div><h2>Look</h2><div class="g" id="st"></div></div><div><h2>Day</h2><div class="g" id="dy"></div></div><div><h2>Stores on it</h2><div class="g" id="sr"></div></div>
+<div><h2><label for="cap">Caption</label></h2><textarea id="cap"></textarea><button class="ln" id="cc">Copy caption</button></div></div></div>
+<script src="/film/news-film.js?v=1"></script>
+<script>
+(function(){
+function $(i){return document.getElementById(i)}
+var ST=[['albert-st','Albert St','America/Regina'],['east-regina','East Regina','America/Regina'],['winnipeg','Winnipeg','Etc/GMT+5']],DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],LK=['Receipt','Newspaper','Big price'];
+// Regular hours, Sunday first. Keep in step with HRS and HRS_BY in home.html
+var REG=[[11,24],[11,24],[11,24],[11,24],[11,24],[11,24],[11,24]],ALB=[[11,24],[11,24],[11,24],[11,24],[11,25],[11,25],[11,25]],off=[];
+var now=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Regina'}));if(now.getHours()<4)now.setDate(now.getDate()-1);
+var S={plus:0,who:'all',style:0},film=null,file=null,busy=false;
+function date(){return new Date(now.getFullYear(),now.getMonth(),now.getDate()+S.plus)}
+// The look changes by itself: each deal gets a different one every week
+function auto(){var d=date();return (Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/6048e5)+d.getDay())%3}
+function tm(h){h%=24;return h===0?'midnight':(h%12||12)+(h<12?' AM':' PM')}
+function hours(){var d=date(),r=[];ST.forEach(function(s){if(S.who!=='all'&&S.who!==s[0]&&!(S.who==='regina'&&s[0]!=='winnipeg'))return;if(!S.plus&&off.indexOf(s[0])>=0)return;
+ var b=(s[0]==='albert-st'?ALB:REG)[d.getDay()],h=window.WO_HOURS?WO_HOURS.on(d,b,s[0]):b;r.push([s[1],h?tm(h[0]).toUpperCase()+' to '+tm(h[1]):'Closed today',!h])});return r}
+function btn(id,list,cur,fn){$(id).innerHTML='';list.forEach(function(x){var b=document.createElement('button');b.type='button';b.textContent=x[1];b.setAttribute('aria-pressed',x[0]===cur);b.onclick=function(){if(!busy)fn(x[0])};$(id).appendChild(b)})}
+function draw(){var d=date(),D=WingFilm.DEALS[d.getDay()],h=hours(),shut=h.length&&h.every(function(x){return x[2]});file=null;
+ btn('st',LK.map(function(x,i){return[i,x]}),S.style,function(v){S.style=v;draw()});
+ btn('dy',[0,1,2,3,4,5,6].map(function(i){var q=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i);return[i,i===0?'Today':i===1?'Tomorrow':DN[q.getDay()]]}),S.plus,function(v){S.plus=v;S.style=auto();draw()});
+ btn('sr',[['all','All stores'],['regina','Regina'],['albert-st','Albert St'],['east-regina','East'],['winnipeg','Winnipeg']],S.who,function(v){S.who=v;draw()});
+ var day=d.toLocaleDateString('en-CA',{weekday:'long'});document.querySelector('h1').textContent=(S.plus?day+"'s":"Today's")+' deal, ready to post';
+ film=WingFilm.deal({dow:d.getDay(),date:d.toLocaleDateString('en-CA',{month:'long',day:'numeric',year:'numeric'}),hours:h.map(function(x){return[x[0],x[1].replace('today',S.plus?day:'today'),x[2]]}),when:'Open '+(S.plus?day:'today'),style:S.style});
+ WingFilm.play($('cv'),film,matchMedia('(prefers-reduced-motion: reduce)').matches);
+ $('cap').value=D.say+'\n\n'+D.big+' '+D.under.toLowerCase()+'. '+WingFilm.sent(D.line+'. '+D.fine)+'\n\n'+h.map(function(x){return x[0]+': '+x[1]}).join('\n')+'\n\nwingorestaurants.com\n#besaucy';
+ $('go').disabled=!!shut;$('go').textContent='Make the video';$('msg').textContent=shut?'The stores on it are closed that day, so there is no deal to post.':''}
+$('go').onclick=function(){if(busy)return;if(file){WingFilm.share(file).then(function(r){$('msg').textContent=r==='saved'?'Saved. Open Instagram and pick it from your gallery.':r==='shared'?'Sent.':''});return}
+ busy=true;$('go').disabled=true;WingFilm.make(film,function(k){$('go').textContent='Making it… '+Math.round(k*100)+'%'}).then(function(f){file=f;$('go').textContent='Share or save it';$('msg').textContent=/mp4$/.test(f.name)?'Ready. Pick Instagram, then Story.':'This browser can only make a picture, so here is the picture. For the video, open this page in Chrome or Safari.'}).catch(function(){$('msg').textContent="It didn't work. Please try again.";$('go').textContent='Make the video'}).then(function(){busy=false;$('go').disabled=false;WingFilm.play($('cv'),film)})};
+$('cc').onclick=function(){var t=$('cap');t.select();var ok=function(){$('cc').textContent='Copied';setTimeout(function(){$('cc').textContent='Copy caption'},1800)};if(navigator.clipboard)navigator.clipboard.writeText(t.value).then(ok,function(){document.execCommand('copy');ok()});else{document.execCommand('copy');ok()}};
+S.style=auto();draw();
+fetch('/api/locations/status').then(function(r){return r.json()}).then(function(d){off=Object.keys(d.status||{}).filter(function(k){return d.status[k]===false});if(off.some(function(k){return ST.some(function(s){return s[0]===k})}))draw()}).catch(function(){});
+})();
+</script></body></html>
