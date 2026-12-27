@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Wing-O Wrapped · Wing-O</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{background:#f2e8d3;color:#1b1512;font:16px/1.45 Arial,Helvetica,sans-serif;padding:18px 14px 60px}.wrap{max-width:760px;margin:0 auto}
+h1{font:900 30px/1.1 Georgia,serif}h1 span{color:#e3170a}.sub{color:#5f5142;margin:6px 0 16px}.box{background:#fff;border:2px solid #1b1512;border-radius:8px;padding:16px;margin-bottom:14px}.hidden{display:none!important}
+input{font:inherit;padding:10px;border:1.5px solid #8d7f6b;border-radius:5px;width:100%}label{display:block;font-weight:bold;margin-bottom:4px}
+button{font:bold 16px Arial,sans-serif;background:#e3170a;color:#fff;border:0;border-radius:5px;padding:12px 18px;min-height:46px;cursor:pointer}button.g{background:#fff;color:#1b1512;border:2px solid #1b1512}button:disabled{opacity:.55}
+.row{display:flex;gap:8px;flex-wrap:wrap}.bar{height:14px;background:#e6dcc7;border-radius:8px;overflow:hidden;margin:12px 0 6px}.bar i{display:block;height:100%;width:0;background:#e3170a;transition:width .4s}
+.big{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.big div{background:#fbf5e6;border-radius:6px;padding:12px}.big b{display:block;font:900 30px/1.05 Georgia,serif;color:#e3170a}
+h2{font:900 20px/1.2 Georgia,serif;margin-bottom:8px}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid #e6ddd0;text-align:left}td+td,th+th{text-align:right;white-space:nowrap}.err{color:#b40f05;font-weight:bold}
+</style></head><body><div class="wrap">
+<h1>Wing-O <span>Wrapped</span></h1><p class="sub">Your whole year in numbers, for the year-end video. No dollar amounts and no customer names.</p>
+<div class="box" id="login"><label for="pw">Admin password</label><div class="row" style="flex-wrap:nowrap"><input id="pw" type="password" autocomplete="current-password"><button id="open">Open</button></div><p class="err" id="lerr"></p></div>
+<div id="app" class="hidden">
+<div class="box"><div class="row"><button id="start">Count my year</button><button id="copy" class="g" disabled>Copy the numbers</button></div><div class="bar"><i id="fill"></i></div><p id="st" role="status"></p><p class="err" id="err"></p></div>
+<div id="out"></div></div></div>
+<script>
+var PW='',T=null,timer=null;function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function api(p){return fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:PW})}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'Try again');return d})})}
+var N=function(n){return Number(n||0).toLocaleString('en-CA')},D=function(d){return d?new Date(d+'T12:00:00').toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'}):'none yet'},NAME={'albert-st':'Albert St','east-regina':'East Regina','winnipeg':'Winnipeg','regina-beach':'Regina Beach'};
+function load(){return api('/api/wrapped').then(function(d){T=d.totals;var j=d.job,a=T.all;
+ $('fill').style.width=(j.of?Math.round(j.done/j.of*100):T.monthsRead?100:0)+'%';$('start').disabled=j.running;$('copy').disabled=j.running||!T.monthsRead;$('err').textContent=j.error||'';
+ $('st').textContent=j.running?'Reading '+j.now+' ('+j.done+' of '+j.of+'). You can leave this page open or come back later.':T.monthsRead?'Done. Tap Copy the numbers and paste them to Claude.':'Tap Count my year. It takes a few minutes.';
+ $('start').textContent=T.monthsRead?'Count again':'Count my year';
+ if(T.monthsRead)$('out').innerHTML='<div class="box big"><div><b>'+N(a.wings)+'</b>wings</div><div><b>'+N(a.tickets)+'</b>orders</div><div><b>'+esc(a.flavours[0]?a.flavours[0][0]:'none yet')+'</b>top flavour</div><div><b>'+N(a.busiest&&a.busiest.tickets)+'</b>orders on '+D(a.busiest&&a.busiest.day)+'</div></div>'+
+ '<div class="box"><h2>By store</h2><table><tr><th>Store</th><th>Wings</th><th>Orders</th><th>Top flavour</th></tr>'+Object.keys(T.stores).map(function(k){var s=T.stores[k];return '<tr><td>'+(NAME[k]||esc(k))+'</td><td>'+N(s.wings)+'</td><td>'+N(s.tickets)+'</td><td>'+esc(s.flavours[0]?s.flavours[0][0]:'')+'</td></tr>'}).join('')+'</table></div>'+
+ '<div class="box"><h2>Top flavours</h2><table>'+a.flavours.slice(0,10).map(function(f){return '<tr><td>'+esc(f[0])+'</td><td>'+N(f[1])+'</td></tr>'}).join('')+'</table></div>'+
+ '<div class="box"><h2>How the wings were counted</h2><p class="sub">Each till button with "wing" in its name. If one looks wrong, tell Claude.</p><table><tr><th>Button</th><th>Sold</th><th>Wings</th></tr>'+a.buttons.map(function(b){return '<tr><td>'+esc(b[0])+'</td><td>'+N(b[1])+'</td><td>'+N(b[2])+'</td></tr>'}).join('')+'</table></div>';
+ clearTimeout(timer);if(j.running)timer=setTimeout(function(){load().catch(function(e){$('err').textContent=e.message;timer=setTimeout(load,8000)})},3000)})}
+function login(){PW=$('pw').value;$('lerr').textContent='';load().then(function(){$('login').classList.add('hidden');$('app').classList.remove('hidden');try{sessionStorage.setItem('wingo_inv_pw',PW)}catch(e){}}).catch(function(e){$('lerr').textContent=e.message})}
+$('open').onclick=login;$('pw').onkeydown=function(e){if(e.key==='Enter')login()};
+$('start').onclick=function(){$('start').disabled=true;api('/api/wrapped/start').then(function(){setTimeout(load,700)}).catch(function(e){$('err').textContent=e.message;$('start').disabled=false})};
+$('copy').onclick=function(){var t=JSON.stringify(T),b=$('copy');function ok(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy the numbers'},2000)}
+ function old(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();ok()}
+ if(navigator.clipboard)navigator.clipboard.writeText(t).then(ok,old);else old()};
+try{var sp=sessionStorage.getItem('wingo_inv_pw');if(sp){$('pw').value=sp;login()}}catch(e){}
+</script></body></html>
