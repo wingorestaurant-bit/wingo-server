@@ -2406,38 +2406,46 @@ app.get('/api/push/count', async (req, res) => {
   }
   try {
     const database = await connectDB();
-    const subs = await database.collection('push_subs').find({}, { projection: { endpoint: 1, lastError: 1, lastErrorAt: 1, createdAt: 1 } }).toArray();
+    const subs = await database.collection('push_subs').find({}, { projection: { endpoint: 1, location: 1, lastError: 1, lastErrorAt: 1, createdAt: 1 } }).toArray();
     const devices = { iphone: 0, android: 0, other: 0 };
     subs.forEach(s => { devices[pushDevice(s.endpoint)]++; });
     // The last few delivery problems, newest first, so a failing iPhone shows why
     const errors = subs.filter(s => s.lastError).sort((a, b) => new Date(b.lastErrorAt) - new Date(a.lastErrorAt)).slice(0, 5)
       .map(s => ({ device: pushDevice(s.endpoint), error: s.lastError, at: s.lastErrorAt }));
-    res.json({ success: true, count: subs.length, devices, errors });
+    const stores = {};
+    subs.forEach(s => { if (s.location) stores[s.location] = (stores[s.location] || 0) + 1; });
+    const lastSent = await database.collection('push_log').findOne({}, { sort: { at: -1 }, projection: { _id: 0, title: 1, sent: 1, at: 1, location: 1 } });
+    res.json({ success: true, count: subs.length, devices, stores, lastSent, errors });
   } catch (e) { res.json({ success: false, count: 0 }); }
 });
 
 app.post('/api/push/send', async (req, res) => {
-  const { password, title, body, url, icon, location } = req.body;
+  const { password, title, body, url, icon, image, location, testEndpoint } = req.body;
   if (!isAdmin(password)) return res.status(401).json({ error: 'Unauthorized' });
   if (!title || !body) return res.json({ success: false, error: 'Title and body required' });
+  // A store we don't know must not quietly turn into "everyone"
+  if (location && !LOCATIONS[location]) return res.json({ success: false, error: 'Unknown store' });
+  // How long a phone that is off can still get it: a deal must not arrive after its day is over
+  const TTL = Math.min(86400, Math.max(60, parseInt(req.body.ttl, 10) || 86400));
   try {
     const database = await connectDB();
     if (!database) return res.json({ success: false, error: 'Database unavailable' });
-    // Optional: only subscribers whose saved store is this location
-    const subs = await database.collection('push_subs').find(LOCATIONS[location] ? { location } : {}).toArray();
+    // Optional: only subscribers whose saved store is this location. A test goes to the owner's own phone only.
+    const subs = await database.collection('push_subs').find(testEndpoint ? { endpoint: String(testEndpoint) } : location ? { location } : {}).toArray();
     if (!subs.length) return res.json({ success: true, sent: 0, message: 'No subscribers yet' });
     if (!webpush) return res.json({ success: false, error: 'web-push not installed' });
     const payload = JSON.stringify({
       title: title || 'Wing-O 🍗', body,
       icon: icon || '/images/logo.jpg', badge: '/images/logo.jpg',
-      url: url || '/', timestamp: Date.now()
+      url: url || '/', timestamp: Date.now(),
+      ...(/^\/images\/[\w./-]+$/.test(image || '') ? { image } : {})
     });
     let sent = 0, failed = 0, expired = [];
     const byDevice = { iphone: { sent: 0, failed: 0 }, android: { sent: 0, failed: 0 }, other: { sent: 0, failed: 0 } };
     const problems = [];
     await Promise.all(subs.map(async (sub) => {
       const dev = pushDevice(sub.endpoint);
-      try { await webpush.sendNotification(sub.subscription, payload, { TTL: 86400 }); sent++; byDevice[dev].sent++; }
+      try { await webpush.sendNotification(sub.subscription, payload, { TTL }); sent++; byDevice[dev].sent++; }
       catch (e) {
         failed++; byDevice[dev].failed++;
         if (e.statusCode === 410 || e.statusCode === 404) expired.push(sub.endpoint);
@@ -2453,7 +2461,9 @@ app.post('/api/push/send', async (req, res) => {
       await database.collection('push_subs').deleteMany({ endpoint: { $in: expired } });
       console.log(`🧹 Removed ${expired.length} expired push subscriptions`);
     }
-    console.log(`🔔 Push sent: ${sent} success, ${failed} failed`);
+    // Kept so /push-admin can show what went out last and warn before a second one
+    if (!testEndpoint) await database.collection('push_log').insertOne({ title: String(title).slice(0, 120), body: String(body).slice(0, 300), location: location || '', sent, failed, at: new Date() }).catch(() => {});
+    console.log(`🔔 Push ${testEndpoint ? 'test' : 'sent'}: ${sent} success, ${failed} failed`);
     res.json({ success: true, sent, failed, total: subs.length, byDevice, problems, expired: expired.length });
   } catch (e) { console.error('Push send error:', e.message); res.json({ success: false, error: e.message }); }
 });
