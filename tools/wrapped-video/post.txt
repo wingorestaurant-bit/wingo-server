@@ -1,0 +1,1 @@
+split=3[a][b][c];[b]curves=all='0/0 .62/0 1/.85',gblur=sigma=26[g];[c]gblur=sigma=70,curves=all='0/0 .3/0 1/.35'[h];[a][g]blend=all_mode=screen:all_opacity=.42[x];[x][h]blend=all_mode=screen:all_opacity=.3,curves=all='0/0 .25/.23 .7/.74 1/1',vignette=angle=PI/10,noise=alls=5:allf=t

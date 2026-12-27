@@ -1,8 +1,9 @@
-# Wing-O Wrapped video
+# Wing-O Wrapped film
 
-A 21 second vertical film made with HyperFrames. Only `data.js` changes: put in the numbers from `/wrapped-admin`
-(tap "Copy the numbers") and set `sample:false`, which takes the blue SAMPLE ribbon off. Flavour photos are copied
-from `public/images/sauces` into `assets`. `cm` is the length of a wing used for the "line them up" scene (an estimate, so it says "about").
+One continuous 21 second shot, 1080x1920, drawn with three.js. Pile sizes are true to scale with the wing counts in `film.js` (`P`), and the words and cut times are in `TXT`.
 
-Render: `node .claude/skills/hyperframes/scripts/plugin-cli.mjs --cli-version 0.10.77 render --output out.mp4` from this folder,
-with `HYPERFRAMES_BROWSER_PATH=/opt/pw-browsers/chromium` in the cloud sessions.
+Stills: `node shot.js s out 0.8,5,12.8`
+Frames: `node shot.js r out 60 0 3 1260` (fps, worker number, workers, total frames), then
+`ffmpeg -framerate 60 -i out/%05d.jpg -filter_complex "tmix=frames=2,fps=30,format=gbrp,$(cat post.txt)" ...`
+
+three.js is MIT licensed (three.module.min.js, 0.170.0).
