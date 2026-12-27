@@ -1,2 +1,4 @@
-// SAMPLE numbers. Replaced by the real ones from /wrapped-admin; set sample:false to take the blue ribbon off.
-window.D={sample:true,wings:123456,cm:9,toward:'That is a very long line of wings.',flavours:[['Lemon Pepper',1111,'lemon-pepper'],['Buffalo',2222,'buffalo'],['Honey Garlic',3333,'honey-garlic']],busy:['FEB','8',456],regina:345,winnipeg:234,line:'Winnipeg opened in November. They are catching up.'};
+// Real 2026 numbers from /wrapped-admin, read on December 27, 2026: Albert St 344,925, East Regina 228,060, Winnipeg 17,080
+// wings (590,065 in all, counted by till button, so shown rounded down), top flavour Buffalo, busiest day February 8 with 432 orders.
+window.D={wings:590000,cm:9,toward:'Most of the way from Regina to Moose Jaw.',flavour:['Buffalo','buffalo'],busy:['FEB','8',432],
+stores:[['Albert St',344925,'#0b6b3a'],['East Regina',228060,'#e3170a'],['Winnipeg',17080,'#1d4f91']],line:'Winnipeg only opened in November. Give them a minute.'};
