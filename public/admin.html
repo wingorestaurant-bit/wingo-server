@@ -97,7 +97,12 @@
 
   <!-- DELIVERY TOGGLES -->
   <div class="section-title" style="margin-bottom:.5rem;">🛵 Delivery — On / Off</div>
-  <div class="loc-help">Turn delivery <strong>OFF</strong> for a location when you have no driver. <strong>Pickup stays open.</strong> Customers see Delivery greyed out at checkout. Changes are <strong>instant</strong>.</div>
+  <div class="loc-help">Website delivery orders are picked up by an <strong>Uber driver</strong>. The customer pays $5.50 and the store pays the rest. Turn it <strong>OFF</strong> any time: <strong>pickup stays open</strong> and the change is <strong>instant</strong>.</div>
+  <div class="loc-help" style="margin-top:.6rem;">
+    <strong>Check a price</strong> from Albert Street. This never books a driver.
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"><input id="dc-street" aria-label="Street address" placeholder="123 Main St" style="flex:2 1 150px;min-width:0;margin:0;"><input id="dc-postal" aria-label="Postal code" placeholder="S4R 3B8" maxlength="7" style="flex:1 1 90px;min-width:0;margin:0;"><button type="button" id="dc-btn" onclick="checkDelivery()" style="flex:1 1 90px;min-height:44px;background:#F5A800;color:#0D0D0D;border:0;border-radius:6px;font-weight:700;font-size:1rem;">Check</button></div>
+    <div id="dc-out" role="status" style="margin-top:6px;"></div>
+  </div>
 
   <div id="del-toggles">
     <div class="loc-row del-row" data-loc="albert-st">
@@ -260,6 +265,20 @@ async function toggleLocation(locationId) {
     showLocMsg('✗ Server error — try again', 'err');
   }
   toggle.classList.remove('disabled');
+}
+
+async function checkDelivery() {
+  const out = document.getElementById('dc-out'), b = document.getElementById('dc-btn'), m = c => '$' + (c / 100).toFixed(2);
+  const password = document.getElementById('password-input').value.trim();
+  if (!password) { out.textContent = 'Enter the admin password above first.'; return; }
+  b.disabled = true; out.textContent = 'Asking Uber…';
+  try {
+    const r = await fetch(API + '/api/delivery/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password, delivery: { street: document.getElementById('dc-street').value, postal: document.getElementById('dc-postal').value } }) });
+    const d = await r.json();
+    out.textContent = d.error || d.problem || (`Uber charges ${m(d.fee)}. The customer pays ${m(d.customerFee)}, the store pays ${m(d.storeCost)}. About ${d.mins} min.` + (d.tooFar ? ` Over your ${m(d.storeMax)} limit, so customers there are told to pick up.` : ''));
+    if (d.month && d.month.count) out.textContent += ` Last 30 days: ${d.month.count} deliveries, the store paid ${m(d.month.storePaid)}.`;
+  } catch (e) { out.textContent = 'Server error. Try again.'; }
+  b.disabled = false;
 }
 
 async function toggleDelivery(locationId) {

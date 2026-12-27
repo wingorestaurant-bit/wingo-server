@@ -80,9 +80,11 @@ function render(){
   var cls='', label='', big='', sub='', pct=5;
   var scheduledFuture=d.preOrder&&d.status==='received';
   if(d.status==='done'){cls='done';label=del?'DELIVERED':'PICKED UP';big='ENJOY 🍗';sub='Thanks for ordering, '+esc(d.firstName||'friend')+'!';pct=100;}
+  else if(d.courier&&d.courier.help){cls='late';label='HANG ON';big='WE\'RE ON IT';sub='We\'re sorting out your driver. We\'ll call you, or call us below.';pct=60;}
+  else if(d.courier&&d.status==='ready'){cls='ready';var e=d.courier.eta?Math.max(1,Math.ceil((new Date(d.courier.eta)-now)/60000)):0;label='ON THE WAY';big=e?'🛵 '+e+' MIN':'🛵 COMING';sub='Your driver left '+esc(d.store.name);pct=90;}
   else if(d.status==='ready'){cls='ready';label=del?'ON THE WAY':'READY NOW';big=del?'🛵 15–25 MIN':'COME GET IT';sub=del?'Your food just left '+esc(d.store.name):'Hot and waiting at '+esc(d.store.name);pct=90;}
   else if(scheduledFuture){label='PRE-ORDER';big=esc(d.openTime||hm(due));sub='We\'ll have it '+(del?'on its way':'ready')+' then';pct=8;}
-  else if(minsLeft>0){label=del?'AT YOUR DOOR IN ABOUT':'READY IN ABOUT';big=minsLeft+' MIN';sub='Around '+hm(due)+(del?' (plus the drive)':'');pct=Math.min(85,Math.max(8,(now-placed)/(due-placed)*85));}
+  else if(minsLeft>0){label=del?'AT YOUR DOOR IN ABOUT':'READY IN ABOUT';big=minsLeft+' MIN';sub='Around '+hm(due)+(del&&!d.courier?' (plus the drive)':'');pct=Math.min(85,Math.max(8,(now-placed)/(due-placed)*85));}
   else{cls='late';label=del?'ALMOST THERE':'SHOULD BE READY';big=del?'ANY MINUTE':'HEAD ON OVER';sub=d.status==='cooking'?'Just finishing it up':'If it isn\'t out yet, it\'s seconds away';pct=88;}
 
   var cookingDone=d.status==='ready'||d.status==='done';
@@ -105,6 +107,7 @@ function render(){
     '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
     '<div class="steps">'+steps.map(function(s){return '<div class="step '+s.s+'"><b>'+s.i+'</b><div><div class="x">'+s.x+'</div><div class="y">'+s.y+'</div></div></div>';}).join('')+'</div>'+
     (d.status==='done'?'':(canPush?(pushOn?'<button class="btn line" disabled>🔔 We\'ll buzz this phone</button>':'<button class="btn ink" id="buzz">🔔 Buzz my phone when it\'s ready</button>'):'<div class="note">This page updates by itself. Keep it open.</div>'))+
+    (d.courier&&d.courier.trackingUrl&&d.status!=='done'?'<a class="btn red" href="'+esc(d.courier.trackingUrl)+'" target="_blank" rel="noopener">🗺️ Follow your driver</a>':'')+
     '<div class="row">'+(tel?'<a class="btn line" href="tel:'+tel+'">📞 Call</a>':'')+(del?'':'<a class="btn line" href="'+maps+'" target="_blank" rel="noopener">📍 Directions</a>')+'</div>'+
     '<div class="card"><h3>Your order</h3>'+d.items.map(function(i){return '<div class="it"><div><b>'+esc(i.name)+'</b> ×'+esc(i.qty)+(i.flavor?'<div class="f">'+esc(i.flavor)+'</div>':'')+'</div></div>';}).join('')+
     '<div class="it"><div>Total</div><b>$'+Number(d.total||0).toFixed(2)+'</b></div></div>'+

@@ -63,7 +63,10 @@ module.exports = function setupAppFeatures(ctx) {
   function trackView(o) {
     const loc = LOCATIONS[o.locationId] || {};
     const created = new Date(o.createdAt).getTime();
-    const status = o.kitchenStatus === 'complete' ? 'done' : o.readyAt ? 'ready' : o.kitchenStatus === 'progress' ? 'cooking' : 'received';
+    // Uber deliveries: "on the way" and "delivered" come from the driver, not from the kitchen handing it over
+    const c = o.courier, cooking = o.kitchenStatus === 'progress' || o.kitchenStatus === 'complete' ? 'cooking' : 'received';
+    const status = c ? (c.status === 'delivered' ? 'done' : ['pickup_complete', 'dropoff'].includes(c.status) ? 'ready' : cooking)
+      : o.kitchenStatus === 'complete' ? 'done' : o.readyAt ? 'ready' : o.kitchenStatus === 'progress' ? 'cooking' : 'received';
     return {
       orderNum: o.orderNum, firstName: String((o.customer && o.customer.firstName) || '').split(' ')[0],
       store: { id: o.locationId, name: o.locationName || loc.name || '', address: loc.address || '', phone: loc.phone || '' },
@@ -71,7 +74,8 @@ module.exports = function setupAppFeatures(ctx) {
       preOrder: !!o.preOrder, openTime: o.preOrder ? (o.openTime || null) : null,
       placedAt: new Date(created).toISOString(),
       readyBy: new Date(created + (Number(o.etaMins) || 20) * 60000).toISOString(),
-      cookingAt: o.kitchenStatus_progress_at || null, readyAt: o.readyAt || null, doneAt: o.kitchenStatus_complete_at || null,
+      cookingAt: o.kitchenStatus_progress_at || null, readyAt: o.readyAt || null, doneAt: (c ? c.deliveredAt : o.kitchenStatus_complete_at) || null,
+      courier: c ? { trackingUrl: c.trackingUrl || null, eta: c.dropoffEta || null, help: ['failed', 'canceled', 'returned'].includes(c.status) } : null,
       items: (o.items || []).slice(0, 40).map(i => ({ name: i.name, qty: i.qty, flavor: i.flavor || '' })),
       total: o.total, paid: !!o.paidOnline,
       alerts: (o.trackSubs || []).length,

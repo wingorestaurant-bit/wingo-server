@@ -485,6 +485,27 @@ function escapeHtml(s){
   });
 }
 
+// Uber deliveries: what the driver is doing, in the kitchen's words
+function courierTag(o){
+  var c = o.courier; if(!c) return '';
+  var at = c.pickupEta ? ' · here about ' + new Date(c.pickupEta).toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'}) : '';
+  var who = c.driver ? escapeHtml(c.driver) : 'Driver';
+  var bad = c.status === 'failed' || c.status === 'canceled';
+  var t = bad ? '🚨 NO DRIVER BOOKED' : c.status === 'returned' ? '↩️ Driver is bringing it back. Call the customer.'
+    : c.status === 'pickup' ? '🛵 ' + who + ' is coming' + at
+    : c.status === 'pickup_complete' || c.status === 'dropoff' ? '🛵 ' + who + ' has the food'
+    : c.status === 'delivered' ? '✅ Delivered' : '🛵 Uber is finding a driver' + at;
+  return '<div class="o-customer-note" style="' + (bad ? 'background:#E8190A;color:#fff;' : 'background:#0D3B66;color:#fff;') + '"><b>' + t + '</b>' + (c.live ? '' : ' (TEST, nobody is coming)') +
+    (bad ? '<br><button class="btn btn-ready" style="margin-top:8px;" onclick="getDriver(\'' + o.id + '\',this)">Get a driver</button>' : '') + '</div>';
+}
+async function getDriver(id, b){
+  b.disabled = true; b.textContent = 'Asking Uber…';
+  try{
+    var r = await fetch(API_BASE + '/api/kitchen/order/' + id + '/driver', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({loc:LOCATION, pw:PASSWORD}) });
+    var d = await r.json(); showToast(r.ok ? '🛵 Driver booked' : '⚠️ ' + (d.error || 'No driver. Call the customer.'));
+  }catch(e){ showToast('⚠️ No connection. Try again.'); }
+  b.disabled = false; b.textContent = 'Get a driver';
+}
 function renderOrder(o, lane){
   var typeBadge = o.orderType === 'delivery'
     ? '<span class="o-type delivery">🛵 Delivery</span>'
@@ -516,8 +537,9 @@ function renderOrder(o, lane){
     var notifyBtnLabel = o.readyNotifiedAt
       ? '🔄 Re-Notify Customer'
       : (o.orderType === 'delivery' ? '🛵 Notify Out for Delivery' : '🔥 Notify Ready for Pickup');
-    btns = notifiedTag + '<div class="o-btns">'+
-      '<button class="btn btn-ready" onclick="notifyReady(\''+o.id+'\')">'+notifyBtnLabel+'</button>'+
+    // Uber tells the customer when the driver leaves, so there's no notify button on those
+    btns = notifiedTag + '<div class="o-btns'+(o.courier?' single':'')+'">'+
+      (o.courier ? '' : '<button class="btn btn-ready" onclick="notifyReady(\''+o.id+'\')">'+notifyBtnLabel+'</button>')+
       '<button class="btn btn-done" onclick="completeOrder(\''+o.id+'\')">✓ Complete & Hand Off</button>'+
     '</div>';
   }
@@ -525,7 +547,7 @@ function renderOrder(o, lane){
     '<div class="o-row1"><div class="o-num">' + escapeHtml(o.orderNum) + '</div>' + typeBadge + '</div>'+
     '<div class="o-cust">' + escapeHtml(o.customer || 'Customer') + '</div>'+
     '<div class="o-meta">' + (o.timeAgo || 'Just now') + phone + addr + '</div>'+
-    custNote +
+    courierTag(o) + custNote +
     '<div class="o-items">' + itemsHtml + '</div>' +
     btns +
   '</div>';
