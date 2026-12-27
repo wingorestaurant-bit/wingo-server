@@ -146,6 +146,10 @@
         <div class="two field"><input id="b-name" placeholder="Your name" autocomplete="name"><input id="b-email" type="email" placeholder="Your email (for the receipt)" autocomplete="email"></div>
 
         <div class="step">5 · Payment</div>
+        <div id="store-box" class="hidden" style="margin-bottom:12px;">
+          <p class="small" id="store-l" style="margin:0 0 6px;">Buy it from your Wing-O. The card works at all of them.</p>
+          <div class="opts" id="stores" role="group" aria-labelledby="store-l"></div>
+        </div>
         <div id="pay-box">
           <div class="cc-grid">
             <label class="cc-l cc-wide">Card number<div class="cc-f" id="cc-number"></div></label>
@@ -165,8 +169,9 @@
   </div>
 </div>
 <footer><div class="wrap">Wing-O Restaurants · Regina &amp; Winnipeg · <a href="/">wingorestaurants.com</a> · <a href="/order">Order online</a></div></footer>
+<script src="/pay-form.js?v=1"></script>
 <script>
-var CFG = null, AMT = 50, TO_SELF = false, WHEN = 'now', clover = null;
+var CFG = null, AMT = 50, TO_SELF = false, WHEN = 'now';
 var AMTS = [25, 50, 75, 100];
 function $(id){ return document.getElementById(id); }
 function esc(s){ var d=document.createElement('div'); d.textContent = s==null ? '' : String(s); return d.innerHTML; }
@@ -215,23 +220,18 @@ fetch('/api/giftcards/config', { cache:'no-store' }).then(function(r){ return r.
     $('promo').classList.remove('hidden');
   }
   renderAmts();
-  loadClover(c.pay);
+  // Start on the customer's own store when it sells online
+  var mine = ''; try{ mine = localStorage.getItem('wingo_store') || ''; }catch(e){}
+  setStore((c.stores.filter(function(s){ return s.id === mine; })[0] || c.stores[0]).id);
 }).catch(function(){ $('err').textContent = 'Couldn\'t load. Please refresh the page.'; });
 
-function loadClover(p){
-  var s = document.createElement('script'); s.src = p.sdk;
-  s.onload = function(){
-    try{
-      clover = new Clover(p.publicKey, { merchantId:p.merchantId, locale:'en-CA' });
-      var els = clover.elements(); var st = { body:{ fontFamily:'Arial, sans-serif', fontSize:'16px' }, input:{ fontSize:'16px' } };
-      [['CARD_NUMBER','cc-number'],['CARD_DATE','cc-date'],['CARD_CVV','cc-cvv'],['CARD_POSTAL_CODE','cc-postal']].forEach(function(x){
-        var e = els.create(x[0], st); e.mount('#' + x[1]);
-        e.addEventListener('change', function(ev){ var m=''; Object.keys(ev||{}).forEach(function(k){ var f=ev[k]; if(!m && f && f.touched && f.error) m=f.error; }); $('err').textContent = m; });
-      });
-    }catch(e){ $('err').textContent = 'The card form couldn\'t load. Please refresh, or call 639-997-0553.'; }
-  };
-  s.onerror = function(){ $('err').textContent = 'The card form couldn\'t load. Check your connection and refresh.'; };
-  document.head.appendChild(s);
+function setStore(id){
+  $('store-box').classList.toggle('hidden', CFG.stores.length < 2); $('stores').innerHTML = '';
+  CFG.stores.forEach(function(s){
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'opt' + (s.id === id ? ' on' : ''); b.textContent = '📍 ' + s.name; b.setAttribute('aria-pressed', s.id === id);
+    b.onclick = function(){ if(!$('pay').disabled) setStore(s.id); }; $('stores').appendChild(b);
+    if(s.id === id) PayForm.use(s);
+  });
 }
 
 function deliverAt(){
@@ -246,14 +246,14 @@ function buy(){
   if(!TO_SELF && !re){ err.textContent = 'Enter their email so we can send the card.'; return; }
   if(!bn || !be){ err.textContent = 'Enter your name and email.'; return; }
   if(WHEN === 'date' && !$('date').value){ err.textContent = 'Pick the date to send it.'; return; }
-  if(!clover){ err.textContent = 'The card form is still loading. Try again in a second.'; return; }
-  var btn = $('pay'); btn.disabled = true; btn.textContent = 'CHECKING CARD…';
+  if(!PayForm.clover){ err.textContent = 'The card form is still loading. Try again in a second.'; return; }
+  var btn = $('pay'), from = PayForm.store; btn.disabled = true; btn.textContent = 'CHECKING CARD…';
   var timeout = new Promise(function(r){ setTimeout(function(){ r({ errors:{ card:'The card check didn\'t finish. Please try again.' } }); }, 45000); });
-  Promise.race([clover.createToken(), timeout]).then(function(t){
+  Promise.race([PayForm.clover.createToken(), timeout]).then(function(t){
     if(!t || !t.token){ var m = t && t.errors ? Object.keys(t.errors).map(function(k){ var v=t.errors[k]; return typeof v==='string'?v:(v&&v.error)||''; }).filter(Boolean)[0] : ''; throw new Error(m || 'Please check your card details.'); }
     btn.textContent = 'PAYING…';
     return fetch('/api/giftcards/buy', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
-      amount:AMT, token:t.token, toSelf:TO_SELF, recipientName:rn, recipientEmail:re, message:$('msg').value, buyerName:bn, buyerEmail:be, deliverAt:deliverAt() }) })
+      amount:AMT, store:from, token:t.token, toSelf:TO_SELF, recipientName:rn, recipientEmail:re, message:$('msg').value, buyerName:bn, buyerEmail:be, deliverAt:deliverAt() }) })
       .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error || 'Something went wrong.'); return d; }); });
   }).then(function(d){
     $('form').classList.add('hidden');

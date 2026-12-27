@@ -216,8 +216,9 @@
 </div>
 <div class="bar" id="bar"><span><b id="bcount">0</b> in cart · <b id="btotal">$0</b></span><button class="btn" onclick="goCart()">CHECKOUT →</button></div>
 <footer><div class="wrap">Wing-O Restaurants · Regina &amp; Winnipeg · <a href="/">wingorestaurants.com</a> · <a href="/order">Order online</a> · <a href="/gift-cards">Gift cards</a></div></footer>
+<script src="/pay-form.js?v=1"></script>
 <script>
-var CFG = null, clover = null, CART = [], DEL = 'pickup', PICK = {}, AT_CHECKOUT = false;
+var CFG = null, CART = [], DEL = 'pickup', PICK = {}, AT_CHECKOUT = false;
 var SWATCH = { black:'#1c1c1f', white:'#f3f1ec' };
 function $(id){ return document.getElementById(id); }
 function esc(s){ var d=document.createElement('div'); d.textContent = s==null ? '' : String(s); return d.innerHTML; }
@@ -240,7 +241,7 @@ fetch('/api/merch/config', { cache:'no-store' }).then(function(r){ return r.json
   $('prov').innerHTML = '<option value="">Province</option>' + c.provinces.map(function(p){ return '<option'+(p==='SK'?' selected':'')+'>'+p+'</option>'; }).join('');
   renderGrid(); renderGifts(); renderCart();
   if(!c.open){ $('closed').classList.remove('hidden'); $('checkout').classList.add('hidden'); return; }
-  loadClover(c.pay);
+  $('store').onchange = payAt; payAt();
 }).catch(function(){ $('err').textContent = 'Couldn\'t load. Please refresh the page.'; });
 
 function card(d){
@@ -302,24 +303,15 @@ function renderCart(){
   }).join('') : '<div class="empty">Your cart is empty. Go pick a personality ↑</div>';
   $('total').textContent = money(tot);
 }
-function setDel(t){ DEL = t; $('d-pick').classList.toggle('on', t==='pickup'); $('d-ship').classList.toggle('on', t==='ship'); $('pick-box').classList.toggle('hidden', t!=='pickup'); $('ship-box').classList.toggle('hidden', t!=='ship'); renderCart(); }
+function setDel(t){ DEL = t; $('d-pick').classList.toggle('on', t==='pickup'); $('d-ship').classList.toggle('on', t==='ship'); $('pick-box').classList.toggle('hidden', t!=='pickup'); $('ship-box').classList.toggle('hidden', t!=='ship'); renderCart(); payAt(); }
 try{ new IntersectionObserver(function(es){ AT_CHECKOUT = es[0].isIntersecting; renderCart(); }).observe($('checkout')); }catch(e){}
 function goCart(){ $('checkout').scrollIntoView({ behavior:'smooth' }); }
 
-function loadClover(p){
-  var s = document.createElement('script'); s.src = p.sdk;
-  s.onload = function(){
-    try{
-      clover = new Clover(p.publicKey, { merchantId:p.merchantId, locale:'en-CA' });
-      var els = clover.elements(); var st = { body:{ fontFamily:'Arial, sans-serif', fontSize:'16px' }, input:{ fontSize:'16px' } };
-      [['CARD_NUMBER','cc-number'],['CARD_DATE','cc-date'],['CARD_CVV','cc-cvv'],['CARD_POSTAL_CODE','cc-postal']].forEach(function(x){
-        var e = els.create(x[0], st); e.mount('#' + x[1]);
-        e.addEventListener('change', function(ev){ var m=''; Object.keys(ev||{}).forEach(function(k){ var f=ev[k]; if(!m && f && f.touched && f.error) m=f.error; }); $('err').textContent = m; });
-      });
-    }catch(e){ $('err').textContent = 'The card form couldn\'t load. Please refresh.'; }
-  };
-  s.onerror = function(){ $('err').textContent = 'The card form couldn\'t load. Check your connection and refresh.'; };
-  document.head.appendChild(s);
+// Picked up at a store that sells online: that store is paid. Shipped, or any other store: the first one is.
+function payAt(){
+  if(!CFG || !CFG.open || $('pay').disabled) return;
+  var want = DEL === 'pickup' ? $('store').value : '';
+  PayForm.use(CFG.stores.filter(function(s){ return s.id === want; })[0] || CFG.stores[0]);
 }
 
 function buy(){
@@ -329,13 +321,13 @@ function buy(){
   if(!name || !email){ err.textContent = 'Enter your name and email.'; return; }
   var delivery = DEL === 'ship' ? { type:'ship', address:{ line1:$('a1').value, city:$('city').value, province:$('prov').value, postal:$('postal').value } } : { type:'pickup', store:$('store').value };
   if(DEL === 'ship' && (!delivery.address.line1.trim() || !delivery.address.city.trim() || !delivery.address.province || !delivery.address.postal.trim())){ err.textContent = 'Enter your full shipping address.'; return; }
-  if(!clover){ err.textContent = 'The card form is still loading. Try again in a second.'; return; }
-  var btn = $('pay'); btn.disabled = true; btn.textContent = 'CHECKING CARD…';
+  if(!PayForm.clover){ err.textContent = 'The card form is still loading. Try again in a second.'; return; }
+  var btn = $('pay'), from = PayForm.store; btn.disabled = true; btn.textContent = 'CHECKING CARD…';
   var timeout = new Promise(function(r){ setTimeout(function(){ r({ errors:{ card:'The card check didn\'t finish. Please try again.' } }); }, 45000); });
-  Promise.race([clover.createToken(), timeout]).then(function(t){
+  Promise.race([PayForm.clover.createToken(), timeout]).then(function(t){
     if(!t || !t.token){ var m = t && t.errors ? Object.keys(t.errors).map(function(k){ var v=t.errors[k]; return typeof v==='string'?v:(v&&v.error)||''; }).filter(Boolean)[0] : ''; throw new Error(m || 'Please check your card details.'); }
     btn.textContent = 'PAYING…';
-    return fetch('/api/merch/order', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ items:CART, delivery:delivery, name:name, email:email, phone:$('phone').value, token:t.token }) })
+    return fetch('/api/merch/order', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ items:CART, payStore:from, delivery:delivery, name:name, email:email, phone:$('phone').value, token:t.token }) })
       .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error || 'Something went wrong.'); return d; }); });
   }).then(function(d){
     try{ if(typeof gtag==='function') gtag('event','purchase',{ transaction_id:d.ref, value:d.total/100, currency:'CAD', items:CART.map(function(l){ return { item_name:l.design || l.product, quantity:l.qty }; }) }); }catch(e){}
@@ -344,7 +336,7 @@ function buy(){
     $('done').innerHTML = '<div style="font-size:54px;">👕🔥</div><h2>You\'re officially saucy.</h2><p style="margin:8px 0 14px;">Your merch is being made just for you (order <b>' + esc(d.ref) + '</b>, ' + money(d.total) + '). ' +
       (d.delivery === 'ship' ? 'We\'ll email you when it ships.' : 'We\'ll email you when it\'s ready to pick up.') + ' Your receipt is in your email.</p><p><a href="/order" style="font-weight:700;">Order some wings while you wait →</a></p>';
     $('done').classList.remove('hidden');
-  }).catch(function(e){ err.textContent = e.message; btn.disabled = false; btn.innerHTML = 'PAY &amp; ORDER 👕'; });
+  }).catch(function(e){ btn.disabled = false; payAt(); err.textContent = e.message; btn.innerHTML = 'PAY &amp; ORDER 👕'; });
 }
 </script>
 </body>

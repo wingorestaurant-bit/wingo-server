@@ -1,7 +1,7 @@
 // ── MERCH STORE ────────────────────────────────────────────────
 // Wing-O / Sauce Boss shirts and hoodies, made to order (print on demand).
 //
-//   /merch          pick designs, garment, colour, size; pay by card (Clover Ecommerce, Albert St keys, like gift cards)
+//   /merch          pick designs, garment, colour, size; pay by card (to the pickup store if it sells online, else the first one in pay-stores.js)
 //   /merch-admin    owner: orders, what to order from the print shop, status, store on/off
 //
 // Prices are in cents and include GST/PST. The catalog below is the only source of prices: the browser sends
@@ -10,9 +10,8 @@
 // or shipping anywhere in Canada for a flat fee.
 
 module.exports = function setupMerch(ctx) {
-  const { app, connectDB, LOCATIONS, isAdmin, sendEmail, alertOwner, escHtml, payReady, CLOVER_ECOMM, clientIp, fetch, ownerEmail } = ctx;
+  const { app, connectDB, LOCATIONS, isAdmin, sendEmail, alertOwner, escHtml, payStores, CLOVER_ECOMM, clientIp, fetch, ownerEmail } = ctx;
   const path = require('path'), crypto = require('crypto');
-  const SELL_STORE = 'albert-st';
   const money = c => '$' + (Math.round(c) / 100).toFixed(2);
 
   const DESIGNS = [
@@ -173,8 +172,7 @@ module.exports = function setupMerch(ctx) {
     return { lines, subtotal: lines.reduce((s, l) => s + l.total, 0) };
   }
 
-  async function charge(cents, token, email, ip, description) {
-    const loc = LOCATIONS[SELL_STORE];
+  async function charge(loc, cents, token, email, ip, description) {
     let r, d;
     try {
       r = await fetch(`${CLOVER_ECOMM.api}/v1/charges`, { method: 'POST',
@@ -208,10 +206,9 @@ module.exports = function setupMerch(ctx) {
   app.get('/merch-admin', page('merch-admin.html'));
 
   app.get('/api/merch/config', async (req, res) => {
-    const s = await settings(); const loc = LOCATIONS[SELL_STORE];
+    const s = await settings(); const stores = payStores.list();
     res.set('Cache-Control', 'no-store').json({
-      open: s.enabled && payReady(loc),
-      pay: payReady(loc) ? { publicKey: loc.cloverPublicKey, merchantId: loc.merchantId, sdk: CLOVER_ECOMM.sdk } : null,
+      open: s.enabled && stores.length > 0, stores,
       designs: DESIGNS, garments: garmentsNow(), accessories: ACCESSORIES.map(({ pf, ...a }) => a), colors: COLORS, sizes: SIZES, big: BIG, ship: SHIP,
       pickup: PICKUP.filter(l => LOCATIONS[l]).map(l => ({ id: l, name: LOCATIONS[l].name, address: LOCATIONS[l].address })), provinces: PROVINCES,
     });
@@ -219,8 +216,8 @@ module.exports = function setupMerch(ctx) {
 
   app.post('/api/merch/order', async (req, res) => {
     if (limited(req)) return res.status(429).json({ error: 'Too many tries. Please wait a few minutes.' });
-    const b = req.body || {}; const s = await settings(); const loc = LOCATIONS[SELL_STORE];
-    if (!s.enabled || !payReady(loc)) return res.status(503).json({ error: 'The merch store is closed for a moment. Please try again later.' });
+    const b = req.body || {}; const s = await settings(); const seller = payStores.pick(b.payStore);
+    if (!s.enabled || !seller) return res.status(503).json({ error: 'The merch store is closed for a moment. Please try again later.' });
     const cart = priceCart(b.items); if (cart.error) return res.status(400).json({ error: cart.error });
     const customer = { name: String(b.name || '').trim().slice(0, 60), email: String(b.email || '').trim().slice(0, 120), phone: String(b.phone || '').replace(/[^\d+]/g, '').slice(0, 15) };
     if (!customer.name || !EMAIL_RE.test(customer.email)) return res.status(400).json({ error: 'Please enter your name and email.' });
@@ -242,20 +239,20 @@ module.exports = function setupMerch(ctx) {
     if (!token) return res.status(400).json({ error: 'Please enter your card details.' });
 
     const ref = 'MERCH-' + crypto.randomBytes(3).toString('hex').toUpperCase();
-    const pay = await charge(total, token, customer.email, clientIp(req), `Wing-O merch ${ref}`);
+    const pay = await charge(seller.loc, total, token, customer.email, clientIp(req), `Wing-O merch ${ref}`);
     if (!pay.ok && pay.unknown) {
       alertOwner(`👕 Merch payment for ${customer.name} needs checking`, `<p>${escHtml(customer.name)} (${escHtml(customer.email)}) tried to pay <b>${money(total)}</b> for merch (ref ${ref}), but Clover didn't give a clear answer (${escHtml(pay.message)}).</p>
-        <p>Check Clover's Transactions. Order: ${cart.lines.map(lineHtml).join('; ')}. ${deliveryText({ customer, delivery })}.</p>`);
+        <p>Check Transactions in the <b>${escHtml(seller.name)}</b> Clover. Order: ${cart.lines.map(lineHtml).join('; ')}. ${deliveryText({ customer, delivery })}.</p>`);
       return res.status(502).json({ error: 'We couldn\'t confirm your payment. Please don\'t try again yet: we\'ll check and email you.' });
     }
     if (!pay.ok) return res.status(402).json({ error: `${pay.declined ? 'Your card was declined' : 'The payment didn\'t go through'}: ${pay.message}. Nothing was charged.` });
 
-    const order = { ref, items: cart.lines, subtotal: cart.subtotal, shipping: delivery.fee, total, customer, delivery, status: 'new',
+    const order = { ref, items: cart.lines, subtotal: cart.subtotal, shipping: delivery.fee, total, customer, delivery, status: 'new', soldBy: seller.id,
       payment: { chargeId: pay.id, brand: pay.brand, last4: pay.last4 }, createdAt: new Date(), history: [{ status: 'new', at: new Date() }] };
     try {
       const db = await connectDB(); await db.collection('merch_orders').insertOne(order);
     } catch (e) {
-      alertOwner(`👕 Merch paid but not saved (${ref})`, `<p>${escHtml(customer.name)} paid <b>${money(total)}</b> (Clover ${escHtml(pay.id)}): ${cart.lines.map(lineHtml).join('; ')}. ${deliveryText(order)}. Save error: ${escHtml(e.message)}.</p>`);
+      alertOwner(`👕 Merch paid but not saved (${ref})`, `<p>${escHtml(customer.name)} paid <b>${money(total)}</b> (${escHtml(seller.name)} Clover, ${escHtml(pay.id)}): ${cart.lines.map(lineHtml).join('; ')}. ${deliveryText(order)}. Save error: ${escHtml(e.message)}.</p>`);
     }
     const rows = cart.lines.map(l => `<tr><td style="padding:6px 0;">${lineHtml(l)}</td><td style="text-align:right;">${money(l.total)}</td></tr>`).join('');
     sendEmail({ to: customer.email, replyTo: ownerEmail, subject: `👕 Your Wing-O merch order ${ref}`,
@@ -269,7 +266,7 @@ module.exports = function setupMerch(ctx) {
         <p style="font-size:13px;color:#555;">Questions? Just reply to this email.</p></div>` });
     sendEmail({ to: ownerEmail, subject: `👕 Merch order ${ref}: ${money(total)} (${cart.lines.reduce((s, l) => s + l.qty, 0)} item${cart.lines.length > 1 || cart.lines[0].qty > 1 ? 's' : ''})`,
       html: `<div style="font-family:Arial,sans-serif;">
-        <p><b>${escHtml(customer.name)}</b> (${escHtml(customer.email)}${customer.phone ? ', ' + escHtml(customer.phone) : ''}) paid ${money(total)}.</p>
+        <p><b>${escHtml(customer.name)}</b> (${escHtml(customer.email)}${customer.phone ? ', ' + escHtml(customer.phone) : ''}) paid ${money(total)} to the <b>${escHtml(seller.name)}</b> Clover.</p>
         <p><b>Order at the print shop:</b></p><ul>${cart.lines.map(l => `<li>${lineHtml(l)} <br>${l.product ? `Print file: <code>${l.printFile}</code>` : `Front (left chest, ~4 in): <code>${l.printFront}</code> · Back (full size): <code>${l.printFile}</code>`}</li>`).join('')}</ul>
         <p>${deliveryText(order)}.</p><p>Track it at wingorestaurants.com/merch-admin</p></div>` });
     console.log(`👕 Merch order ${ref} ${money(total)}`);
