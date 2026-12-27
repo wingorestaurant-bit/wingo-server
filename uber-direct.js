@@ -19,7 +19,7 @@ const PICKUP_ONLY = /^(ayce-|game-|lunch-deal|wn-|sat-|mon-|wed-|thu-|fri-|sun-)
 
 module.exports = function setupUberDirect(ctx) {
   const { app, connectDB, ObjectId, LOCATIONS, isAdmin, checkKitchenAuth, payReady, alertOwner, escHtml, clientIp, fetch, trackPush, waitMinsFor } = ctx;
-  const AUTH = ctx.authUrl || 'https://login.uber.com/oauth/v2/token', API = ctx.apiUrl || 'https://api.uber.com/v1/customers';
+  const AUTH = ctx.authUrl || 'https://auth.uber.com/oauth/v2/token', API = ctx.apiUrl || 'https://api.uber.com/v1/customers';
   const env = k => String(process.env[k] || '').trim();
   const keys = () => ({ customer: env('UBER_DIRECT_CUSTOMER_ID'), id: env('UBER_DIRECT_CLIENT_ID'), secret: env('UBER_DIRECT_CLIENT_SECRET') });
   const missing = () => { const k = keys(); return [['Customer ID', k.customer], ['Client ID', k.id], ['Client Secret', k.secret]].filter(x => !x[1]).map(x => x[0]); };
