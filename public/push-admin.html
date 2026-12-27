@@ -48,6 +48,19 @@ input[type=password]{letter-spacing:2px;}
 .quick-amt{display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem;margin-bottom:1rem;}
 .quick-amt button{background:#111;border:1.5px solid #333;color:#888;padding:.5rem;font-family:'Oswald',sans-serif;font-size:.78rem;font-weight:600;letter-spacing:1px;cursor:pointer;border-radius:5px;transition:all .15s;}
 .quick-amt button:hover{border-color:#F5A800;color:#F5A800;}
+/* today's deal, ready to send */
+.day{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;padding-bottom:4px}
+.day button,.who button{flex:1 0 auto;min-height:44px;padding:0 12px;background:#111;border:1.5px solid #333;color:#ccc;border-radius:6px;font-family:'Oswald',sans-serif;font-size:.85rem;cursor:pointer}
+.day button[aria-pressed=true],.who button[aria-pressed=true]{background:#F5A800;border-color:#F5A800;color:#0D0D0D;font-weight:600}
+.who{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.pv{background:#f4f4f6;color:#111;border-radius:16px;padding:12px;margin:0 0 14px;font-family:-apple-system,Roboto,Arial,sans-serif}
+.pv-t{display:flex;gap:10px;align-items:flex-start}.pv-t img{width:38px;height:38px;border-radius:9px;flex:none}
+.pv b{display:block;font-size:15px;line-height:1.3}.pv span{display:block;font-size:14px;line-height:1.35;color:#333;overflow-wrap:anywhere}
+.pv-i{width:100%;height:150px;object-fit:cover;border-radius:10px;margin-top:10px;display:block}
+.warn{background:rgba(245,168,0,.12);border:1px solid #F5A800;color:#ffd98a;border-radius:6px;padding:10px 12px;font-size:14px;line-height:1.45;margin:0 0 14px}
+.warn[hidden]{display:none}
+.lastsent{font-size:13px;color:#aaa;line-height:1.5;margin:10px 0 0;text-align:center}
+.h2{font-family:'Anton',sans-serif;font-size:1.25rem;color:#fff;letter-spacing:1px;margin:0 0 10px;font-weight:400}
 #step1{display:block;}
 #step2{display:none;}
 .logo{font-family:'Anton',sans-serif;font-size:1.1rem;color:white;letter-spacing:2px;}
@@ -59,7 +72,7 @@ input[type=password]{letter-spacing:2px;}
   <div class="hd">
     <div class="logo">WING<span>-O</span></div>
     <h1>🔧 SAUCE BOSS ADMIN</h1>
-    <p>Push Notifications · Donation Tracker</p>
+    <p>Notification centre · Donation tracker</p>
   </div>
 
   <!-- STEP 1: LOGIN -->
@@ -88,26 +101,31 @@ input[type=password]{letter-spacing:2px;}
       </div>
       <div id="sub-errors" style="display:none;margin:0 0 14px;padding:10px 12px;border:1px solid #E8190A;border-radius:6px;font-size:12px;line-height:1.5;color:#ddd;background:rgba(232,25,10,.08);"></div>
 
-      <label class="label">Notification Title</label>
-      <input type="text" id="notif-title" placeholder="🔥 Thursday Deal">
+      <h2 class="h2" id="deal-h">Today's deal, ready to send</h2>
+      <div class="day" id="days" role="group" aria-label="Which deal"></div>
 
-      <label class="label">Message</label>
-      <textarea id="notif-body" placeholder="50% off your 2nd order tonight only! Don't miss it 🍗"></textarea>
-
-      <label class="label">Link when tapped</label>
-      <input type="text" id="notif-url" value="/" placeholder="/ for homepage">
-
-      <div class="examples">
-        <p>Quick examples — tap to fill:</p>
-        <div class="ex" onclick="fill('🔥 Thursday Deal','50% off your 2nd order tonight only! 🍗','/')"><span>🔥 Thursday Deal</span> | 50% off your 2nd order tonight!</div>
-        <div class="ex" onclick="fill('🍗 Tuesday AYCE','All You Can Eat Wings $28.99 — tonight only!','/')"><span>🍗 Tuesday AYCE</span> | All You Can Eat Wings $28.99</div>
-        <div class="ex" onclick="fill('🎁 Free Wings Alert','You\'re close to your next free wings — order now!','/')"><span>🎁 Free Wings Alert</span> | You\'re close to free wings!</div>
-        <div class="ex" onclick="fill('🌶️ New Flavor Drop','Prairie Gold is back this weekend only!','/')"><span>🌶️ New Flavor Drop</span> | Prairie Gold is back!</div>
-        <div class="ex" onclick="fill('🍔 Saturday Deal','2 for $20 Burgers today only — don\'t sleep on it!','/')"><span>🍔 Saturday Deal</span> | 2 for $20 Burgers today!</div>
+      <div class="pv" aria-label="What customers will see">
+        <div class="pv-t"><img src="/images/app-icon-192.png" alt=""><div><b id="pv-t"></b><span id="pv-b"></span></div></div>
+        <img class="pv-i" id="pv-i" alt="">
       </div>
 
+      <label class="label">Who gets it</label>
+      <div class="who" id="who" role="group" aria-label="Who gets it"></div>
+      <div class="warn" id="warn" hidden></div>
+
+      <label class="label" for="notif-title">Title (change it if you like)</label>
+      <input type="text" id="notif-title" maxlength="60" oninput="edited()">
+
+      <label class="label" for="notif-body">Message</label>
+      <textarea id="notif-body" maxlength="180" oninput="edited()"></textarea>
+
+      <label class="label" for="notif-url">Opens when tapped</label>
+      <input type="text" id="notif-url" value="/order#deal">
+
       <div class="status" id="send-status"></div>
-      <button class="btn" id="send-btn" onclick="send()">SEND NOTIFICATION 🔔</button>
+      <button class="btn" id="send-btn" onclick="send()">SEND 🔔</button>
+      <button class="btn-ghost" id="test-btn" onclick="send(true)" style="color:#ccc;">Test on this phone first</button>
+      <p class="lastsent" id="last-sent"></p>
       <button class="btn-ghost" onclick="logout()">← Logout</button>
     </div>
 
@@ -143,8 +161,48 @@ input[type=password]{letter-spacing:2px;}
   </div>
 </div>
 
+<script src="/holiday-hours.js"></script>
 <script>
-var API_BASE = 'https://wingorestaurants.com';
+var API_BASE = '';
+
+/* The daily deals, Sunday first. Keep in step with TODAY_DEALS in index.html: the link /order#deal opens that day's deal. */
+var DEALS = [
+  { t:'89¢ wings, all day 🍗', b:'Every flavour, 89¢ a wing, 10 or more per flavour. Pickup, today only. Tap to order.', i:'/images/email-89c-plate.jpg' },
+  { t:'Boneless Monday: 2nd order 50% off 🍗', b:'Buy one order of boneless, get the second half price. Mondays are hard. This helps.', i:'/images/boneless-wings.jpg' },
+  { t:'All you can eat wings, $28.99 🔥', b:'Tonight 5 to 10 PM, dine-in. The record is 96 wings. No pressure.', i:'/images/email-wings-wide.jpg' },
+  { t:'Rib night: 2nd order 50% off 🍖', b:'Buy one order of ribs, get the second half price. Do not wear white.', i:'/images/ribs.jpg' },
+  { t:'Wing Night: 2nd order 50% off 🍗', b:'Buy one order of wings, get the second half price. Sharing is optional.', i:'/images/wings-bowls.jpg' },
+  { t:'27 wings for $30 tonight 🍗', b:'Three flavours, 27 wings, $30. Friday dinner is sorted.', i:'/images/email-wings-wide.jpg' },
+  { t:'2 burgers + fries for $20 🍔', b:'Today only. One for you, one for “you later”.', i:'/images/burger.jpg' }
+];
+var DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+var STORES = [['','Everyone'],['albert-st','Albert St'],['east-regina','East Regina'],['winnipeg','Winnipeg']];
+var sel = { day:0, store:'' }, counts = null, own = false;
+function storeNow(){ var n = new Date(new Date().toLocaleString('en-US', {timeZone: sel.store === 'winnipeg' ? 'Etc/GMT+5' : 'America/Regina'})); if(n.getHours() < 4) n = new Date(n.getFullYear(), n.getMonth(), n.getDate()-1, 23, 59); return n; }
+function pickDay(d){ sel.day = d; own = false; fill(DEALS[d].t, DEALS[d].b, '/order#deal'); drawDeal(); }
+function edited(){ own = true; drawDeal(); }
+function reach(){ return !counts ? 0 : sel.store ? ((counts.stores || {})[sel.store] || 0) : counts.count; }
+function pills(id, list, cur, fn){ var el = document.getElementById(id); el.innerHTML = ''; list.forEach(function(x){ var b = document.createElement('button'); b.type = 'button'; b.textContent = x[1]; b.setAttribute('aria-pressed', x[0] === cur); b.onclick = function(){ fn(x[0]); }; el.appendChild(b); }); }
+function drawDeal(){
+  var n = storeNow(), today = n.getDay(), d = DEALS[sel.day], w = [];
+  pills('days', [0,1,2,3,4,5,6].map(function(i){ var k = (today + i) % 7; return [k, i ? DAYS[k].slice(0,3) : 'Today']; }), sel.day, pickDay);
+  pills('who', STORES.map(function(s){ return [s[0], s[1] + (counts && (!s[0] || counts.stores) ? ' (' + (s[0] ? (counts.stores[s[0]] || 0) : counts.count) + ')' : '')]; }), sel.store, function(v){ sel.store = v; drawDeal(); });
+  document.getElementById('deal-h').textContent = sel.day === today ? "Today's deal, ready to send" : DAYS[sel.day] + "'s deal";
+  document.getElementById('pv-t').textContent = document.getElementById('notif-title').value;
+  document.getElementById('pv-b').textContent = document.getElementById('notif-body').value;
+  document.getElementById('pv-i').src = d.i;
+  if(sel.day !== today) w.push('This is ' + DAYS[sel.day] + "'s deal and today is " + DAYS[today] + '. It goes out right away, not on ' + DAYS[sel.day] + '.');
+  if(sel.store && counts) w.push('Only people who picked ' + STORES.filter(function(s){ return s[0] === sel.store; })[0][1] + ' as their store get this.');
+  if(window.WO_HOURS && !own){
+    var shut = STORES.slice(1).filter(function(s){ return (!sel.store || s[0] === sel.store) && !WO_HOURS.on(n, [11,24], s[0]); }).map(function(s){ return s[1]; });
+    if(shut.length && sel.day === today) w.push('Closed today: ' + shut.join(', ') + '.');
+  }
+  var el = document.getElementById('warn'); el.hidden = !w.length; el.textContent = w.join(' ');
+  var btn = document.getElementById('send-btn'); if(!btn.disabled) btn.textContent = sendLabel();
+}
+function sendLabel(){ var n = reach(); return 'SEND TO ' + n + (n === 1 ? ' PHONE' : ' PHONES') + ' 🔔'; }
+// Phones that are offline get it later, but never after the day's deal is over
+function secsLeft(){ var n = storeNow(), e = new Date(n.getFullYear(), n.getMonth(), n.getDate(), 23, 59, 59); return Math.max(900, Math.round((e - n) / 1000)); }
 
 async function login(){
   var pw = document.getElementById('pw').value.trim();
@@ -162,6 +220,7 @@ async function login(){
     }
     document.getElementById('stored-pw').value = pw;
     showCounts(d);
+    pickDay(storeNow().getDay());
     document.getElementById('step1').style.display = 'none';
     document.getElementById('step2').style.display = 'block';
     loadDonation();
@@ -175,6 +234,8 @@ async function login(){
 function escTxt(s){ var d=document.createElement('div'); d.textContent = s==null ? '' : String(s); return d.innerHTML; }
 function showCounts(d){
   document.getElementById('sub-count').textContent = d.count;
+  counts = d;
+  var l = d.lastSent; document.getElementById('last-sent').textContent = l ? 'Last sent: “' + l.title + '” to ' + l.sent + ' phones, ' + new Date(l.at).toLocaleString('en-CA', {timeZone:'America/Regina', weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) : '';
   var dv = d.devices || {};
   document.getElementById('sub-devices').textContent = d.devices ? ('📱 iPhone: ' + (dv.iphone||0) + '  ·  🤖 Android: ' + (dv.android||0) + (dv.other ? '  ·  Other: ' + dv.other : '')) : '';
   var box = document.getElementById('sub-errors'), errs = d.errors || [];
@@ -252,44 +313,58 @@ async function updateDonation(){
   btn.textContent = 'UPDATE DONATION COUNT 🍗'; btn.disabled = false;
 }
 
-async function send(){
+// The alert subscription of the phone this page is open on, if it has one
+async function myPhone(){
+  try{ var reg = await navigator.serviceWorker.getRegistration('/'); var sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null; return sub ? sub.endpoint : ''; }catch(e){ return ''; }
+}
+
+async function send(test){
   var pw = document.getElementById('stored-pw').value;
   var title = document.getElementById('notif-title').value.trim();
   var body = document.getElementById('notif-body').value.trim();
-  var url = document.getElementById('notif-url').value.trim() || '/';
+  var url = document.getElementById('notif-url').value.trim() || '/order#deal';
   var statusEl = document.getElementById('send-status');
-  var btn = document.getElementById('send-btn');
+  var btn = document.getElementById(test ? 'test-btn' : 'send-btn');
+  function say(ok, t){ statusEl.className = 'status ' + (ok ? 'ok' : 'err'); statusEl.textContent = t; }
 
-  if(!title){ statusEl.className='status err'; statusEl.textContent='Title is required'; return; }
-  if(!body){ statusEl.className='status err'; statusEl.textContent='Message is required'; return; }
+  if(!title) return say(false, 'Add a title first.');
+  if(!body) return say(false, 'Add a message first.');
+  // Counts the orders it brings in, next to the emails and texts
+  if(/^\/order(#|$)/.test(url)) url = url.replace('/order', '/order?utm_source=push&utm_medium=push&utm_campaign=push_' + DAYS[sel.day].toLowerCase());
 
+  var msg = { password: pw, title: title, body: body, url: url, image: DEALS[sel.day].i, ttl: secsLeft() };
+  if(test){
+    msg.testEndpoint = await myPhone();
+    if(!msg.testEndpoint) return say(false, 'This phone does not get Wing-O alerts yet. Turn them on from the order page (on iPhone, from the Wing-O app on your home screen), then try again.');
+  } else {
+    if(!reach()) return say(false, 'Nobody is on this list yet.');
+    if(sel.store) msg.location = sel.store;
+    var h = storeNow().getHours(), l = counts && counts.lastSent, again = l && (Date.now() - new Date(l.at)) < 12 * 3600e3;
+    if(!confirm((again ? 'You already sent “' + l.title + '” today.\n\n' : '') + (h < 9 || h >= 22 ? 'It is late or early and phones will buzz now.\n\n' : '') +
+      'Send this to ' + reach() + (reach() === 1 ? ' phone' : ' phones') + ' now?\n\n' + title + '\n' + body)) return;
+  }
+  var was = btn.textContent;
   btn.textContent = 'Sending...'; btn.disabled = true; statusEl.textContent = '';
   try{
     var r = await fetch(API_BASE + '/api/push/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: pw, title, body, url })
+      body: JSON.stringify(msg)
     });
     var d = await r.json();
-    if(d.success){
-      statusEl.className = 'status ok';
-      var bd = d.byDevice || {};
-      statusEl.textContent = '✅ Sent to ' + d.sent + ' subscribers! (' + d.failed + ' failed)' +
-        (d.byDevice ? '  ·  📱 iPhone ' + bd.iphone.sent + ' sent' + (bd.iphone.failed ? ', ' + bd.iphone.failed + ' failed' : '') +
-          '  ·  🤖 Android ' + bd.android.sent + ' sent' + (bd.android.failed ? ', ' + bd.android.failed + ' failed' : '') : '') +
-        (d.expired ? '  ·  ' + d.expired + ' old subscriptions removed' : '');
+    if(d.success && test) say(d.sent > 0, d.sent ? '✅ Test sent. It should buzz in a few seconds.' : 'The test did not go through. Turn alerts off and on again on this phone.');
+    else if(d.success){
+      var bd = d.byDevice;
+      say(true, '✅ Sent to ' + d.sent + (d.sent === 1 ? ' phone' : ' phones') + (d.failed ? ' · ' + d.failed + ' could not be reached' : '') +
+        (bd ? ' · 📱 iPhone ' + bd.iphone.sent + ' · 🤖 Android ' + bd.android.sent : '') + (d.expired ? ' · ' + d.expired + ' old ones removed' : ''));
       var rc = await fetch(API_BASE + '/api/push/count?password=' + encodeURIComponent(pw));
       var rd = await rc.json();
       if(rd.success) showCounts(rd);
-    } else {
-      statusEl.className = 'status err';
-      statusEl.textContent = 'Error: ' + (d.error || 'Unknown');
-    }
+    } else say(false, 'Not sent: ' + (d.error || 'unknown error'));
   }catch(e){
-    statusEl.className = 'status err';
-    statusEl.textContent = 'Connection error';
+    say(false, 'Lost the connection. Check “Last sent” before you try again, so nobody gets it twice.');
   }
-  btn.textContent = 'SEND NOTIFICATION 🔔'; btn.disabled = false;
+  btn.textContent = was; btn.disabled = false; drawDeal();
 }
 
 function fill(title, body, url){
@@ -312,7 +387,6 @@ document.addEventListener('keydown', function(e){
   if(e.key === 'Enter' && document.getElementById('step2').style.display !== 'none'){
     var active = document.activeElement.id;
     if(active === 'don-amount'){ updateDonation(); return; }
-    if(active !== 'notif-body' && document.getElementById('panel-push').classList.contains('active')) send();
   }
 });
 </script>
