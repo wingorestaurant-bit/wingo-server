@@ -311,6 +311,14 @@
 
   // ── Ordering page ───────────────────────────────────────────────────
   function order() {
+    // The order page has one moving news bar: the countdown rides along in it
+    var news = $('#news');
+    if (news) {
+      news.classList.add('ny'); window.WO_NEWS_NY = '<b>' + YEAR + '</b> IN <span class="ny-nt"></span>'; if (window.buildNews) buildNews();
+      var last = ''; window.newsTick = function () { news.querySelectorAll('.ny-nt').forEach(function (e) { e.textContent = last; }); };
+      shows.push({ tick: function (v) { last = (v[0] ? v[0] + 'D ' : '') + two(v[1]) + 'H ' + two(v[2]) + 'M ' + two(v[3]) + 'S'; newsTick(); }, end: function () { window.WO_NEWS_NY = '<b>HAPPY NEW YEAR ' + YEAR + '</b> FROM WING-O'; if (window.buildNews) buildNews(); } });
+      return;
+    }
     var nav = $('nav'); if (!nav) return;
     var d = document.createElement('div'); d.id = 'ny-strip';
     d.innerHTML = '<span class="t" role="timer"></span><span>Feeding a crowd? <a href="/catering.html">Party platters →</a></span>';
