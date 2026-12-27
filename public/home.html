@@ -327,7 +327,7 @@ if(h==='#locations'){history.replaceState(null,'','#locs');return;}
 if(ok.indexOf(h)<0)location.replace('/order'+location.search+h);})();
 </script>
 <link rel="icon" href="/images/logo.jpg">
-<link rel="preload" as="image" href="/images/front-albert-st.webp?v=2"><link rel="stylesheet" href="/times-paper.css?v=2"><script src="/times-paper.js?v=3" defer></script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="image" href="/video/hero.jpg"><link rel="stylesheet" href="/times-paper.css?v=3"><script src="/times-paper.js?v=4" defer></script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@500;700&family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Permanent+Marker&family=Special+Elite&family=UnifrakturCook:wght@700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -556,6 +556,18 @@ footer a{color:var(--mustard);}
   #mbar .deal{flex:none;display:flex;flex-direction:column;justify-content:center;font:11px/1.2 "Special Elite",monospace;max-width:42%;}
   #mbar .deal b{font:400 17px/1 "Bebas Neue";letter-spacing:1px;color:var(--red);}
 }
+/* menu bar: the three things people come for, the rest under More */
+.more{position:relative;}.more summary{cursor:pointer;list-style:none;}.more summary::-webkit-details-marker{display:none;}.more summary:after{content:"▾";margin-left:5px;}
+.more>div{position:absolute;right:0;top:calc(100% + 10px);z-index:30;min-width:210px;background:#f2e8d3;border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);display:flex;flex-direction:column;}
+#nav .more>div a{display:flex;align-items:center;min-height:46px;padding:0 16px;opacity:1;border:0;border-radius:0;background:none;color:var(--ink);font-size:15px;}#nav .more>div a+a{border-top:1px solid rgba(27,21,18,.2);}
+@media (max-width:900px){.mlinks{overflow:visible;}.mlinks>a,.mlinks>.more{flex:1;text-align:center;}.mlinks>a,.more summary{min-height:36px;display:flex;align-items:center;justify-content:center;font:500 14px/1 Oswald;letter-spacing:1px;text-transform:uppercase;border:1.5px solid var(--ink);border-radius:30px;padding:0 8px;}}
+/* the paper already opens with the masthead and the wings film, so they only show again under a seasonal front page */
+body>#mast,body>#mast~#hero .hv{display:none;}
+#record summary{cursor:pointer;list-style:none;text-align:center;font:900 26px/1.15 "Playfair Display",serif;padding:0 16px;}#record summary::-webkit-details-marker{display:none;}#record summary:after{content:" +";}#record details[open] summary{margin-bottom:26px;}#record details[open] summary:after{content:" –";}
+.fsig{height:54px;margin-top:18px;filter:invert(1);}
+@media (max-width:600px){
+  #menu #ads{grid-template-columns:repeat(3,1fr);gap:7px;}#menu #ads .ad .ax{flex-direction:column;align-items:flex-start;gap:3px;}#menu #ads .ad .ax b{font-size:18px;line-height:1;}
+}
 /* ══ food-first home (Dec 2026) ══ */
 #hero{margin-top:14px;}
 .hv{position:relative;display:grid;grid-template-columns:1fr 1.05fr;height:clamp(420px,45vw,580px);overflow:hidden;border:3px solid var(--ink);background:#130c08;color:#fff;}
@@ -695,11 +707,11 @@ footer a{color:var(--mustard);}
 
 <span id="top"></span><nav id="nav"><div class="wrap">
   <a href="#top"><img class="logo" src="/images/wingo-logo-wide.png" alt="Wing-O"></a>
-  <div class="links"><a href="#menu">Menu</a><a href="/order#lunch">Lunch $10</a><a href="/catering.html">Catering</a><a href="/gift-cards" style="color:#E8190A;">🎁 Gift Cards</a><a href="/merch">👕 Merch</a><a href="/order#lord-of-flames">🔥 Challenge</a><a href="#wall">Sauce Wall</a><a href="/order#franchise">Franchise</a><a href="#locs">Stores</a></div>
-  <button id="store" onclick="location.href='#locs'"><i></i><span>Pick your store</span></button>
+  <div class="links"><a href="#menu">Menu</a><a href="#coupon" data-page="t-p2">Deals</a><a href="#locs" data-page="t-stores">Stores</a><a href="/order#lunch">Lunch $10</a><a href="/catering.html">Catering</a><a href="/gift-cards" style="color:#E8190A;">🎁 Gift Cards</a><details class="more"><summary>More</summary><div><a href="/merch">👕 Merch</a><a href="/order#lord-of-flames">🔥 Challenge</a><a href="#wall">Sauce Wall</a><a href="/order#franchise">Franchise</a></div></details></div>
+  <button id="store" data-page="t-stores" onclick="if(!window.timesGo||!timesGo('t-stores'))location.href='#locs'"><i></i><span>Pick your store</span></button>
   <a class="order" id="ordbtn" href="/order">Order</a>
 </div>
-  <div class="mlinks"><a href="#menu">Menu</a><a href="/order#lunch">Lunch $10</a><a href="/catering.html">Catering</a><a href="/gift-cards">🎁 Gift Cards</a><a href="/merch">👕 Merch</a><a href="/order#lord-of-flames">🔥 Challenge</a><a href="#wall">Sauce Wall</a><a href="/order#franchise">Own a Wing-O</a><a href="#locs">Stores</a></div>
+  <div class="mlinks"><a href="#menu">Menu</a><a href="#coupon" data-page="t-p2">Deals</a><a href="#locs" data-page="t-stores">Stores</a><details class="more"><summary>More</summary><div><a href="/gift-cards">🎁 Gift Cards</a><a href="/order#lunch">$10 Lunch</a><a href="/catering.html">Catering</a><a href="/merch">👕 Merch</a><a href="/order#lord-of-flames">🔥 Challenge</a><a href="#wall">Sauce Wall</a><a href="/order#franchise">Own a Wing-O</a></div></details></div>
 </nav>
 
 <!-- JETS 99¢ WINGS (Winnipeg): shows only on dates in J99D (Winnipeg time) and only if the visitor's store is Winnipeg or not picked.
@@ -751,13 +763,23 @@ footer a{color:var(--mustard);}
   <div class="fol"><span id="t-date"></span><span>Regina &amp; Winnipeg</span><span>Free, extra sauce</span></div>
   <div class="mast" role="img" aria-label="The Sauce Boss Times">The Sauce Boss Times</div>
   <h1>Chicken Wings &amp; Fried Chicken in Regina &amp; Winnipeg</h1>
-  <div class="live grow"><img id="t-fi" src="/images/front-albert-st.webp?v=2" width="800" height="860" alt="Wing-O on Albert St in Regina" fetchpriority="high"><video muted playsinline loop preload="none" aria-hidden="true" tabindex="-1"></video>
-    <div class="tabs" id="t-ed"><button aria-pressed="true" data-c="albert-st">Albert St</button><button aria-pressed="false" data-c="east-regina">East Regina</button><button aria-pressed="false" data-c="winnipeg">Winnipeg</button></div><div class="turn">Scroll to turn</div></div>
-  <div class="kick" id="t-fk"></div><h2 class="hed" id="t-fh"></h2><p class="cols" id="t-fp"></p>
+  <div class="live grow"><img src="/video/hero.jpg" width="864" height="1080" alt="Wing-O wings glazed in sauce and drizzled with ranch" fetchpriority="high"><video id="t-hv" muted playsinline loop preload="none" aria-hidden="true" tabindex="-1"></video><div class="turn">Scroll to turn</div></div>
+  <div id="t-hrs" aria-label="Store hours today"></div>
+  <div class="kick">Extra! Extra!</div><h2 class="hed">Hot Wings Make The Front Page. Again</h2><p class="cols">Nothing else happened today. 135+ flavours were tossed, the ranch was poured and every napkin in the building is missing.</p>
+</section>
+
+<section class="pg" id="t-stores" aria-label="Stores">
+  <div class="fol"><span>Page 2</span><span>Local News</span></div>
+  <h2 class="ttl">Follow the smell</h2>
+  <div class="tabs" id="t-ed"><button aria-pressed="true" data-c="albert-st">Albert St</button><button aria-pressed="false" data-c="east-regina">East Regina</button><button aria-pressed="false" data-c="winnipeg">Winnipeg</button></div>
+  <div class="live grow"><img id="t-fi" src="/images/front-albert-st.webp?v=2" width="800" height="860" alt="Wing-O on Albert St in Regina" fetchpriority="low"><video muted playsinline loop preload="none" aria-hidden="true" tabindex="-1"></video></div>
+  <div class="kick" id="t-fk"></div><h3 class="hed" id="t-fh"></h3><p class="cols" id="t-fp"></p>
+  <div class="at"><span id="t-fa"></span><span id="t-fo"></span></div>
+  <div class="go"><a class="btn" id="t-fg" href="/order">Order here</a><a id="t-fc" href="#locs"></a></div>
 </section>
 
 <section class="pg" id="t-p2" aria-label="Deals">
-  <div class="fol"><span>Page 2</span><span>The Deals</span></div>
+  <div class="fol"><span>Page 3</span><span>The Deals</span></div>
   <h2 class="ttl">Today's receipt</h2>
   <div id="t-feed"><div id="t-slot"></div><div id="t-rcfit"><div id="t-rc" aria-live="polite"></div></div></div>
   <a class="btn" id="t-tear" href="/order#deal"></a>
@@ -765,13 +787,13 @@ footer a{color:var(--mustard);}
 </section>
 
 <section class="pg" id="t-p3" aria-label="Menu">
-  <div class="fol"><span>Page 3</span><span>The Food Section</span></div>
+  <div class="fol"><span>Page 4</span><span>The Food Section</span></div>
   <h2 class="ttl">Still hot</h2><p class="dek">Tap a photo to order it.</p>
   <div class="menu grow" id="t-menu"></div>
 </section>
 
 <section class="pg dark" id="t-p4" aria-label="Sauces">
-  <div class="fol"><span>Page 4</span><span>Sauce Desk</span></div>
+  <div class="fol"><span>Page 5</span><span>Sauce Desk</span></div>
   <h2 class="ttl">The real sauce</h2>
   <div class="live grow" id="t-sv"><video muted playsinline loop preload="none" aria-label="Our own wings being sauced"></video></div>
   <div class="tabs" id="t-st"></div>
@@ -780,7 +802,7 @@ footer a{color:var(--mustard);}
 </section>
 
 <section class="pg" id="t-p5" aria-label="Sports">
-  <div class="fol"><span>Page 5</span><span>Sports</span></div>
+  <div class="fol"><span>Page 6</span><span>Sports</span></div>
   <h2 class="ttl">One person ate</h2><div class="n">96</div><p class="dek" style="margin:10px 0 0">wings in one sitting. Regina holds the record. Winnipeg, we're waiting.</p>
   <div class="score"><span>Regina</span><div></div><span>96</span><span>Winnipeg</span><div style="width:54%"></div><span>52</span></div>
   <div class="live grow"><img loading="lazy" src="/images/food/flames.jpg" alt="A tower of saucy wings"></div>
@@ -789,20 +811,12 @@ footer a{color:var(--mustard);}
 </section>
 
 <section class="pg" id="t-p6" aria-label="Make your own front page">
-  <div class="fol"><span>Page 6</span><span>You, Famous</span></div>
+  <div class="fol"><span>Back page</span><span>You, Famous</span></div>
   <h2 class="ttl">Make the news</h2>
   <canvas id="t-cv" width="1080" height="1920" role="img" aria-label="Your own newspaper front page"></canvas>
   <div class="row"><input type="text" id="t-nm" maxlength="14" placeholder="Your first name" aria-label="Your first name" autocomplete="given-name" enterkeyhint="done"><label class="ph">Add a photo<input type="file" id="t-ph" accept="image/*"></label></div>
   <div class="tabs" id="t-or"></div>
   <button class="btn" id="t-share">Share my front page</button>
-</section>
-
-<section class="pg" id="t-p7" aria-label="Classifieds">
-  <div class="fol"><span>Back page</span><span>Classifieds</span></div>
-  <h2 class="ttl">Find a Wing-O</h2>
-  <div id="t-ads"></div>
-  <div class="clf" style="background:var(--mustard)"><h3>Wanted: one new city</h3><p>Own a Wing-O. Must love sauce.</p><div><a href="/order#franchise">Ask about a franchise</a></div></div>
-  <img class="sig" src="/images/sig-clean.png" alt="Signed, the Sauce Boss">
 </section>
 
 <div id="t-under"><div class="shade" id="t-undershade"></div></div>
@@ -945,6 +959,7 @@ footer a{color:var(--mustard);}
 
 <!-- THE RECORD: numbers match /all-you-can-eat-wings -->
 <section id="record">
+  <details><summary>How many wings could you eat?</summary>
   <div class="wrap rc">
     <div class="rv"><h2>The all-you-can-eat record</h2><div class="n">96</div><p>wings, one person, one sitting</p></div>
     <div class="rv">
@@ -955,6 +970,7 @@ footer a{color:var(--mustard);}
       <a class="order btn2" href="/all-you-can-eat-wings">Come prove it on Tuesday →</a>
     </div>
   </div>
+  </details>
 </section>
 
 <!-- PROOF -->
@@ -1005,6 +1021,7 @@ footer a{color:var(--mustard);}
       <div><b>Winnipeg guides</b><a href="/best-wings-winnipeg">Best wings in Winnipeg</a><a href="/best-wing-night-deals-winnipeg">Wing night deals</a><a href="/late-night-food-winnipeg">Late night food</a><a href="/fried-chicken-winnipeg">Fried chicken</a><a href="/all-you-can-eat-wings">All-you-can-eat Tuesdays</a></div>
       <div><b>Wing-O</b><a href="/blog.html">Blog</a><a href="/our-story">Our story</a><a href="/faq.html">FAQ</a><a href="/careers.html">Careers</a><a href="/catering.html">Catering</a></div>
     </nav>
+    <img class="fsig" loading="lazy" src="/images/sig-clean.png" alt="Signed, the Sauce Boss">
   </div>
 </footer>
 
@@ -1120,6 +1137,16 @@ function setStoreChip(){
   chip.querySelector('i').className=o?'':'off';
 }
 setStoreChip();
+
+/* front page: every store's hours right now, on its own clock (regular and holiday hours) */
+function hoursNow(s){return isOpen(s)?'Open till '+closesAt(s).replace('12 AM','midnight'):opensTxt(s).replace(/^o/,'O');}
+function frontHours(){var el=$('t-hrs');if(!el)return;
+  el.innerHTML=STORES.filter(function(s){return !s.season;}).map(function(s){return '<a href="/order?store='+s.id+'" class="'+(isOpen(s)?'on':'')+(CUR&&CUR.id===s.id?' me':'')+'"><b>'+(s.city==='Regina'?s.name:s.city)+'</b><span>'+hoursNow(s)+'</span></a>';}).join('');}
+frontHours();setInterval(function(){setStoreChip();frontHours();if(window.timesHours)timesHours();},30000);
+
+/* More menu: closes when you tap away, pick something or press Escape */
+document.addEventListener('click',function(e){[].forEach.call(document.querySelectorAll('.more[open]'),function(d){if(!d.contains(e.target)||e.target.closest('a'))d.open=false;});});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')[].forEach.call(document.querySelectorAll('.more[open]'),function(d){d.open=false;d.firstElementChild.focus();});});
 
 /* coupon */
 function showDeal(i,manual){

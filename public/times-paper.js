@@ -20,7 +20,7 @@ var DEALS=[
  ['Friday','$30','total',[['Wings','27'],['Flavours','3'],['Napkins','not enough'],['Sharing','debatable']],'Pickup and dine-in.'],
  ['Saturday','$20','total',[['Burgers','2'],['Fries','yes'],['Drinks','not included'],['Plans tonight','this']],'2 for $20.']];
 var MENU=[['wings','Wings','$7.99','wings'],['chickenfingers','Chicken fingers','$7.99','fingers'],['burgers','Burgers','$15.99','burgers'],['boneless','Boneless','$7.99'],['ribs','Ribs','$7.99'],['loaded','Loaded','$8.99'],['platters','Platters','$29.99']];
-var STORES=[['Albert St, Regina','#3 155 Albert St N','639-997-0553','albert-st'],['East Regina','534 University Park Dr','306-522-2114','east-regina'],['Winnipeg','1530 Dakota St, Unit 4001','204-255-4055','winnipeg']];
+var STORES=[['Albert St','#3 155 Albert St N','639-997-0553','albert-st'],['East Regina','534 University Park Dr','306-522-2114','east-regina'],['Winnipeg','1530 Dakota St, Unit 4001','204-255-4055','winnipeg']];
 
 var now=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Regina'})),dow=now.getDay();
 $('#t-date').textContent=now.toLocaleDateString('en-CA',{month:'long',day:'numeric',year:'numeric'});
@@ -43,16 +43,19 @@ addEventListener('pageshow',function(e){if(e.persisted){rc.getAnimations().forEa
 $('#t-week').innerHTML=DEALS.map(function(d){return '<button>'+d[0].slice(0,3)+'</button>'}).join('');
 $$('#t-week button').forEach(function(b,i){b.onclick=function(){receipt(i,1)}});receipt(dow);
 $('#t-menu').innerHTML=MENU.map(function(m,i){return '<a href="/order#cat-'+m[0]+'"'+(i?'':' class="big"')+'><div class="live"'+(m[3]?' data-film="'+m[3]+'"':'')+'><img src="/images/food/'+m[0]+'.jpg" alt="">'+(m[3]?'<video muted playsinline loop preload="none" aria-hidden="true"></video>':'')+'</div><span><b>'+m[1]+'</b><i>from '+m[2]+'</i></span></a>'}).join('');
-$('#t-ads').innerHTML=STORES.map(function(s){return '<div class="clf"><h3>'+s[0]+'</h3><p>'+s[1]+'</p><div><a href="/order?store='+s[3]+'">Order here</a><a href="tel:+1'+s[2].replace(/-/g,'')+'">'+s[2]+'</a></div></div>'}).join('');
 $('.bkt').innerHTML='<b>More saucy news inside</b>'+new Array(34).join('Local wings were seen leaving the kitchen at speed. A man in Regina ordered nine and shared none. Staff say the ranch is holding steady. ');
 
 /* Front page: pick a store, see that store */
-var fv=$('#t-p1 video'),fi=$('#t-fi'),city='albert-st',thrifty=(navigator.connection||{}).saveData;
+var hv=$('#t-hv'),fv=$('#t-stores video'),fi=$('#t-fi'),city='albert-st',thrifty=(navigator.connection||{}).saveData;
 try{var sv=localStorage.getItem('timesCity')||localStorage.getItem('wingo_store');if(CITY[sv])city=sv}catch(e){}
 function setCity(c,go){city=c;var x=CITY[c];$('#t-fk').textContent=x.k;$('#t-fh').textContent=x.h;$('#t-fp').textContent=x.p;
  $$('#t-ed button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.c===c)});
  fv.classList.remove('ok');var s='/images/front-'+c+'.webp?v=2';if(fi.getAttribute('src')!==s)fi.src=s;fi.alt=x.a;fi.style.objectPosition=c==='albert-st'?'50% 22%':x.at;fv.style.objectPosition=x.at;
+ var q=STORES.filter(function(z){return z[3]===c})[0];$('#t-fa').textContent=q[1];$('#t-fg').href='/order?store='+c;$('#t-fc').textContent=q[2];$('#t-fc').href='tel:+1'+q[2].replace(/-/g,'');hoursLine();
  if(go)front()}
+/* the hours come from home.html, so they always match the rest of the site */
+function hoursLine(){var s=(window.STORES||[]).filter(function(z){return z.id===city})[0];if(s&&window.hoursNow){$('#t-fo').textContent=hoursNow(s);$('#t-fo').className=isOpen(s)?'on':''}}
+window.timesHours=hoursLine;
 function front(){if(calm||thrifty)return;if(fv.getAttribute('src')!==CITY[city].f)fv.src=CITY[city].f;if(fv.paused)play(fv)}
 $$('#t-ed button').forEach(function(b){b.onclick=function(){try{localStorage.setItem('timesCity',b.dataset.c)}catch(e){}setCity(b.dataset.c,1);cover()}});
 setCity(city);
@@ -109,7 +112,8 @@ document.addEventListener('pointerup',function(e){if(!at||Math.hypot(e.clientX-a
 pick(0);if(document.fonts&&document.fonts.load)Promise.all(['700 121px UnifrakturCook','900 100px "Playfair Display"','700 40px Oswald','400 30px "Special Elite"','italic 400 37px "Source Serif 4"'].map(function(f){return document.fonts.load(f)})).then(function(){cover();fit()});
 $$('video').forEach(function(v){v.addEventListener('playing',function(){v.classList.add('ok')})});
 function films(pg,on,moving){if(thrifty)return;
- if(pg.id==='t-p1'){if(on){if(!moving||fv.src)front()}else if(!fv.paused)fv.pause();return}
+ if(pg.id==='t-p1'){if(on){if(!moving||hv.src){if(!hv.src)hv.src='/video/hero.mp4';if(hv.paused)play(hv)}}else if(!hv.paused)hv.pause();return}
+ if(pg.id==='t-stores'){if(on){if(!moving||fv.src)front()}else if(!fv.paused)fv.pause();return}
  [].forEach.call(pg.querySelectorAll('[data-film]'),function(b){var v=b.querySelector('video');if(!v)return;
   if(on){if(moving)return;if(!v.src)v.src=FILM[b.dataset.film];if(v.paused)play(v)}else if(!v.paused)v.pause()});
  if(pg.id==='t-p4'){if(on){if(moving)return;if(!tv.src)setSauce(sauce);else if(tv.paused)play(tv)}else if(!tv.paused)tv.pause()}}
@@ -117,9 +121,14 @@ function films(pg,on,moving){if(thrifty)return;
 /* The fold. The bottom corner of the page is carried to the other side; the crease is always the line
    exactly halfway between where the corner was and where it is now, the way real paper folds. */
 var pages=$$('.pg'),N=pages.length,stage=$('#t-stage'),book=$('#t-book'),track=$('#t-track'),flap=$('#t-flap'),back=$('.back'),under=$('#t-under'),over=$('#t-over');
+/* Deals and Stores in the menu bar open the paper at that page */
+window.timesGo=function(id){var i=pages.map(function(g){return g.id}).indexOf(id);if(i<0)return false;
+ if(calm){pages[i].scrollIntoView();return true}
+ var y=at0(),to=scrollY+i*step-y+2;scrollTo({top:to,behavior:Math.abs(to-scrollY)<step*2.5?'smooth':'auto'});return true};
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[data-page]');if(a&&!e.metaKey&&!e.ctrlKey&&timesGo(a.dataset.page))e.preventDefault()});
 if(calm){$('#times').classList.add('calm');fit();return}
 var W,H,step,nav=0,cur=0,shown=-1,HOLD=.34,printed=0,inView=false,running=false,last=-1;
-function size(){var n=document.getElementById('nav');nav=n?n.offsetHeight:0;$('#times').style.setProperty('--nav',nav+'px');W=book.offsetWidth;H=stage.offsetHeight;step=H*1.15;track.style.height=(step*(N-1)+H+step*HOLD)+'px';last=-1}
+function size(){var n=document.getElementById('nav');nav=n?n.offsetHeight:0;$('#times').style.setProperty('--nav',nav+'px');W=book.offsetWidth;H=stage.offsetHeight;step=H*.85;track.style.height=(step*(N-1)+H+step*HOLD)+'px';last=-1}
 function side(p,m,n){return (p[0]-m[0])*n[0]+(p[1]-m[1])*n[1]}
 function cut(poly,m,n,s){var o=[];for(var i=0;i<poly.length;i++){var a=poly[i],b=poly[(i+1)%poly.length],da=side(a,m,n)*s,db=side(b,m,n)*s;if(da>=0)o.push(a);if((da>=0)!==(db>=0)){var k=da/(da-db);o.push([a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k])}}return o}
 function clip(p){return p.length>2?'polygon('+p.map(function(q){return q[0].toFixed(1)+'px '+q[1].toFixed(1)+'px'}).join(',')+')':'polygon(0 0,0 0,0 0)'}
@@ -143,7 +152,7 @@ function draw(y){
  flap.style.visibility=under.style.visibility=over.style.visibility=turning?'visible':'hidden';
  if(turning)fold(pages[i],p);
  if(key!==shown){shown=key;pages.forEach(function(g,j){g.inert=j!==key})}
- if(!printed&&i===0&&p>.45){printed=1;fit();feed()}
+ if(!printed&&i===1&&p>.45){printed=1;fit();feed()}
 }
 function at0(){return nav-track.getBoundingClientRect().top}
 var hint=0;
