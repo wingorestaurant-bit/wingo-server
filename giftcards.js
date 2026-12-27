@@ -1,7 +1,7 @@
 // ── GIFT CARDS ─────────────────────────────────────────────────
 // Digital Wing-O gift cards, good at every store and online.
 //
-//   /gift-cards            buy a card (paid by card through Clover Ecommerce, Albert St keys), check a balance
+//   /gift-cards            buy a card (paid by card to the store the buyer picks, see pay-stores.js), check a balance
 //   /gift-cards/card?c=…   the recipient's card, with a QR code for the counter
 //   /gift-card-pos         staff: look up a card and take an amount off it (kitchen password of the store)
 //   /gift-cards-admin      owner: sales, outstanding balance, Christmas bonus settings, issue/resend/void cards
@@ -13,10 +13,9 @@
 // the gift card part on the Clover POS with the Gift Card payment option (the ticket says how much).
 
 module.exports = function setupGiftCards(ctx) {
-  const { app, connectDB, LOCATIONS, isAdmin, checkKitchenAuth, sendEmail, alertOwner, escHtml, payReady, CLOVER_ECOMM, clientIp, fetch, ownerEmail } = ctx;
+  const { app, connectDB, LOCATIONS, isAdmin, checkKitchenAuth, sendEmail, alertOwner, escHtml, payStores, CLOVER_ECOMM, clientIp, fetch, ownerEmail } = ctx;
   const path = require('path'), crypto = require('crypto');
   const money = c => '$' + (Math.round(c) / 100).toFixed(2);
-  const SELL_STORE = 'albert-st';   // whose Clover Ecommerce keys take the payment
   const SITE = 'https://wingorestaurants.com';
 
   // ── codes ──
@@ -156,8 +155,7 @@ module.exports = function setupGiftCards(ctx) {
   setInterval(deliverDue, 2 * 60e3);
 
   // ── charge a card through Clover Ecommerce ──
-  async function charge(cents, token, email, ip, description) {
-    const loc = LOCATIONS[SELL_STORE];
+  async function charge(loc, cents, token, email, ip, description) {
     let r, d;
     try {
       r = await fetch(`${CLOVER_ECOMM.api}/v1/charges`, { method: 'POST',
@@ -189,10 +187,9 @@ module.exports = function setupGiftCards(ctx) {
   app.get('/gift-cards-admin', page('gift-cards-admin.html'));
 
   app.get('/api/giftcards/config', async (req, res) => {
-    const s = await settings(); const loc = LOCATIONS[SELL_STORE];
+    const s = await settings(); const stores = payStores.list();
     res.set('Cache-Control', 'no-store').json({
-      sales: s.sales && payReady(loc),
-      pay: payReady(loc) ? { publicKey: loc.cloverPublicKey, merchantId: loc.merchantId, sdk: CLOVER_ECOMM.sdk } : null,
+      sales: s.sales && stores.length > 0, stores,
       promo: promoActive(s.promo) ? { every: s.promo.every, bonus: s.promo.bonus, endsAt: s.promo.endsAt, validFrom: s.promo.validFrom, validTo: s.promo.validTo } : null,
       christmas: Date.now() < dayStart('2026-12-25').getTime() + 8 * 3600e3 ? '2026-12-25T08:00:00-06:00' : null,
     });
@@ -212,8 +209,8 @@ module.exports = function setupGiftCards(ctx) {
 
   app.post('/api/giftcards/buy', async (req, res) => {
     if (limited(req, 10)) return res.status(429).json({ error: 'Too many tries. Please wait a few minutes.' });
-    const b = req.body || {}; const s = await settings(); const loc = LOCATIONS[SELL_STORE];
-    if (!s.sales || !payReady(loc)) return res.status(503).json({ error: 'Gift card sales are paused right now. Please try again later or call 639-997-0553.' });
+    const b = req.body || {}; const s = await settings(); const seller = payStores.pick(b.store);
+    if (!s.sales || !seller) return res.status(503).json({ error: 'Gift card sales are paused right now. Please try again later or call 639-997-0553.' });
     const cents = Math.round(Number(b.amount) * 100);
     if (!(cents >= 1000 && cents <= 50000) || cents % 100) return res.status(400).json({ error: 'Pick an amount from $10 to $500, in whole dollars.' });
     const buyer = { name: String(b.buyerName || '').trim().slice(0, 60), email: String(b.buyerEmail || '').trim().slice(0, 120) };
@@ -228,29 +225,29 @@ module.exports = function setupGiftCards(ctx) {
     if (!token) return res.status(400).json({ error: 'Please enter your card details.' });
 
     const purchaseId = 'GC-' + crypto.randomBytes(4).toString('hex').toUpperCase();
-    const pay = await charge(cents, token, buyer.email, clientIp(req), `Wing-O gift card ${money(cents)} (${purchaseId})`);
+    const pay = await charge(seller.loc, cents, token, buyer.email, clientIp(req), `Wing-O gift card ${money(cents)} (${purchaseId})`);
     if (!pay.ok && pay.unknown) {
       alertOwner(`🎁 Gift card payment for ${buyer.name} needs checking`, `<p>${escHtml(buyer.name)} (${escHtml(buyer.email)}) tried to buy a <b>${money(cents)}</b> gift card (ref ${purchaseId}) for ${escHtml(recipient.email)}, but Clover didn't give a clear answer (${escHtml(pay.message)}).</p>
-        <p><b>What to do:</b> check Clover's Transactions. If they were charged, issue the card from wingorestaurants.com/gift-cards-admin (“Issue a card”). If not, nothing is needed.</p>`);
+        <p><b>What to do:</b> check Transactions in the <b>${escHtml(seller.name)}</b> Clover. If they were charged, issue the card from wingorestaurants.com/gift-cards-admin (“Issue a card”). If not, nothing is needed.</p>`);
       return res.status(502).json({ error: 'We couldn\'t confirm your payment. Please don\'t try again yet: we\'ll check and email you. Questions: 639-997-0553.' });
     }
     if (!pay.ok) return res.status(402).json({ error: `${pay.declined ? 'Your card was declined' : 'The payment didn\'t go through'}: ${pay.message}. Nothing was charged.` });
 
     try {
-      const card = await createCard({ kind: 'purchased', initial: cents, buyer, recipient, message, deliverAt, purchaseId, chargeId: pay.id, card: { brand: pay.brand, last4: pay.last4 } });
+      const card = await createCard({ kind: 'purchased', initial: cents, buyer, recipient, message, deliverAt, purchaseId, soldBy: seller.id, chargeId: pay.id, card: { brand: pay.brand, last4: pay.last4 } });
       let bonus = null; const bc = bonusFor(s.promo, cents);
       if (bc > 0) bonus = await createCard({ kind: 'bonus', initial: bc, buyer, recipient: { ...buyer }, message: '', deliverAt: null, sentAt: new Date(), purchaseId,
         validFrom: dayStart(s.promo.validFrom), expiresAt: dayEnd(s.promo.validTo) });
       if (deliverAt <= new Date()) await deliver(card);
       const rc = receiptEmail({ amount: cents, buyerEmail: buyer.email, ref: purchaseId, brand: pay.brand, last4: pay.last4 }, card, bonus);
       sendEmail({ to: rc.to, subject: rc.subject, html: rc.html, replyTo: ownerEmail });
-      sendEmail({ to: ownerEmail, subject: `🎁 Gift card sold: ${money(cents)}${bonus ? ' (+' + money(bonus.initial) + ' bonus)' : ''}`,
-        html: `<p style="font-family:Arial,sans-serif;">${escHtml(buyer.name)} bought a ${money(cents)} gift card for ${escHtml(recipient.name || recipient.email)}. Ref ${purchaseId}, ${escHtml(pay.brand)} ••${escHtml(pay.last4)}.${bonus ? ` Bonus card ${money(bonus.initial)} issued.` : ''}</p>` });
+      sendEmail({ to: ownerEmail, subject: `🎁 Gift card sold (${seller.name}): ${money(cents)}${bonus ? ' (+' + money(bonus.initial) + ' bonus)' : ''}`,
+        html: `<p style="font-family:Arial,sans-serif;">${escHtml(buyer.name)} bought a ${money(cents)} gift card for ${escHtml(recipient.name || recipient.email)}. The money went to the <b>${escHtml(seller.name)}</b> Clover. Ref ${purchaseId}, ${escHtml(pay.brand)} ••${escHtml(pay.last4)}.${bonus ? ` Bonus card ${money(bonus.initial)} issued.` : ''}</p>` });
       console.log(`🎁 Gift card sold ${money(cents)} (${purchaseId})${bonus ? ' + bonus ' + money(bonus.initial) : ''}`);
       res.json({ success: true, ref: purchaseId, amount: cents, deliverAt: card.deliverAt, recipient: recipient.email, bonus: bonus ? { amount: bonus.initial, code: bonus.code, validFrom: bonus.validFrom, validTo: bonus.expiresAt } : null });
     } catch (e) {
       console.error('Gift card create failed after payment:', e.message);
-      alertOwner(`🎁 Gift card paid but not created (${purchaseId})`, `<p>${escHtml(buyer.name)} (${escHtml(buyer.email)}) paid <b>${money(cents)}</b> (Clover charge ${escHtml(pay.id)}), but the card couldn't be saved: ${escHtml(e.message)}.</p><p>Issue it by hand at wingorestaurants.com/gift-cards-admin.</p>`);
+      alertOwner(`🎁 Gift card paid but not created (${purchaseId})`, `<p>${escHtml(buyer.name)} (${escHtml(buyer.email)}) paid <b>${money(cents)}</b> (${escHtml(seller.name)} Clover, charge ${escHtml(pay.id)}), but the card couldn't be saved: ${escHtml(e.message)}.</p><p>Issue it by hand at wingorestaurants.com/gift-cards-admin.</p>`);
       res.status(500).json({ error: 'Your payment went through, but we hit a problem creating the card. We\'ve been alerted and will email it to you shortly.' });
     }
   });
@@ -316,18 +313,20 @@ module.exports = function setupGiftCards(ctx) {
   app.post('/api/giftcards/admin/state', async (req, res) => {
     if (!ownerOk(req, res)) return;
     const { cards, txns } = await cols(); const s = await settings();
-    const all = await cards.find({}, { projection: { kind: 1, initial: 1, balance: 1, status: 1, createdAt: 1 } }).toArray();
+    const all = await cards.find({}, { projection: { kind: 1, initial: 1, balance: 1, status: 1, createdAt: 1, soldBy: 1, chargeId: 1 } }).toArray();
     const sum = (arr, f) => arr.reduce((t, x) => t + (f(x) || 0), 0);
     const live = all.filter(c => c.status === 'active');
     const used = await txns.find({ type: { $in: ['redeem-store', 'redeem-online'] }, undone: { $ne: true } }, { projection: { amount: 1, store: 1, type: 1 } }).toArray();
     const byStore = {}; used.forEach(t => { const k = t.store || 'online'; byStore[k] = (byStore[k] || 0) - t.amount; });
+    // Whose Clover took the money (cards sold online before stores could be picked all went to Albert St)
+    const soldByStore = {}; all.filter(c => c.kind === 'purchased' && c.chargeId).forEach(c => { const k = c.soldBy || 'albert-st'; soldByStore[k] = (soldByStore[k] || 0) + c.initial; });
     res.json({
-      settings: s, salesReady: payReady(LOCATIONS[SELL_STORE]),
+      settings: s, salesReady: payStores.list().length > 0,
       stats: {
         soldCount: all.filter(c => c.kind === 'purchased').length, sold: sum(all.filter(c => c.kind === 'purchased'), c => c.initial),
         bonusIssued: sum(all.filter(c => c.kind === 'bonus'), c => c.initial), compIssued: sum(all.filter(c => c.kind === 'comp'), c => c.initial),
         redeemed: -sum(used, t => t.amount), outstandingPurchased: sum(live.filter(c => c.kind === 'purchased'), c => c.balance),
-        outstandingBonus: sum(live.filter(c => c.kind !== 'purchased'), c => c.balance), redeemedByStore: byStore,
+        outstandingBonus: sum(live.filter(c => c.kind !== 'purchased'), c => c.balance), redeemedByStore: byStore, soldByStore,
       },
       recent: (await cards.find({}).sort({ createdAt: -1 }).limit(30).toArray()).map(c => ({ code: c.code, kind: c.kind, initial: c.initial, balance: c.balance, status: c.status,
         buyer: c.buyer, recipient: c.recipient, createdAt: c.createdAt, deliverAt: c.deliverAt, sentAt: c.sentAt, ref: c.purchaseId })),

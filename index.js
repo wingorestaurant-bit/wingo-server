@@ -3577,13 +3577,16 @@ AUTO = require('./automations')({
   customerListCol, wpgSendBatch, WPG_FROM, fetch, STORE_HOURS, sendEmail, ownerEmail: ALERT_TO, bulkEmailBudget,
 });
 
+// ── WHICH STORES SELL GIFT CARDS AND MERCH ONLINE ──
+const payStores = require('./pay-stores')({ app, LOCATIONS, isAdmin, payReady, CLOVER_ECOMM, fetch });
+
 // ── GIFT CARDS (buy online, use online or in any store) ──
 GIFT = require('./giftcards')({
-  app, connectDB, LOCATIONS, isAdmin, checkKitchenAuth, sendEmail, alertOwner, escHtml, payReady, CLOVER_ECOMM, clientIp, fetch, ownerEmail: ALERT_TO,
+  app, connectDB, LOCATIONS, isAdmin, checkKitchenAuth, sendEmail, alertOwner, escHtml, payStores, CLOVER_ECOMM, clientIp, fetch, ownerEmail: ALERT_TO,
 });
 // ── MERCH STORE (/merch, /merch-admin): shirts and hoodies, paid by card like gift cards ──
 require('./merch')({
-  app, connectDB, LOCATIONS, isAdmin, sendEmail, alertOwner, escHtml, payReady, CLOVER_ECOMM, clientIp, fetch, ownerEmail: ALERT_TO,
+  app, connectDB, LOCATIONS, isAdmin, sendEmail, alertOwner, escHtml, payStores, CLOVER_ECOMM, clientIp, fetch, ownerEmail: ALERT_TO,
 });
 
 // ── LORD OF FLAMES CHALLENGE (sign-up with a signed waiver) ──

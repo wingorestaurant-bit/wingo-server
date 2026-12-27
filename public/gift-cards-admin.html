@@ -69,6 +69,13 @@
       <div class="err" id="set-err"></div>
     </div>
 
+    <h2>Online payments by store</h2>
+    <div class="box">
+      <p class="note" style="margin-bottom:8px;">Checks each store's Clover codes for food orders, gift cards and merch. It never charges a card.</p>
+      <button class="btn-red" id="chk" onclick="checkPay()">Check my codes</button>
+      <div id="chk-out" role="status" style="margin-top:10px;"></div>
+    </div>
+
     <h2>Find a card</h2>
     <div class="box">
       <div class="row"><input id="q" style="flex:1;min-width:220px;" placeholder="Code, email, name or receipt ref (GC-…)"><button onclick="search()">Search</button></div>
@@ -108,7 +115,8 @@ function load(){
     var s = d.stats, by = Object.keys(s.redeemedByStore).map(function(k){ return esc(STORES[k] || k) + ' ' + money(s.redeemedByStore[k]); }).join(' · ');
     $('stats').innerHTML = '<div class="stat"><b>' + money(s.sold) + '</b><span>sold (' + s.soldCount + ' cards)</span></div><div class="stat"><b>' + money(s.redeemed) + '</b><span>spent so far</span></div>' +
       '<div class="stat hl"><b>' + money(s.outstandingPurchased) + '</b><span>owed on bought cards</span></div><div class="stat"><b>' + money(s.outstandingBonus) + '</b><span>left on bonus/free cards</span></div>' +
-      '<div class="stat"><b>' + money(s.bonusIssued) + '</b><span>bonus given</span></div>' + (by ? '<p class="note" style="width:100%;">Spent at: ' + by + '</p>' : '');
+      '<div class="stat"><b>' + money(s.bonusIssued) + '</b><span>bonus given</span></div>' + (by ? '<p class="note" style="width:100%;">Spent at: ' + by + '</p>' : '') +
+      (Object.keys(s.soldByStore || {}).length ? '<p class="note" style="width:100%;">Sold online, paid to: ' + Object.keys(s.soldByStore).map(function(k){ return esc(STORES[k] || k) + ' ' + money(s.soldByStore[k]); }).join(' · ') + '</p>' : '');
     var p = d.settings.promo;
     $('sales').checked = d.settings.sales; $('ready').textContent = d.salesReady ? '' : '⚠️ Online card payments aren\'t set up, so the website can\'t sell cards.';
     $('p-on').checked = p.enabled; $('p-every').value = p.every/100; $('p-bonus').value = p.bonus/100; $('p-ends').value = p.endsAt; $('p-from').value = p.validFrom; $('p-to').value = p.validTo;
@@ -121,6 +129,13 @@ function saveSettings(){
   $('set-err').textContent = '';
   api('/api/giftcards/admin/settings', { sales:$('sales').checked, promo:{ enabled:$('p-on').checked, every:Number($('p-every').value), bonus:Number($('p-bonus').value), endsAt:$('p-ends').value, validFrom:$('p-from').value, validTo:$('p-to').value } })
     .then(function(){ $('saved').classList.remove('hidden'); setTimeout(function(){ $('saved').classList.add('hidden'); }, 1500); }).catch(function(e){ $('set-err').textContent = e.message; });
+}
+function checkPay(){
+  var b = $('chk'); b.disabled = true; $('chk-out').innerHTML = '<p class="note">Asking Clover…</p>';
+  api('/api/payments/check').then(function(d){
+    $('chk-out').innerHTML = d.stores.map(function(s){
+      return '<p style="margin:6px 0;">' + (s.ok ? '✅' : s.missing.length ? '⚪' : '❌') + ' <b>' + esc(s.name) + ':</b> ' + esc(s.note) + (s.ok ? (s.sells ? ' Takes food orders, gift cards and merch.' : ' Takes food orders.') : '') + '</p>'; }).join('');
+  }).catch(function(e){ $('chk-out').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }).then(function(){ b.disabled = false; });
 }
 function search(){
   $('results').innerHTML = '<p class="note">Searching…</p>';
