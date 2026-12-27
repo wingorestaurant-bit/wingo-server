@@ -4,15 +4,10 @@
 // Takes over from christmas.js on the home page and the ordering page.
 // Never touches ordering, cart or checkout.
 //
-// Home page: a film of the Wing-O sign and a giant bowl of wings under the
-// New Year fireworks, travelling Regina → Winnipeg → Regina. Visitors can tap
-// the sky to launch their own fireworks, and turn the sound on. Over it: the
-// paper's name in gold, the headline, the order buttons and a live countdown.
-// Further down: Sauce Horoscopes.
-//
-// The film replaces the usual front page video in the same <video id="hv">, so
-// the page's own rules still hold: it loads after the page, and never on data
-// saver or for people who ask for less motion (they see the still picture).
+// Home page: the New Year sky sits behind the menu bar at the very top, with the
+// buttons in front of it. Under the bar: a live countdown and the games
+// (fireworks, horoscopes, sauce wall, the 96 wing record). Tapping the sky
+// launches a firework. Further down: Sauce Horoscopes.
 //
 // SEASON: Dec 26 – Jan 3 on the store's own clock; off by itself after that.
 // Preview any day with ?newyear=1, force off with ?newyear=0.
@@ -20,8 +15,7 @@
 // ═══════════════════════════════════════════════════════════════════
 (function () {
   'use strict';
-  var FILM = 'https://d2ol7oe51mr4n9.cloudfront.net/user_3Dodxog9twMQrX2EJohz8OEPTwP/03a749a8-94ba-49ea-a891-923caf0abdea.mp4';
-  var STILL = '/images/newyear-regina.webp', STILL2 = '/images/newyear-winnipeg.webp';
+  var STILL = '/images/newyear-regina.webp', STILL2 = '/images/newyear-winnipeg.webp', SMALL = '/images/newyear-regina-sm.webp';
   // Regina is UTC-6 all year. Winnipeg is UTC-5 all year, so its midnight comes an hour sooner.
   var WPG = false; try { WPG = localStorage.getItem('wingo_store') === 'winnipeg'; } catch (e) {}
   var OFFSET = (WPG ? 5 : 6) * 36e5, PREF_KEY = 'wingo_ny_off';
@@ -41,9 +35,6 @@
   var paused = pref() === '1';
   function $(s, el) { return (el || document).querySelector(s); }
 
-  // The page's own script reads this when it starts the front page video
-  if ($('#mast')) window.WO_HERO_VIDEO = FILM;
-
   // ── Styles ──────────────────────────────────────────────────────────
   var GOLD = 'linear-gradient(180deg,#fff6cf 0%,#ffdf86 28%,#e9ab35 52%,#b87413 60%,#ffd873 78%,#fff0b8 100%)';
   var css = [
@@ -52,46 +43,35 @@
     '#ticker.ny{background:#0b0d18 !important;color:#ffe9b8;border-bottom-color:#d99a2b;}#ticker.ny b{color:#ffc23c;}',
     '.ny-foil{background:' + GOLD + ';-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 0 #4a2a05) drop-shadow(0 3px 16px rgba(0,0,0,.55));}',
 
-    // The stage: name on top, film behind, story left and clock right
-    '.ny-stage{position:relative;overflow:hidden;isolation:isolate;background:#0a0f20;color:#fff;height:calc(48.4vw + 84px);}',
-    '.ny-stage .hm{position:absolute;order:0;left:0;right:0;top:84px;height:56.25vw;overflow:hidden;z-index:0;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 13%);mask-image:linear-gradient(180deg,transparent 0,#000 13%);}',
-    '.ny-stage .hm:after{background:radial-gradient(37% 58% at 4% 84%,rgba(6,8,18,.9) 0%,rgba(6,8,18,.72) 50%,rgba(6,8,18,0) 100%),radial-gradient(34% 50% at 96% 84%,rgba(6,8,18,.88) 0%,rgba(6,8,18,.66) 50%,rgba(6,8,18,0) 100%);}',
-    '.ny-stage .hm img,.ny-stage .hm video{object-position:50% 50%;}',
-    '.ny-stage canvas{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;mix-blend-mode:screen;}',
-    '.ny-tap{position:absolute;inset:0;z-index:1;cursor:crosshair;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}',
-    '.ny-stage #mast{position:relative;z-index:3;padding-top:16px;color:#ffe9b8;pointer-events:none;}',
-    '.ny-stage #mast .edline{border-color:rgba(255,215,130,.5);color:#f0dcae;}',
-    '.ny-stage .ny-ed{color:#ffc23c;}',
-    '.ny-stage #mast .mh1{margin:10px 0 0;}',
-    '.ny-stage #lead{position:absolute;z-index:4;left:max(28px,4vw);bottom:clamp(34px,calc(48.4vw + 218px - 100svh),15vw);width:28.5vw;max-width:480px;margin:0;padding:0;pointer-events:none;}',
-    '.ny-stage #lead a{pointer-events:auto;}',
-    '.ny-stage #lead .kicker{color:#ffc23c;text-align:left;margin-bottom:8px;}',
-    '.ny-stage #lead #hl{text-align:left;font-size:clamp(28px,3.35vw,52px);letter-spacing:-.5px;text-wrap:balance;font-variant-numeric:lining-nums;text-shadow:0 2px 14px rgba(0,0,0,.6);}',
-    '.ny-stage #lead .sub{display:none;}',
-    '.ny-stage #hs{z-index:4;top:calc(84px + 5vw);bottom:auto;right:max(28px,4vw);color:#1b1512;}',
-    '.ny-clock{position:absolute;z-index:4;right:max(28px,4vw);bottom:clamp(34px,calc(48.4vw + 218px - 100svh),15vw);text-align:right;pointer-events:none;}',
-    '.ny-clock .to{font:700 13px/1 Oswald,Arial,sans-serif;letter-spacing:3px;text-transform:uppercase;color:#ffc23c;margin:0 2px 10px;}',
-    '.ny-count{display:flex;gap:18px;justify-content:flex-end;}',
-    '.ny-u{min-width:64px;text-align:center;}',
-    '.ny-u b{display:block;font:400 clamp(46px,5.1vw,78px)/.9 "Bebas Neue",Impact,sans-serif;color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 2px 16px rgba(0,0,0,.7);}',
-    '.ny-u span{display:block;margin-top:4px;font:500 11px/1 Oswald,Arial,sans-serif;letter-spacing:2px;text-indent:2px;text-transform:uppercase;color:#ffe3a1;}',
-    '.ny-hello b{display:block;font:400 clamp(84px,10vw,150px)/.84 "Bebas Neue",Impact,sans-serif;letter-spacing:4px;}',
-    '.ny-hello span{display:block;margin-top:4px;font:700 italic 20px/1.3 "Playfair Display",Georgia,serif;text-shadow:0 1px 8px #000;}',
-    '.ny-ctl{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;pointer-events:auto;}',
-    '.ny-ctl button{display:inline-flex;align-items:center;gap:7px;min-height:38px;border:1px solid rgba(255,227,161,.6);border-radius:30px;background:rgba(6,8,18,.55);color:#ffe9b8;font:500 13px/1 Oswald,Arial,sans-serif;letter-spacing:1px;padding:0 15px;cursor:pointer;}',
-    '.ny-ctl button:hover{background:#ffc23c;color:#1b1512;border-color:#ffc23c;}',
-    '.ny-ctl svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}',
-    '.ny-hint{position:absolute;z-index:3;left:50%;bottom:16px;transform:translateX(-50%);font:500 13px/1 Oswald,Arial,sans-serif;letter-spacing:1.5px;color:#fff;background:rgba(6,8,18,.62);border-radius:30px;padding:9px 16px;pointer-events:none;transition:opacity .5s;white-space:nowrap;}',
-    '.ny-hint.gone{opacity:0;}',
-    '.ny-ctl button:focus-visible,.ny-sign:focus-visible{outline:3px solid #ffc23c;outline-offset:3px;}',
-    '.ny-stage + #wo-holiday{z-index:3;}#hero.ny-lite{margin-top:0;}#hero.ny-lite .hv{display:none;}',
-
-    // Tablet and phone: the film on top, the clock and the story under it
-    '@media (max-width:900px){.ny-stage{height:auto;padding-bottom:20px;}.ny-stage .hm{position:relative;top:auto;margin-top:-22px;height:max(56.25vw,min(96vw,47svh));-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 12%,#000 84%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 12%,#000 84%,transparent 100%);}.ny-stage .hm:after{background:none;}' +
-      '.ny-stage #lead{position:relative;left:auto;bottom:auto;width:auto;max-width:none;padding:0 16px;margin-top:16px;}.ny-stage #lead .kicker,.ny-stage #lead #hl{text-align:center !important;}.ny-stage #lead #hl{font-size:clamp(30px,8.4vw,46px);}.ny-stage #lead .cta-row{justify-content:center;}' +
-      '.ny-clock{position:relative;right:auto;bottom:auto;text-align:center;margin-top:-26px;}.ny-count,.ny-ctl{justify-content:center;}.ny-count{gap:14px;}.ny-u b{font-size:clamp(46px,13vw,72px);}.ny-ctl{margin-top:12px;}' +
-      '.ny-hint{bottom:auto;margin-top:-64px;}.ny-stage #hs{top:calc(104px + 13vw);right:12px;}}',
-    '@media (max-width:760px){.ny-stage #hs{width:88px;height:88px;}.ny-stage #hs b{font-size:25px;}.ny-stage #hs small{font-size:11px;letter-spacing:.8px;}}',
+    // The top of the page: the sky behind, the buttons in front
+    '#ny-sky{position:absolute;left:0;right:0;z-index:0;overflow:hidden;background:#0a0f20;}',
+    '#ny-sky img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 4%;}',
+    '#ny-sky:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,8,18,0) 45%,rgba(6,8,18,.72) 100%);}',
+    '#ny-sky canvas{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;mix-blend-mode:screen;}',
+    '.ny-on #nav{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:0;}',
+    '.ny-on.ny-stuck #nav{background:linear-gradient(rgba(6,8,18,.35),rgba(6,8,18,.35)),#0a0f20 url(' + SMALL + ') 50% 4%/cover;border-bottom:2px solid #d99a2b;}',
+    '.ny-on #nav .logo{box-sizing:border-box;height:46px;padding:4px 8px;background:#f2e8d3;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.45);}',
+    '.ny-on #store{background:#f2e8d3;border-color:#ffd873;}',
+    '.ny-on #nav .links{gap:7px;letter-spacing:.8px;align-items:center;}.ny-on #nav .links>a,.ny-on #nav .links summary{opacity:1;color:#1b1512;background:#f2e8d3;border-radius:30px;padding:8px 12px;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.45);}.ny-on #nav .links>a:hover,.ny-on #nav .links summary:hover{background:#ffc23c;}',
+    '.ny-on .mlinks>a,.ny-on .mlinks .more summary{background:#f2e8d3;border-color:#ffd873;box-shadow:0 2px 10px rgba(0,0,0,.45);}',
+    '#ny-top{position:relative;z-index:1;color:#fff;padding:10px 16px 14px;-webkit-tap-highlight-color:transparent;touch-action:manipulation;border-bottom:2px solid #d99a2b;}',
+    '#ny-top .in{max-width:1100px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px 28px;}',
+    '.ny-row{display:flex;align-items:center;gap:12px;}',
+    '.ny-row .to{font:700 14px/1.15 Oswald,Arial,sans-serif;letter-spacing:.6px;color:#ffd873;text-shadow:0 1px 8px #000,0 0 3px #000;}',
+    '.ny-count{display:flex;gap:12px;}.ny-u{min-width:34px;text-align:center;}',
+    '.ny-u b{display:block;font:400 40px/.86 "Bebas Neue",Impact,sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 2px 12px #000,0 0 3px #000;}',
+    '.ny-u span{display:block;margin-top:3px;font:500 11px/1 Oswald,Arial,sans-serif;color:#ffe3a1;text-shadow:0 1px 6px #000,0 0 2px #000;}',
+    '.ny-hello{font:400 40px/.95 "Bebas Neue",Impact,sans-serif;letter-spacing:1px;}',
+    '#ny-pause{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;background:none;color:#ffe9b8;cursor:pointer;padding:0;}#ny-pause svg{width:32px;height:32px;padding:7px;box-sizing:border-box;border-radius:50%;border:1px solid rgba(255,227,161,.7);background:rgba(6,8,18,.6);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}',
+    '.ny-games{display:flex;gap:8px;}',
+    '.ny-games button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 15px;border:1.5px solid #fff0b8;border-radius:10px;background:linear-gradient(180deg,#ffe08a,#f0ae32);color:#1b1512;font:700 15px/1 Oswald,Arial,sans-serif;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.5);white-space:nowrap;}',
+    '.ny-games button:hover{background:#fff0b8;}.ny-games button:active{transform:translateY(2px);}',
+    '.ny-games button:focus-visible,#ny-pause:focus-visible,.ny-sign:focus-visible{outline:3px solid #ffc23c;outline-offset:3px;}',
+    '#ny-scope{scroll-margin-top:104px;}',
+    '@media (max-width:600px){#ny-sky img{width:175%;height:auto;max-width:none;margin-left:-37.5%;}}',
+    '@media (max-width:900px){#ny-top{padding:8px 12px 12px;}#ny-top .in{flex-direction:column;align-items:stretch;gap:9px;}.ny-row{justify-content:space-between;}.ny-games{gap:6px;}.ny-games button{flex:1 1 auto;padding:0 6px;gap:4px;font-size:14px;}}',
+    '@media (max-width:380px){.ny-games button{font-size:12.5px;gap:3px;padding:0 3px;}.ny-count{gap:7px;}}',
+    '@media (min-width:901px) and (max-width:1160px){.ny-on #nav .links{gap:4px;margin-left:6px;letter-spacing:0;}.ny-on #nav .links>a,.ny-on #nav .links summary{padding:8px 8px;font-size:13px;}}',
 
     '.ny-hat{position:absolute;left:-4px;top:-9px;width:22px;height:auto;transform:rotate(-17deg);pointer-events:none;z-index:3;}',
 
@@ -139,8 +119,6 @@
 
   var HAT = '<svg class="ny-hat" viewBox="0 0 60 76" aria-hidden="true"><path d="M30 10L54 66Q30 76 6 66Z" fill="#1b1512"/><path d="M23.500 25L36.500 25L41.200 36L18.800 36ZM14.500 46L45.500 46L49.700 56L10.300 56Z" fill="#f2b632"/><path d="M6 66Q30 76 54 66L55 71Q30 81 5 71Z" fill="#e3170a"/><path d="M30 0L32.600 7L40 7.500L34 12L36 19L30 15L24 19L26 12L20 7.500L27.400 7Z" fill="#ffd566"/></svg>';
   var ICON = {
-    on: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3.500v-11L6 8ZM13 7.500q2 2.500 0 5M15.500 5q4 5 0 10"/></svg>',
-    off: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3.500v-11L6 8ZM13 8l4 4M17 8l-4 4"/></svg>',
     pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4.500v11M13 4.500v11"/></svg>',
     play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6Z"/></svg>'
   };
@@ -163,7 +141,6 @@
         sparks.push({ x: x, y: y, vx: Math.cos(a) * r * s, vy: Math.sin(a) * r * s, l: 0, m: (willow ? 2.3 : 1.5) + Math.random() * .8, c: c[i % 9 === 0 ? 0 : i % 3 ? 1 : 2], w: willow ? 1.3 : 1.7, d: willow ? .1 : .055, tw: Math.random() < .3 });
       }
       sparks.push({ flash: 1, x: x, y: y, l: 0, m: .28, r: 190 * k, c: c[1] });
-      boom();
     }
     function frame(ts) {
       var dt = Math.min(.04, last ? (ts - last) / 1000 : .016); last = ts;
@@ -192,16 +169,6 @@
       rockets.push({ x0: x0, y0: y0, x: x0, y: y0, x1: x, y1: y, t: 0, d: .55 + Math.random() * .2 });
       if (!raf) raf = requestAnimationFrame(frame);
     };
-  }
-
-  // A soft boom for launched fireworks, only while the visitor has the sound on
-  var audio = null, soundOn = false;
-  function boom() {
-    if (!soundOn || !audio) return;
-    var t = audio.currentTime, len = 1.1, buf = audio.createBuffer(1, audio.sampleRate * len, audio.sampleRate), d = buf.getChannelData(0);
-    for (var i = 0; i < d.length; i++) { var s = i / audio.sampleRate; d[i] = (Math.random() * 2 - 1) * (Math.exp(-s * 7) + (Math.random() < .004 ? Math.exp(-s * 1.6) * 3 : 0)); }
-    var n = audio.createBufferSource(), f = audio.createBiquadFilter(), v = audio.createGain(); n.buffer = buf; f.type = 'lowpass'; f.frequency.setValueAtTime(1500, t); f.frequency.exponentialRampToValueAtTime(220, t + .7); v.gain.value = .5;
-    n.connect(f); f.connect(v); v.connect(audio.destination); n.start(t);
   }
 
   // Foil confetti out of one point
@@ -277,62 +244,63 @@
 
   // ── Home page ───────────────────────────────────────────────────────
   function home() {
-    var mast = $('#mast'), hero = $('#hero'), hm = $('.hm'), lead = $('#lead'), stamp = $('#hs'), film = $('#hv');
-    if (!hero || !hm || !lead || !film) return;
-    var stage = document.createElement('div'); stage.className = 'ny-stage xm-night';
-    mast.parentNode.insertBefore(stage, mast);
-    stage.appendChild(mast); stage.appendChild(hm);
-    stage.insertAdjacentHTML('beforeend', '<div class="ny-tap" aria-hidden="true"></div><div class="ny-hint">Tap the sky for fireworks</div><div class="ny-clock"><div class="ny-face"></div><div class="ny-ctl"></div></div>');
-    stage.appendChild(lead); if (stamp) stage.appendChild(stamp);
-    hero.classList.add('ny-lite');
-    var img = $('img', hm); if (img) { img.src = STILL; img.alt = 'A giant bowl of Wing-O wings on a rooftop under New Year fireworks'; }
+    var nav = $('#nav'), root = document.documentElement; if (!nav) return;
+    var sky = document.createElement('div'), top = document.createElement('div');
+    sky.id = 'ny-sky'; sky.setAttribute('aria-hidden', 'true');
+    sky.innerHTML = '<img alt="" src="' + (innerWidth > 960 ? STILL : SMALL) + '">';
+    top.id = 'ny-top'; top.setAttribute('role', 'group'); top.setAttribute('aria-label', 'New Year countdown and games');
+    top.innerHTML = '<div class="in"><div class="ny-row"><div class="ny-face"></div><button type="button" id="ny-pause"></button></div><div class="ny-games">' +
+      '<button type="button" data-g="fire">🎆 Fireworks</button><button type="button" data-g="ny-scope">🔮 Horoscope</button><button type="button" data-g="wall">🌶️ Sauces</button><button type="button" data-g="record">🍗 Beat 96</button></div></div>';
+    nav.parentNode.insertBefore(sky, nav); nav.parentNode.insertBefore(top, nav.nextSibling);
+    root.classList.add('ny-on');
+    // The sky covers the menu bar and the countdown. The paper is told how much room they take.
+    function fit() { sky.style.height = nav.offsetHeight + top.offsetHeight + 'px'; root.style.setProperty('--sky', top.offsetHeight + 'px'); }
+    fit(); addEventListener('resize', fit); if (window.ResizeObserver) { var ro = new ResizeObserver(fit); ro.observe(top); ro.observe(nav); }
 
-    var ed = $('.edline span', mast); if (ed) ed.insertAdjacentHTML('beforeend', ' · <span class="ny-ed">New Year Edition</span>');
-    var mh = $('.mh1', mast);
-    if (mh) [].slice.call(mh.childNodes).forEach(function (n) { if (n.nodeType === 3 && n.textContent.trim()) { var s = document.createElement('span'); s.className = 'ny-foil'; s.textContent = n.textContent.trim(); mh.replaceChild(s, n); } });
-    var stops = document.querySelectorAll('#sg stop'); ['#a86a10', '#e2a02c', '#ffc94d'].forEach(function (c, i) { if (stops[i]) stops[i].setAttribute('stop-color', c); });
+    // Once the bar sticks to the top of the screen it carries its own piece of sky
+    var tk = $('#ticker'), seen = true;
+    if (window.IntersectionObserver) {
+      if (tk) new IntersectionObserver(function (e) { root.classList.toggle('ny-stuck', !e[e.length - 1].isIntersecting); }).observe(tk);
+      new IntersectionObserver(function (e) { seen = e[e.length - 1].isIntersecting; }).observe(top);
+    }
 
-    // Tap the sky
-    var launch = launcher(stage), hint = $('.ny-hint', stage), tapped = 0;
-    if (!launch) hint.remove(); else $('.ny-tap', stage).addEventListener('click', function (e) {
-      var r = stage.getBoundingClientRect(); launch(e.clientX - r.left, e.clientY - r.top); if (++tapped === 2) hint.classList.add('gone');
+    // Tap the sky: anywhere behind the buttons
+    var launch = launcher(sky);
+    function tap(e) { if (e.target.closest('a,button,summary,details')) return; var r = sky.getBoundingClientRect(); if (launch && e.clientY <= r.bottom) launch(e.clientX - r.left, Math.max(14, e.clientY - r.top)); }
+    nav.addEventListener('click', tap); top.addEventListener('click', tap);
+    function show() { if (!launch) return; var w = sky.clientWidth, h = sky.clientHeight; [.14, .86, .34, .68, .22, .5].forEach(function (x, i) { setTimeout(function () { launch(w * x, h * (.2 + (i % 3) * .13)); }, i * 260); }); }
+
+    // A firework every few seconds while the sky is on screen, until the visitor pauses it
+    var auto = 0;
+    function tick() { auto = 0; if (paused || reduced || !launch) return; if (seen && !document.hidden) launch(sky.clientWidth * (Math.random() < .5 ? .06 + Math.random() * .3 : .64 + Math.random() * .3), sky.clientHeight * (.14 + Math.random() * .34)); auto = setTimeout(tick, 2600 + Math.random() * 1800); }
+    var pse = $('#ny-pause', top);
+    function label() { pse.innerHTML = paused ? ICON.play : ICON.pause; pse.setAttribute('aria-label', paused ? 'Play the fireworks' : 'Pause the fireworks'); }
+    label(); pse.addEventListener('click', function () { paused = !paused; pref(paused); label(); clearTimeout(auto); if (!paused) tick(); });
+    if (reduced || !launch) pse.remove(); else auto = setTimeout(tick, 1200);
+
+    // Games
+    $('.ny-games', top).addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return; var g = b.getAttribute('data-g');
+      if (g === 'fire') { show(); var c = b.getBoundingClientRect(); confetti(c.left + c.width / 2, c.top, 24); return; }
+      var el = document.getElementById(g), d = el && $('details', el); if (!el) return; if (d) d.open = true;
+      // Far down the page: go there at once, a long glide would flip through the whole paper
+      el.scrollIntoView();
     });
-    function show() { if (!launch || reduced) return; var w = stage.clientWidth, t = mast.offsetHeight; [.14, .86, .3, .7, .2, .8].forEach(function (x, i) { setTimeout(function () { launch(w * x, t + 20 + (i % 3) * 34); }, i * 330); }); }
 
-    // Sound and pause
-    var ctl = $('.ny-ctl', stage), snd = document.createElement('button'), pse = document.createElement('button'); snd.type = pse.type = 'button';
-    function label() { snd.innerHTML = (soundOn ? ICON.on : ICON.off) + (soundOn ? 'Sound on' : 'Sound off'); snd.setAttribute('aria-pressed', soundOn ? 'true' : 'false'); pse.innerHTML = (paused ? ICON.play : ICON.pause) + (paused ? 'Play' : 'Pause'); }
-    snd.addEventListener('click', function () {
-      soundOn = !soundOn; film.muted = !soundOn;
-      if (soundOn) { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {} if (paused) { paused = false; pref(false); } if (film.src) { var p = film.play(); if (p) p.catch(function () {}); } }
-      label();
-    });
-    pse.addEventListener('click', function () { paused = !paused; pref(paused); if (paused) film.pause(); else if (film.src) { var p = film.play(); if (p) p.catch(function () {}); } label(); });
-    // The page starts the film again when it scrolls back into view; a visitor's pause wins
-    film.addEventListener('play', function () { if (paused) film.pause(); });
-    label(); ctl.appendChild(snd); ctl.appendChild(pse);
-    // No film (data saver, less motion): no buttons for it
-    if (reduced || (navigator.connection && navigator.connection.saveData)) ctl.remove();
-
-    var face = $('.ny-face', stage);
-    face.innerHTML = '<div class="to">' + YEAR + ' starts in</div><div class="ny-count" role="timer" aria-label="Countdown to ' + YEAR + '">' + ['Days', 'Hours', 'Min', 'Sec'].map(function (n) { return '<div class="ny-u"><b>00</b><span>' + n + '</span></div>'; }).join('') + '</div>';
+    var face = $('.ny-face', top);
+    face.innerHTML = '<div class="ny-row"><div class="to">' + YEAR + '<br>starts in</div><div class="ny-count" role="timer" aria-label="Countdown to ' + YEAR + '">' + ['Days', 'Hours', 'Min', 'Sec'].map(function (n) { return '<div class="ny-u"><b>00</b><span>' + n + '</span></div>'; }).join('') + '</div></div>';
     var nums = face.querySelectorAll('b'), watched = !started();
     shows.push({
       tick: function (t) { t.forEach(function (v, i) { var s = two(v); if (nums[i].textContent !== s) nums[i].textContent = s; }); },
       end: function () {
-        face.innerHTML = '<div class="ny-hello"><b class="ny-foil">' + YEAR + '</b><span>Happy New Year from the Sauce Boss</span></div>';
-        if (watched) { headline(); show(); for (var i = 0; i < 3; i++) setTimeout(function (k) { confetti(innerWidth * (.25 + k * .25), innerHeight * .45, 60); }, i * 350, i); }
+        face.innerHTML = '<div class="ny-hello ny-foil">Happy New Year ' + YEAR + '</div>';
+        if (watched && !reduced) { show(); for (var i = 0; i < 3; i++) setTimeout(function (k) { confetti(innerWidth * (.25 + k * .25), innerHeight * .45, 60); }, i * 350, i); }
       }
     });
-    headline(); ticker(); horoscopes();
+    ticker(); horoscopes();
 
     var f = $('footer');
     if (f) { var d = document.createElement('div'); d.className = 'ny-foot'; d.innerHTML = '<b class="ny-foil">Happy New Year</b><span>Thank you for a saucy ' + (YEAR - 1) + ', Regina and Winnipeg.</span>'; f.parentNode.insertBefore(d, f); }
-  }
-  function headline() {
-    var on = started(), k = $('#lead .kicker'), hl = $('#hl');
-    if (k) k.textContent = on ? 'First Story of ' + YEAR : 'Year-End Extra!';
-    if (hl) hl.innerHTML = (on ? ['Wings', 'Still', 'Undefeated', 'In ' + YEAR] : ['Prairies', 'To Enter', YEAR, 'Covered In', 'Sauce']).map(function (w, i) { return '<span class="w" style="animation-delay:' + (.15 + i * .12) + 's">' + w + '</span>'; }).join(' ');
   }
   function ticker() {
     var tk = $('#ticker'), tr = $('#tr'); if (!tk || !tr || tr.getAttribute('data-ny')) return;

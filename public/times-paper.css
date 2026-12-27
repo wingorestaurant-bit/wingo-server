@@ -6,8 +6,8 @@
 #times :focus-visible{outline:3px solid #1467c8;outline-offset:2px}
 
 /* The table the paper lies on, and the stage that stays put while you scroll */
-/* 7 pages, one and a bit screens of scrolling each: times-paper.js uses the same numbers */
-#times #t-track{position:relative;height:calc(min(100svh - var(--nav),1100px)*8.291)}
+/* 7 pages, a bit under a screen of scrolling each: times-paper.js uses the same numbers */
+#times #t-track{position:relative;height:calc(min(100svh - var(--nav),1100px)*6.389)}
 #times #t-stage{position:sticky;top:var(--nav);height:min(100vh - var(--nav),1100px);height:min(100svh - var(--nav),1100px);overflow:hidden;background:radial-gradient(120% 90% at 30% 10%,#5b3d26,#2a1c12 75%)}
 #times #t-book{position:absolute;inset:0;margin:auto;max-width:760px}
 
@@ -36,7 +36,7 @@
 
 /* Type */
 #times .fol{display:flex;justify-content:space-between;gap:10px;font:400 11px/1.2 "Special Elite",monospace;border-bottom:1.5px solid;padding-bottom:6px;white-space:nowrap}
-#times .mast{font:700 clamp(30px,min(9.7vw,7.2svh),84px)/1 UnifrakturCook,serif;text-align:center;padding:10px 0 9px;border-bottom:4px double;white-space:nowrap}
+#times .mast{font:700 clamp(30px,min(9.7vw,7.2svh),78px)/1 UnifrakturCook,serif;text-align:center;padding:10px 0 9px;border-bottom:4px double;white-space:nowrap}
 #times .ttl{font:900 clamp(34px,min(11vw,6.6svh),76px)/.98 "Playfair Display",serif;letter-spacing:-.02em;margin:12px 0 4px}
 #times .dek{font-style:italic;color:var(--ink2);margin-bottom:10px}#times .dark .dek{color:#cbbd9f}
 #times h1{font:italic 700 clamp(11.5px,min(3.5vw,2.4svh),21px)/1.2 "Playfair Display",serif;text-align:center;padding:6px 0 0;white-space:nowrap}
@@ -51,9 +51,17 @@
 #times .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;background:var(--red);color:#fff;font:700 17px/1 Oswald,sans-serif;text-decoration:none;border:0}
 
 /* 1 front */
-#times #t-p1 .live{margin:10px 0 10px}#times #t-p1 .tabs{position:absolute;left:0;bottom:0;z-index:3;gap:0}#times #t-p1 .tabs button{padding:0 12px;border-width:1.5px 1.5px 0 0}
-#times #t-p1 .tabs button{background:#efe5cfe6;border-color:var(--ink)}#times #t-p1 .tabs button[aria-pressed=true]{background:var(--ink)}
-#times #t-p1 .cols{margin-top:7px;font-size:14px;line-height:1.36}
+#times #t-p1 .live{margin:10px 0 0}#times #t-p1 .live img,#times #t-p1 .live video{object-position:50% 42%}
+#times #t-hrs{display:flex;border:1.5px solid var(--ink);border-top:0;margin-bottom:11px;position:relative;z-index:8;flex:none}
+#times #t-hrs a{flex:1;min-width:0;min-height:52px;padding:8px 6px 7px;text-align:center;text-decoration:none;display:flex;flex-direction:column;justify-content:center;gap:5px;background:#fbf5e6}#times #t-hrs a+a{border-left:1px solid var(--ink)}
+#times #t-hrs b{font:700 15px/1 Oswald,sans-serif}#times #t-hrs span,#times .at span+span{font:600 13px/1.1 Oswald,sans-serif;color:var(--ink2);white-space:nowrap}
+#times #t-hrs .on span,#times .at .on{color:#0b6b3a}#times #t-hrs .on span:before,#times .at .on:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#1f9d4d;margin-right:5px}
+#times #t-hrs .me{background:#ffe3a1}
+#times .cols{margin-top:7px;font-size:14px;line-height:1.36}
+/* stores */
+#times #t-stores .live{margin:0 0 10px;border-top:0}#times #t-stores .tabs{gap:0;margin-top:8px}#times #t-stores .tabs button+button{border-left:0}
+#times .at{display:flex;justify-content:space-between;gap:10px;font-size:15px;margin:9px 0}#times .at span+span{font-size:15px}
+#times .go{display:flex;gap:8px}#times .go a{flex:1;min-height:46px;display:flex;align-items:center;justify-content:center;font:700 17px/1 Oswald,sans-serif;text-decoration:none}#times .go a+a{border:1.5px solid}
 #times .turn{position:absolute;right:0;bottom:0;font:400 12px/1 "Special Elite",monospace;z-index:8;background:var(--paper);padding:9px 8px 6px 9px}
 /* 2 receipt */
 #times #t-p2{background-color:#6d4526;color:var(--ink)}#times #t-p2 .fol,#times #t-p2 .ttl{color:#f7ecd6}
@@ -91,12 +99,8 @@
 #times #t-p6 .tabs{margin-bottom:8px}#times #t-p6 .tabs button{font-size:13px}#times #t-p6 .btn{width:100%}
 /* a greasy print wherever you touch the paper */
 #times .fp{position:absolute;width:58px;height:79px;margin:-40px 0 0 -29px;pointer-events:none;z-index:7;background:center/contain no-repeat}
-/* 7 back page */
-#times .clf{border:1.5px solid;padding:11px 12px;margin-top:9px}#times .clf h3{font:900 21px/1.05 "Playfair Display",serif}#times .clf p{font-size:14px;margin:3px 0 8px}
-#times .clf div{display:flex;gap:7px}#times .clf div a{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;border:1.5px solid;text-decoration:none;font:700 14px/1 Oswald,sans-serif}#times .clf div a:first-child{background:var(--ink);color:var(--paper);border-color:var(--ink)}
-#times .sig{height:54px;align-self:flex-end;margin-top:auto}
-@media (max-height:640px){#times .ttl{margin:7px 0 2px}#times .dek{margin-bottom:6px}#times #t-p1 .cols{display:none}#times .clf p{margin:1px 0 5px}#times .clf{padding:7px 10px;margin-top:6px}#times .sig{display:none}#times #t-p5 .live{display:none}#times #t-p5 .n{font-size:28svh}#times .clf p{display:none}#times .clf h3{margin-bottom:5px}}
-@media (min-width:761px){#times .pg{padding-left:34px;padding-right:34px}#times #t-p1 .cols{columns:2;column-gap:22px}}
+@media (max-height:640px){#times .ttl{margin:7px 0 2px}#times .dek{margin-bottom:6px}#times .cols{display:none}#times #t-p5 .live{display:none}}
+@media (min-width:761px){#times .pg{padding-left:34px;padding-right:34px}#times .cols{columns:2;column-gap:22px}}
 /* people who ask their phone for less motion get plain pages, no folding and no film */
 #times.calm #t-stage{position:static;height:auto;overflow:visible}#times.calm #t-book{position:static}#times.calm #t-track{height:auto}#times.calm .pg{position:relative;visibility:visible;height:min(100svh - var(--nav),900px);margin:0 auto 14px;inset:auto}
 #times.calm #t-flap,#times.calm #t-under,#times.calm #t-over,#times.calm .turn{display:none}
@@ -104,13 +108,27 @@
 @media (max-width:900px){#times{--nav:104px}}
 @media (max-width:600px){#times{--bar:68px}}
 #times{position:relative;z-index:3}
-@media (min-width:761px){#times #t-p1 .live{max-height:62%}}
-@media (max-width:600px){#times #t-ed button{padding:0 9px;font-size:13px}#times .turn{font-size:11px;padding:8px 6px 6px 8px}}
+@media (max-width:600px){#times .turn{font-size:11px;padding:8px 6px 6px 8px}}
 /* most phones: the store film gets the room, the small print goes */
-@media (max-width:600px) and (max-height:860px){#times #t-p1 .cols{display:none}#times #t-p1 .hed{font-size:clamp(22px,min(7.2vw,3.9svh),34px)}#times #t-p1 .mast{padding:8px 0 7px}}
+@media (max-width:600px) and (max-height:860px){#times .cols{display:none}#times .hed{font-size:clamp(22px,min(7.2vw,3.9svh),34px)}#times #t-p1 .mast{padding:8px 0 7px}}
 /* page 1 opens with the red ticker above it, which pushes it down by that much */
 #times #t-p1{padding-bottom:calc(var(--bar) + 53px)}
 #times.calm #t-p1{padding-bottom:12px}
 #times #t-ed button{white-space:nowrap}
 /* the snow on/off button would sit on top of the paper's own buttons; it comes back below the paper */
 .paper-open #xm-toggle{display:none !important}
+/* hours strip: small phones, and longer lines like "Opens 11 AM tomorrow" */
+#times #t-hrs span{white-space:normal;text-wrap:balance}
+@media (max-width:430px){#times #t-hrs a{padding:8px 2px 7px}#times #t-hrs span{font-size:12px}#times #t-hrs .on span:before{width:7px;height:7px;margin-right:3px}}
+@media (max-width:375px){#times #t-hrs span{font-size:11.5px;letter-spacing:-.1px}}
+@media (max-height:680px){#times #t-p5 .n{font-size:17svh}#times .stars a{padding:7px 4px}#times .stars b{font-size:25px}}
+/* when a seasonal sky takes room above the paper (--sky), page 1 keeps its picture and hours on the first screen,
+   and what is below the fold becomes the contents list */
+#times #t-in{display:none}
+.ny-on #times:not(.calm) #t-p1{padding-bottom:var(--bar)}
+.ny-on #times:not(.calm) #t-in{display:flex;flex-direction:column;justify-content:center;gap:9px;flex:none;height:calc(var(--sky,0px) + 41px);margin-top:12px;border-top:1.5px solid}
+#times #t-in b{font:900 20px/1 "Playfair Display",serif}#times #t-in div{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#times #t-in a{min-height:44px;display:flex;align-items:center;justify-content:center;border:1.5px solid;font:700 14px/1 Oswald,sans-serif;text-decoration:none}
+@media (min-width:761px){#times #t-in div{grid-template-columns:repeat(6,1fr)}}
+@media (max-width:900px) and (max-height:760px){.ny-on #times:not(.calm) #t-p1 .kick,.ny-on #times:not(.calm) #t-p1 .hed{display:none}.ny-on #times:not(.calm) #t-p1 #t-hrs{margin-bottom:0}}
+#times.calm #t-p1{height:calc(min(100svh - var(--nav),900px) - var(--sky,0px) - 41px - var(--bar))}
