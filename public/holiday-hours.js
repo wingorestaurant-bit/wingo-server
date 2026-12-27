@@ -11,11 +11,11 @@
     '2027-01-01': null
   };
   var STORE_DAYS = {
-    'albert-st': { '2026-12-25': null },
+    'albert-st': { '2026-12-25': null, '2026-12-26': [15, 22] },
     'winnipeg': { '2026-12-24': [13, 22], '2026-12-25': [13, 22], '2026-12-26': [13, 22] }
   };
   var NOTICE = {
-    from: '2026-12-22', to: '2027-01-01', html: '<b>HOLIDAY HOURS</b> · Today, Dec 26: Regina 3 PM–midnight, Winnipeg 1–10 PM · Jan 1: Closed · All other days: regular hours',
+    from: '2026-12-22', to: '2027-01-01', html: '<b>HOLIDAY HOURS</b> · Today, Dec 26: Albert St 3–10 PM, East Regina 3 PM–midnight, Winnipeg 1–10 PM · Jan 1: Closed · All other days: regular hours',
     after: '<b>HOLIDAY HOURS</b> · New Year\'s Eve: regular hours · New Year\'s Day (Jan 1): Closed' };
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function key(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -41,7 +41,7 @@
       after.parentNode.insertBefore(n, after.nextSibling);
     }
     var t = document.querySelector('table.hours');
-    if (t) t.insertAdjacentHTML('beforeend', '<tr><td>Dec 26</td><td>' + (/^\/winnipeg/.test(location.pathname) ? '1 PM – 10 PM' : '3 PM – midnight') + '</td></tr><tr><td>Jan 1</td><td>Closed</td></tr>');
+    if (t) t.insertAdjacentHTML('beforeend', '<tr><td>Dec 26</td><td>' + (/^\/winnipeg/.test(location.pathname) ? '1 PM – 10 PM' : /^\/regina-albert-st/.test(location.pathname) ? '3 PM – 10 PM' : '3 PM – midnight') + '</td></tr><tr><td>Jan 1</td><td>Closed</td></tr>');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
 })(typeof window !== 'undefined' ? window : this);
