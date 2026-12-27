@@ -59,6 +59,10 @@ input[type=password]{letter-spacing:2px;}
 .pv-i{width:100%;height:150px;object-fit:cover;border-radius:10px;margin-top:10px;display:block}
 .warn{background:rgba(245,168,0,.12);border:1px solid #F5A800;color:#ffd98a;border-radius:6px;padding:10px 12px;font-size:14px;line-height:1.45;margin:0 0 14px}
 .warn[hidden]{display:none}
+.res{background:#111;border:1px solid #333;border-radius:8px;padding:12px;margin:0 0 10px;color:#fff;font-size:15px;line-height:1.4}
+.res small{display:block;color:#aaa;font-size:13px;margin-top:2px}
+.res-n{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px;text-align:center;font-size:12px;color:#aaa}
+.res-n b{display:block;font-family:'Anton',sans-serif;font-weight:400;font-size:1.3rem;color:#F5A800;line-height:1.2}.res-n i{font-style:normal;font-size:.75rem;color:#ccc}
 .lastsent{font-size:13px;color:#aaa;line-height:1.5;margin:10px 0 0;text-align:center}
 .h2{font-family:'Anton',sans-serif;font-size:1.25rem;color:#fff;letter-spacing:1px;margin:0 0 10px;font-weight:400}
 #step1{display:block;}
@@ -126,6 +130,9 @@ input[type=password]{letter-spacing:2px;}
       <button class="btn" id="send-btn" onclick="send()">SEND 🔔</button>
       <button class="btn-ghost" id="test-btn" onclick="send(true)" style="color:#ccc;">Test on this phone first</button>
       <p class="lastsent" id="last-sent"></p>
+      <h2 class="h2" style="margin-top:26px;">How your alerts did</h2>
+      <div id="results" role="status"></div>
+      <p class="lastsent" style="text-align:left;">Taps: people who opened it, once per phone. Orders: online orders from that phone in the next 14 days, if they didn't come back through another ad, email or alert first. Counter and phone orders can't be counted.</p>
       <button class="btn-ghost" onclick="logout()">← Logout</button>
     </div>
 
@@ -223,7 +230,7 @@ async function login(){
     pickDay(storeNow().getDay());
     document.getElementById('step1').style.display = 'none';
     document.getElementById('step2').style.display = 'block';
-    loadDonation();
+    loadDonation(); loadResults();
   }catch(e){
     statusEl.textContent = 'Connection error — check server';
   }
@@ -243,6 +250,20 @@ function showCounts(d){
   box.innerHTML = errs.length ? '<b style="color:#fff;">Recent delivery problems</b><br>' + errs.map(function(e){
     return (e.device === 'iphone' ? '📱 iPhone' : e.device === 'android' ? '🤖 Android' : 'Other') + ': ' + escTxt(e.error) + (e.at ? ' <span style="color:#888;">(' + escTxt(new Date(e.at).toLocaleString('en-CA', {timeZone:'America/Regina'})) + ')</span>' : '');
   }).join('<br>') : '';
+}
+
+async function loadResults(){
+  var el = document.getElementById('results'); el.innerHTML = '<p class="lastsent">Loading…</p>';
+  try{
+    var r = await fetch(API_BASE + '/api/push/results', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ password: document.getElementById('stored-pw').value }) });
+    var d = await r.json(); if(!r.ok) throw new Error(d.error);
+    el.innerHTML = d.rows.length ? d.rows.map(function(x){
+      var store = (STORES.filter(function(s){ return s[0] === x.location; })[0] || STORES[0])[1];
+      return '<div class="res"><b>' + escTxt(x.title) + '</b><small>' + escTxt(new Date(x.at).toLocaleString('en-CA', {timeZone:'America/Regina', weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'})) + ' · ' + escTxt(store) + '</small>' +
+        '<div class="res-n"><span><b>' + x.sent + '</b>phones</span><span><b>' + (x.taps === null ? '–' : x.taps + (x.sent && x.taps ? '<i> ' + Math.round(x.taps / x.sent * 100) + '%</i>' : '')) + '</b>taps</span><span><b>' + x.orders + '</b>' + (x.orders === 1 ? 'order' : 'orders') + '</span><span><b>$' + Math.round(x.sales).toLocaleString('en-CA') + '</b>sales</span></div>' +
+        (x.taps === null ? '<small>Sent before taps were counted.</small>' : '') + '</div>';
+    }).join('') : '<p class="lastsent">No alerts sent yet.</p>';
+  }catch(e){ el.innerHTML = '<p class="lastsent">Couldn\'t load the results. Refresh the page to try again.</p>'; }
 }
 
 function switchTab(name){
@@ -329,9 +350,6 @@ async function send(test){
 
   if(!title) return say(false, 'Add a title first.');
   if(!body) return say(false, 'Add a message first.');
-  // Counts the orders it brings in, next to the emails and texts
-  if(/^\/order(#|$)/.test(url)) url = url.replace('/order', '/order?utm_source=push&utm_medium=push&utm_campaign=push_' + DAYS[sel.day].toLowerCase());
-
   var msg = { password: pw, title: title, body: body, url: url, image: DEALS[sel.day].i, ttl: secsLeft() };
   if(test){
     msg.testEndpoint = await myPhone();
@@ -360,6 +378,7 @@ async function send(test){
       var rc = await fetch(API_BASE + '/api/push/count?password=' + encodeURIComponent(pw));
       var rd = await rc.json();
       if(rd.success) showCounts(rd);
+      loadResults();
     } else say(false, 'Not sent: ' + (d.error || 'unknown error'));
   }catch(e){
     say(false, 'Lost the connection. Check “Last sent” before you try again, so nobody gets it twice.');

@@ -2417,6 +2417,8 @@ app.post('/api/push/unsubscribe', async (req, res) => {
   } catch (e) { res.json({ success: false }); }
 });
 
+const PUSHRES = require('./push-results')({ app, connectDB, isAdmin, clientIp });
+
 app.get('/api/push/count', async (req, res) => {
   if (!isAdmin(req.query.password)) {
     return res.status(401).json({ error: 'Unauthorized' });
@@ -2451,10 +2453,14 @@ app.post('/api/push/send', async (req, res) => {
     const subs = await database.collection('push_subs').find(testEndpoint ? { endpoint: String(testEndpoint) } : location ? { location } : {}).toArray();
     if (!subs.length) return res.json({ success: true, sent: 0, message: 'No subscribers yet' });
     if (!webpush) return res.json({ success: false, error: 'web-push not installed' });
+    // Its own id, so taps and orders can be counted for this alert (push-results.js). Saved first: a tap can come
+    // back while the rest are still going out. Also shows /push-admin what went out last.
+    const pid = PUSHRES.newId();
+    if (!testEndpoint) await database.collection('push_log').insertOne({ pid, title: String(title).slice(0, 120), body: String(body).slice(0, 300), location: location || '', sent: 0, failed: 0, taps: 0, at: new Date() });
     const payload = JSON.stringify({
       title: title || 'Wing-O 🍗', body,
       icon: icon || '/images/logo.jpg', badge: '/images/logo.jpg',
-      url: url || '/', timestamp: Date.now(),
+      url: PUSHRES.tagUrl(url, testEndpoint ? 'push_test' : 'push_' + pid), timestamp: Date.now(),
       ...(/^\/images\/[\w./-]+$/.test(image || '') ? { image } : {})
     });
     let sent = 0, failed = 0, expired = [];
@@ -2478,8 +2484,7 @@ app.post('/api/push/send', async (req, res) => {
       await database.collection('push_subs').deleteMany({ endpoint: { $in: expired } });
       console.log(`🧹 Removed ${expired.length} expired push subscriptions`);
     }
-    // Kept so /push-admin can show what went out last and warn before a second one
-    if (!testEndpoint) await database.collection('push_log').insertOne({ title: String(title).slice(0, 120), body: String(body).slice(0, 300), location: location || '', sent, failed, at: new Date() }).catch(() => {});
+    if (!testEndpoint) await database.collection('push_log').updateOne({ pid }, { $set: { sent, failed } }).catch(() => {});
     console.log(`🔔 Push ${testEndpoint ? 'test' : 'sent'}: ${sent} success, ${failed} failed`);
     res.json({ success: true, sent, failed, total: subs.length, byDevice, problems, expired: expired.length });
   } catch (e) { console.error('Push send error:', e.message); res.json({ success: false, error: e.message }); }
