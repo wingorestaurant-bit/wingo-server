@@ -8,10 +8,10 @@
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-X6MRXWNCSQ');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wing-O Gift Cards | Wings Gift Card for Regina &amp; Winnipeg</title>
-<meta name="description" content="Give the gift of wings. Wing-O digital gift cards: email them instantly or on Christmas morning. Good at every Wing-O in Regina and Winnipeg and online. No expiry, no fees.">
+<meta name="description" content="Give the gift of wings. Wing-O digital gift cards: email them instantly or on the day you pick. Good at every Wing-O in Regina and Winnipeg and online. No expiry, no fees.">
 <link rel="canonical" href="https://wingorestaurants.com/gift-cards">
 <meta property="og:title" content="Wing-O Gift Cards">
-<meta property="og:description" content="Give the gift of wings. Email a Wing-O gift card now or on Christmas morning. No expiry, no fees.">
+<meta property="og:description" content="Give the gift of wings. Email a Wing-O gift card now or on the day you pick. No expiry, no fees.">
 <meta property="og:url" content="https://wingorestaurants.com/gift-cards">
 <link rel="icon" href="/images/wingo-logo-wide.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -93,21 +93,22 @@
   .hidden{display:none !important;}
   footer{border-top:3px double var(--ink);padding:16px 0 30px;font:13px Arial,sans-serif;color:var(--muted);text-align:center;}
 </style>
+<link rel="stylesheet" href="/site-bar.css?v=1"><script src="/site-bar.js?v=1" defer></script>
 </head>
 <body>
+<div class="wbar" role="navigation" aria-label="Main menu"><div class="wbar-in"><a class="wbar-logo" href="/"><img src="/images/wingo-logo-wide.png" alt="Wing-O home" width="480" height="253"></a><div class="wbar-l"><a href="/menu">Menu</a><a href="/#coupon">Deals</a><a href="/#locs">Stores</a><details class="wbar-m"><summary>More</summary><div><a href="/gift-cards">🎁 Gift Cards</a><a href="/order#lunch">$10 Lunch</a><a href="/flavours">Flavours</a><a href="/catering.html">Catering</a><a href="/merch">👕 Merch</a><a href="/order#lord-of-flames">🔥 Challenge</a><a href="/order#franchise">Own a Wing-O</a></div></details></div><a class="wbar-o" href="/order">Order</a></div></div>
 <div class="wrap">
-  <nav><a href="/"><img src="/images/wingo-logo-wide.png" alt="Wing-O"></a><a class="btn" href="/order">ORDER</a></nav>
-  <div class="ed"><span>Holiday Edition</span><span id="today"></span><span>Price: you pick</span></div>
+  <div class="ed"><span id="ed-nm">Sauce Boss Edition</span><span id="today"></span><span>Price: you pick</span></div>
   <div class="mast">The Sauce Boss Times</div>
-  <div class="tag">“Give the gift of wings.”</div>
+  <div class="tag" id="ed-tag">“Give the gift of wings.”</div>
   <div class="ed2">Good at every Wing-O · Regina &amp; Winnipeg · Online too · No expiry · No fees</div>
 
   <div class="grid">
     <div>
       <div class="kick">Extra! Extra!</div>
       <h1>Wing-O Gift Cards</h1>
-      <p class="lead">The easiest gift on the list. Pick an amount, write a note, and we'll email it, right now or on <b>Christmas morning</b>.</p>
-      <div class="gc-wrap"><div class="gc"><div class="rib-v"></div><div class="rib-h"></div><svg class="bow" viewBox="0 0 120 90" aria-hidden="true"><defs><linearGradient id="bw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF4A2E"/><stop offset=".55" stop-color="#E8190A"/><stop offset="1" stop-color="#9E1008"/></linearGradient></defs><path d="M60 46 C40 8 6 6 8 30 C10 52 42 52 60 46Z" fill="url(#bw)" stroke="#7A0C06" stroke-width="2"/><path d="M60 46 C80 8 114 6 112 30 C110 52 78 52 60 46Z" fill="url(#bw)" stroke="#7A0C06" stroke-width="2"/><path d="M56 48 L40 88 L50 84 L58 90 Z" fill="#C8150A" stroke="#7A0C06" stroke-width="1.5"/><path d="M64 48 L80 88 L70 84 L62 90 Z" fill="#C8150A" stroke="#7A0C06" stroke-width="1.5"/><ellipse cx="60" cy="46" rx="11" ry="10" fill="#E8190A" stroke="#7A0C06" stroke-width="2"/><path d="M22 24 C30 18 42 22 50 34" stroke="#FFB4A0" stroke-width="3" fill="none" opacity=".6" stroke-linecap="round"/><path d="M98 24 C90 18 78 22 70 34" stroke="#FFB4A0" stroke-width="3" fill="none" opacity=".45" stroke-linecap="round"/></svg><div class="badge"><img src="/images/wingo-logo-wide.png" alt="Wing-O"></div><div class="stamp">HOLIDAY<br>EDITION<br>★</div><div class="face"><span class="ribbon" id="ribbon"></span><div class="amt" id="preview-amt">$50</div><div class="lbl">WING-O GIFT CARD</div><div class="sub">Good at every Wing-O · No expiry</div></div></div></div>
+      <p class="lead">The easiest gift on the list. Pick an amount, write a note, and we'll email it, right now or <b id="ed-when">on the day you pick</b>.</p>
+      <div class="gc-wrap"><div class="gc"><div class="rib-v"></div><div class="rib-h"></div><svg class="bow" viewBox="0 0 120 90" aria-hidden="true"><defs><linearGradient id="bw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF4A2E"/><stop offset=".55" stop-color="#E8190A"/><stop offset="1" stop-color="#9E1008"/></linearGradient></defs><path d="M60 46 C40 8 6 6 8 30 C10 52 42 52 60 46Z" fill="url(#bw)" stroke="#7A0C06" stroke-width="2"/><path d="M60 46 C80 8 114 6 112 30 C110 52 78 52 60 46Z" fill="url(#bw)" stroke="#7A0C06" stroke-width="2"/><path d="M56 48 L40 88 L50 84 L58 90 Z" fill="#C8150A" stroke="#7A0C06" stroke-width="1.5"/><path d="M64 48 L80 88 L70 84 L62 90 Z" fill="#C8150A" stroke="#7A0C06" stroke-width="1.5"/><ellipse cx="60" cy="46" rx="11" ry="10" fill="#E8190A" stroke="#7A0C06" stroke-width="2"/><path d="M22 24 C30 18 42 22 50 34" stroke="#FFB4A0" stroke-width="3" fill="none" opacity=".6" stroke-linecap="round"/><path d="M98 24 C90 18 78 22 70 34" stroke="#FFB4A0" stroke-width="3" fill="none" opacity=".45" stroke-linecap="round"/></svg><div class="badge"><img src="/images/wingo-logo-wide.png" alt="Wing-O"></div><div class="stamp" id="ed-st">SAUCE<br>BOSS<br>★</div><div class="face"><span class="ribbon" id="ribbon"></span><div class="amt" id="preview-amt">$50</div><div class="lbl">WING-O GIFT CARD</div><div class="sub">Good at every Wing-O · No expiry</div></div></div></div>
       <div class="promo hidden" id="promo"></div>
       <ul class="perks">
         <li>Use it online at checkout, or show it at the counter</li>
@@ -137,7 +138,7 @@
         </div>
 
         <div class="step">3 · When should it arrive?</div>
-        <div class="opts" id="when"><button class="opt on" data-w="now" onclick="setWhen('now')">Right now</button><button class="opt" data-w="xmas" onclick="setWhen('xmas')">🎄 Christmas morning</button></div>
+        <div class="opts" id="when"><button class="opt on" data-w="now" onclick="setWhen('now')">Right now</button><button class="opt" data-w="ny" onclick="setWhen('ny')">🎆 New Year's morning</button></div>
         <div class="field hidden" id="date-wrap" style="margin-top:8px;"><input id="date" type="date"></div>
         <p class="small" id="when-note"></p>
 
@@ -188,14 +189,22 @@ function setTo(self){ TO_SELF = self; $('to-me').classList.toggle('on', self); $
 function setWhen(w){
   WHEN = w; document.querySelectorAll('#when .opt').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-w') === w); });
   $('date-wrap').classList.toggle('hidden', w !== 'date');
-  $('when-note').textContent = w === 'xmas' ? 'We\'ll email it at 8:00 AM on December 25 (Regina time). Your receipt comes right away.' : w === 'date' ? 'We\'ll email it at 8:00 AM (Regina time) on the day you pick.' : '';
+  $('when-note').textContent = w === 'ny' ? 'We\'ll email it at 8:00 AM on January 1 (Regina time). Your receipt comes right away.' : w === 'date' ? 'We\'ll email it at 8:00 AM (Regina time) on the day you pick.' : '';
 }
 
+/* Happy New Year edition: December 26 to January 10, Regina time. The rest of the year the page keeps its everyday words. */
+var NY_MORNING = null;
+(function(){
+  var d = new Date(Date.now() - 6 * 36e5), md = (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); if(md < 1226 && md > 110) return;
+  var y = d.getUTCFullYear() + (md >= 1226 ? 1 : 0), at = y + '-01-01T08:00:00-06:00';
+  $('ed-nm').textContent = 'New Year Edition'; $('ed-st').innerHTML = 'HAPPY<br>NEW YEAR<br>' + y; $('ed-tag').textContent = '“Happy New Year. Give the gift of wings.”';
+  if(Date.now() < Date.parse(at) - 3600e3){ NY_MORNING = at; $('ed-when').textContent = 'on New Year\'s morning'; }
+})();
 fetch('/api/giftcards/config', { cache:'no-store' }).then(function(r){ return r.json(); }).then(function(c){
   CFG = c;
   if(!c.sales){ $('form').classList.add('hidden'); $('paused').classList.remove('hidden'); return; }
   var w = $('when');
-  if(!c.christmas){ w.querySelector('[data-w="xmas"]').remove(); }
+  if(!NY_MORNING){ w.querySelector('[data-w="ny"]').remove(); }
   var b = document.createElement('button'); b.className = 'opt'; b.setAttribute('data-w', 'date'); b.textContent = '📅 Pick a date'; b.onclick = function(){ setWhen('date'); }; w.appendChild(b);
   var d = new Date(); d.setDate(d.getDate() + 1); $('date').min = d.toISOString().slice(0, 10);
   if(c.promo){
@@ -226,7 +235,7 @@ function loadClover(p){
 }
 
 function deliverAt(){
-  if(WHEN === 'xmas' && CFG.christmas) return CFG.christmas;
+  if(WHEN === 'ny' && NY_MORNING) return NY_MORNING;
   if(WHEN === 'date' && $('date').value) return $('date').value + 'T08:00:00-06:00';
   return null;
 }

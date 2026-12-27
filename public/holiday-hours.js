@@ -30,10 +30,14 @@
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.WO_HOURS = api;
 
+  // The order page puts the holiday line in its moving news bar instead of a strip of its own
+  function today() { return key(new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Regina' }))); }
+  api.news = function () { var k = today(); return k < NOTICE.from || k > NOTICE.to ? '' : k > '2026-12-26' ? NOTICE.after : NOTICE.html; };
   function show() {
+    if (document.getElementById('news')) return;
     var k = key(new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Regina' })));
     if (k < NOTICE.from || k > NOTICE.to || document.getElementById('wo-holiday')) return;
-    var after = document.querySelector('.store-bar') || document.querySelector('.xm-night') || document.getElementById('mast') || document.querySelector('nav');
+    var after = document.querySelector('.store-bar') || document.querySelector('.xm-night') || document.getElementById('mast') || document.querySelector('.wbar') || document.querySelector('nav');
     if (after) {
       var n = document.createElement('div'); n.id = 'wo-holiday'; n.setAttribute('role', 'note');
       n.style.cssText = 'position:relative;z-index:2;background:#14532d;color:#fff;text-align:center;padding:.6rem .9rem;font:600 14px/1.45 Inter,Arial,sans-serif;border-bottom:2px solid #1A1208;';
