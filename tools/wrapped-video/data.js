@@ -1,0 +1,2 @@
+// SAMPLE numbers. Replaced by the real ones from /wrapped-admin; set sample:false to take the blue ribbon off.
+window.D={sample:true,wings:123456,cm:9,toward:'That is a very long line of wings.',flavours:[['Lemon Pepper',1111,'lemon-pepper'],['Buffalo',2222,'buffalo'],['Honey Garlic',3333,'honey-garlic']],busy:['FEB','8',456],regina:345,winnipeg:234,line:'Winnipeg opened in November. They are catching up.'};

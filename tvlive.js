@@ -548,5 +548,5 @@ module.exports = function setupTvLive(ctx) {
   setInterval(() => refreshAllStats().catch(e => warn('stats', e)), 15 * 60e3);
   setInterval(refreshInsta, 30 * 60e3);
 
-  return { forScreen, mix, phone, _test: { refreshJets, refreshWeather, refreshStats, refreshInsta, flavoursIn, zonedToUtc, gameFor, jets: () => jets, weather, stats } };
+  return { forScreen, mix, phone, flavoursIn, _test: { refreshJets, refreshWeather, refreshStats, refreshInsta, flavoursIn, zonedToUtc, gameFor, jets: () => jets, weather, stats } };
 };

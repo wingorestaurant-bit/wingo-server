@@ -3607,6 +3607,9 @@ require('./royalty')({ app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, clover
 // ── FRANCHISE INVOICES (/invoices): bill franchises for sauces, packaging and delivery ──
 require('./invoices')({ app, connectDB, isAdmin, sendEmail });
 
+// ── WING-O WRAPPED (/wrapped-admin): the year's wings, flavours and busiest nights from Clover, for the year-end video ──
+require('./wrapped')({ app, connectDB, LOCATIONS, isAdmin, locTz, fetch, flavoursIn: t => TVLIVE.flavoursIn(t) });
+
 // ── INSIGHTS (dashboard numbers, nightly close report, weekly report, live phone alerts) ──
 const INSIGHTS = require('./insights')({
   app, connectDB, LOCATIONS, SEASON_CLOSED, isAdmin, storeOpenNow, locTz, sendEmail, ownerEmail: ALERT_TO, escHtml, cloverSales: CLOVER_SALES,

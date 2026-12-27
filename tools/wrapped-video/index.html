@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=1080, height=1920">
+<script src="assets/gsap.min.js"></script>
+<style>
+.mh{position:absolute;left:84px;right:84px;top:176px;font:400 62px/1 Fraktur,serif;border-bottom:5px double;padding-bottom:14px;text-align:center}
+#s2 img.wi{position:absolute;width:150px;margin:-75px 0 0 -75px}
+@font-face{font-family:"Bebas";src:url(assets/fonts/BebasNeue.woff2)}@font-face{font-family:"Fraktur";src:url(assets/fonts/UnifrakturCook.woff2)}@font-face{font-family:"Typer";src:url(assets/fonts/SpecialElite.woff2)}@font-face{font-family:"PF";src:url(assets/fonts/PlayfairDisplay.woff2);font-weight:900}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#1a1208}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;background:#1a1208;color:#f2e8d3;font-family:PF,serif;font-weight:900}
+.s{position:absolute;inset:0;overflow:hidden}.w{position:absolute;inset:0}
+.ph{position:absolute;inset:0;width:1080px;height:1920px;object-fit:cover}
+.b{font-family:Bebas,Impact,sans-serif;font-weight:400}.t{font-family:Typer,monospace;font-weight:400}
+.a{position:absolute;left:84px;right:84px}
+.paper{background:#efe5cf;color:#1b1512}.paper:after{content:"";position:absolute;inset:0;background:url(assets/newsprint.png) 0 0/220px;opacity:.6;pointer-events:none}
+.red{color:#e3170a}.mus{color:#ffc23c}
+#smp{position:absolute;right:-150px;top:150px;width:620px;text-align:center;transform:rotate(38deg);background:#1467c8;color:#fff;font:400 44px/76px Bebas,sans-serif;letter-spacing:4px;z-index:90}
+/* 1 */#s1 .sh{position:absolute;inset:0;background:linear-gradient(#1a1208 0,#1a1208f0 22%,#1a120800 38%,#1a120800 46%,#1a1208f5 72%)}
+#n1{top:1010px;font-size:330px;line-height:.86;letter-spacing:-6px;color:#ffc23c;white-space:nowrap;font-variant-numeric:tabular-nums}
+#s1 .k{top:300px;font-size:88px;line-height:1.02}#s1 .u{top:1300px;font-size:120px;line-height:1}
+/* 2 road */#s2 .k{top:300px;font-size:92px;line-height:1.02}#road{position:absolute;left:0;top:0}
+#km{top:1130px;font-size:300px;line-height:.86;letter-spacing:-4px}#s2 .u{top:1405px;font-size:60px;line-height:1.2}
+/* 3 flavours */.fl{position:absolute;left:84px;width:912px;height:800px;top:440px;border:10px solid #1b1512;overflow:hidden;background:#1b1512}.fl img{width:100%;height:100%;object-fit:cover}
+#s3 .k{top:300px;font-size:92px;line-height:1}.rk{position:absolute;left:84px;top:1310px;font-size:250px;line-height:.9;color:#e3170a}.nm{position:absolute;left:300px;right:70px;top:1316px;font-size:108px;line-height:.96}.ct{position:absolute;left:304px;top:1550px;font-size:50px}
+/* 4 night */#s4{background:#101d38}#s4 .k{top:330px;font-size:92px;line-height:1.02;color:#f2e8d3}
+#cal{position:absolute;left:190px;top:560px;width:700px;height:640px}#cal .p{position:absolute;inset:0;background:#f8f3e6;color:#1b1512;text-align:center;transform-origin:50% 0;box-shadow:0 26px 50px #0008}#cal .p i{display:block;background:#e3170a;color:#fff;font:400 92px/140px Bebas,sans-serif;letter-spacing:6px}#cal .p b{display:block;font:900 380px/440px PF,serif;font-variant-numeric:lining-nums}
+#n4{top:1270px;font-size:230px;line-height:.86;color:#ffc23c}#s4 .u{top:1475px;font-size:64px;line-height:1.15}
+/* 5 race */#s5 .k{top:300px;font-size:92px;line-height:1.02}.ro{position:absolute;left:84px;right:84px;font-size:78px}.ro .l{display:flex;justify-content:space-between;align-items:flex-end}.ro .l b{font:400 130px/1 Bebas,sans-serif}.ro .tr{height:130px;margin-top:16px;border:6px solid #1b1512;background:#fff8}.ro .tr i{display:block;height:100%;transform-origin:0 50%}
+#s5 .u{top:1330px;font-size:84px;line-height:1.05}
+/* 6 end */#s6 .sh{position:absolute;inset:0;background:linear-gradient(#0a0f2000 34%,#0a0f20e6 62%,#0a0f20 100%)}#s6 .y{top:1010px;font-size:420px;line-height:.8;text-align:center;color:#ffc23c}#s6 .u{top:1360px;font-size:92px;line-height:1.05;text-align:center}
+#lg{position:absolute;left:330px;top:1590px;width:420px;background:#f2e8d3;border-radius:26px;padding:18px 30px}
+</style></head><body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="21" data-width="1080" data-height="1920">
+<div id="s1" class="s clip" data-start="0" data-duration="3.4" data-track-index="0"><div class="w"><img class="ph" id="p1" src="assets/hero.jpg" alt=""><div class="sh"></div><div class="a k">Regina and Winnipeg,<br>in 2026 you ate</div><div class="a b" id="n1"></div><div class="a u">wings.</div></div></div>
+<div id="s2" class="s clip paper" data-start="3.4" data-duration="3.6" data-track-index="0"><div class="w"><div class="mh">The Sauce Boss Times</div><svg id="road" width="1080" height="1920" viewBox="0 0 1080 1920"><path id="rd" d="M-60 1010C260 1010 250 760 540 760S800 980 1160 820" fill="none" stroke="#1b1512" stroke-width="150"/><path id="rl" d="M-60 1010C260 1010 250 760 540 760S800 980 1160 820" fill="none" stroke="#ffc23c" stroke-width="9" stroke-dasharray="46 34"/></svg><div id="wg"></div><div class="a k">Line them up and<br>they reach about</div><div class="a b red" id="km"></div><div class="a u" id="kt"></div></div></div>
+<div id="s3" class="s clip paper" data-start="7" data-duration="4.6" data-track-index="0"><div class="w"><div class="mh">The Sauce Boss Times</div><div class="a k">Your top three</div><div id="fls"></div></div></div>
+<div id="s4" class="s clip" data-start="11.6" data-duration="3.2" data-track-index="0"><div class="w"><div class="a k">Our craziest night</div><div id="cal"></div><div class="a b" id="n4"></div><div class="a u">orders in one day.</div></div></div>
+<div id="s5" class="s clip paper" data-start="14.8" data-duration="3.4" data-track-index="0"><div class="w"><div class="mh">The Sauce Boss Times</div><div class="a k">Wings per store,<br>per day</div><div class="ro" style="top:570px"><div class="l"><span>Regina</span><b id="ra"></b></div><div class="tr"><i id="ba" style="background:#0b6b3a"></i></div></div><div class="ro" style="top:930px"><div class="l"><span>Winnipeg</span><b id="rb"></b></div><div class="tr"><i id="bb" style="background:#1d4f91"></i></div></div><div class="a u" id="rt"></div></div></div>
+<div id="s6" class="s clip" data-start="18.2" data-duration="2.8" data-track-index="0"><div class="w"><img class="ph" id="p6" src="assets/ny.webp" alt="" style="object-position:50% 50%"><div class="sh"></div><div class="a b y">2027</div><div class="a u">We're hungry again.</div><img id="lg" src="assets/wingo-logo-wide.png" alt="Wing-O"></div></div>
+<div id="smp" class="clip" data-start="0" data-duration="21" data-track-index="5">SAMPLE NUMBERS</div>
+<audio id="a1" class="clip" data-start="0" data-duration="1.95" data-media-start="7.6" data-track-index="8" data-volume="0.5" src="assets/riser.mp3"></audio><audio id="a2" class="clip" data-start="1.9" data-duration="1.4" data-track-index="9" data-volume="0.9" src="assets/impact-bass-1.mp3"></audio>
+<audio id="a3" class="clip" data-start="3.25" data-duration="0.6" data-track-index="8" data-volume="0.6" src="assets/whoosh.mp3"></audio><audio id="a4" class="clip" data-start="6.85" data-duration="0.5" data-track-index="8" data-volume="0.6" src="assets/whoosh-short.mp3"></audio>
+<audio id="a5" class="clip" data-start="7.3" data-duration="0.3" data-track-index="9" data-volume="0.8" src="assets/pop.mp3"></audio><audio id="a6" class="clip" data-start="8.5" data-duration="0.3" data-track-index="9" data-volume="0.8" src="assets/pop.mp3"></audio><audio id="a7" class="clip" data-start="9.7" data-duration="1.4" data-track-index="9" data-volume="0.9" src="assets/impact-bass-2.mp3"></audio>
+<audio id="a8" class="clip" data-start="11.45" data-duration="0.6" data-track-index="8" data-volume="0.6" src="assets/whoosh.mp3"></audio><audio id="a9" class="clip" data-start="13.1" data-duration="1.3" data-track-index="9" data-volume="0.9" src="assets/impact-bass-1.mp3"></audio>
+<audio id="a10" class="clip" data-start="14.65" data-duration="0.5" data-track-index="8" data-volume="0.6" src="assets/whoosh-short.mp3"></audio><audio id="a11" class="clip" data-start="17.95" data-duration="1" data-track-index="8" data-volume="0.7" src="assets/whoosh-cinematic.mp3"></audio><audio id="a12" class="clip" data-start="18.75" data-duration="1.4" data-track-index="9" data-volume="0.95" src="assets/impact-bass-2.mp3"></audio>
+</div>
+<script src="data.js"></script><script src="film.js"></script></body></html>
