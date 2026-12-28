@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Google Analytics (GA4), same property as the ordering page -->
+<script>/* where this visit came from, kept 14 days and sent with the order (same as index.html) */(function(){try{var q=new URLSearchParams(location.search),s=q.get('utm_source');if(s)localStorage.setItem('wingo_src',JSON.stringify({s:s.slice(0,30),c:(q.get('utm_campaign')||'').slice(0,40),at:Date.now()}));}catch(e){}})();/* opened from a phone alert: count the tap once on this phone */(function(){try{var q=new URLSearchParams(location.search),m=/^push_([a-f0-9]{10})$/.exec(q.get('utm_campaign')||'');if(!m||q.get('utm_source')!=='push'||localStorage.getItem('wingo_tap')===m[1])return;localStorage.setItem('wingo_tap',m[1]);fetch('/api/push/tap',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:m[1]}),keepalive:true}).catch(function(){});}catch(e){}})();</script>
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-X6MRXWNCSQ"></script>
 <script defer src="/meta-pixel.js"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-X6MRXWNCSQ');</script>

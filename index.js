@@ -1147,6 +1147,13 @@ app.post('/api/orders', async (req, res) => {
   const waitMins = await waitMinsFor(locationId);
 
   const loc = LOCATIONS[locationId];
+  // ── DELIVERY: an Uber driver (uber-direct.js). Checked and priced before any card is charged ──
+  let delivery = null;
+  if (orderType === 'delivery') {
+    delivery = DELIVERY ? await DELIVERY.prepare(locationId, req.body, waitMins) : { error: 'Delivery isn\'t available right now. Please choose pickup.' };
+    if (delivery.error) return res.status(400).json({ paymentFailed: true, error: `${delivery.error} Nothing was charged.` });
+    customer.address = delivery.addressText;
+  }
   const orderNum = 'WO-' + String(Math.floor(1000 + Math.random() * 9000));
   const timestamp = new Date().toLocaleString('en-CA', { timeZone: locTz(loc) });
 
@@ -1263,7 +1270,7 @@ app.post('/api/orders', async (req, res) => {
 
   let cloverId = null, cloverSuccess = false;
   try {
-    cloverId = await createCloverOrder(loc, orderNum, orderType, customer, items, subtotal, giftNote + (notes || ''), timestamp, discounts,
+    cloverId = await createCloverOrder(loc, orderNum, orderType, customer, items, subtotal, giftNote + (delivery ? '[UBER DRIVER PICKS UP] ' : '') + (notes || ''), timestamp, discounts,
       { print: !payOnline, ...(payOnline ? {} : { collect: gift ? gift.due : finalTotal }) });
     cloverSuccess = !!cloverId;
   } catch (e) { console.error('Clover error:', e.message); }
@@ -1299,14 +1306,15 @@ app.post('/api/orders', async (req, res) => {
   }
   const paidLabel = payment ? `✅ PAID ONLINE${payment.last4 ? ` — ${escHtml(payment.brand || 'card')} ••${escHtml(payment.last4)}` : ''}` : '';
 
-  let savedForKitchen = false;
+  let savedForKitchen = false, savedId = null;
   // Private link for the live order tracker (/track/<token>); the order number alone is too easy to guess
   const trackToken = require('crypto').randomBytes(10).toString('hex');
   try {
     const database = await connectDB();
     if (database) {
-      await database.collection('orders').insertOne({
-        orderNum, locationId, locationName: loc.name, orderType, trackToken, etaMins: orderType === 'delivery' ? waitMins + 15 : waitMins,
+      const saved = await database.collection('orders').insertOne({
+        orderNum, locationId, locationName: loc.name, orderType, trackToken, etaMins: delivery ? delivery.mins : waitMins,
+        ...(delivery ? { courier: delivery.courier } : {}),
         customer: {
           firstName: customer.firstName, lastName: customer.lastName || '',
           phone: customer.phone, email: customer.email || '', address: customer.address || ''
@@ -1331,13 +1339,16 @@ app.post('/api/orders', async (req, res) => {
         reviewDueAt: (customer.email && String(customer.email).includes('@')) ? reviewDueTime(new Date(), !!preOrder) : null
       });
       console.log(`✓ Order ${orderNum} saved to Mongo`);
-      savedForKitchen = true;
+      savedForKitchen = true; savedId = saved.insertedId;
       if (winback) AUTO.winbackRedeemed(winback.id, orderNum, finalTotal).catch(e => console.warn('Win-back redeem failed:', e.message));
     }
   } catch (e) { console.warn('Order save to Mongo failed:', e.message); }
   if (!savedForKitchen) alertOwner(`Order ${orderNum} at ${loc.name} was not saved for the kitchen screen`,
     `<p>Order <b>${escHtml(orderNum)}</b> (${escHtml(customer.firstName)}, <a href="tel:${escHtml(customer.phone)}">${escHtml(customer.phone)}</a>) could not be saved to the database, so it won't show on the kitchen screen, in Customers or on the loyalty card.</p>
-     <p>${cloverSuccess ? 'It <b>did</b> reach Clover, so the store has it.' : 'It also did <b>not</b> reach Clover. See the other alert.'}</p>`);
+     <p>${cloverSuccess ? 'It <b>did</b> reach Clover, so the store has it.' : 'It also did <b>not</b> reach Clover. See the other alert.'}</p>
+     ${delivery ? `<p><b>This is a paid delivery and no driver was booked.</b> Book one in your Uber Direct dashboard, to: ${escHtml(customer.address)}</p>` : ''}`);
+  // Book the driver without making the customer wait. If it fails, the owner and the kitchen screen are told.
+  if (delivery && savedId) DELIVERY.dispatch(savedId).catch(e => console.error('Driver booking failed:', e.message));
 
   const stampResult = await autoAddStamp(customer.phone, orderNum, customer.firstName, locationId);
   // Ticked "Text me Wing-O deals" at checkout (unticked by default): their own consent, recorded with time and IP
@@ -1391,10 +1402,10 @@ app.post('/api/orders', async (req, res) => {
           ? `Your pre-order is booked for <strong>${escHtml(openTime)}</strong>. We'll have it ${orderType === 'delivery' ? 'on its way' : 'ready'} then.`
           : `Since we're closed right now, your order will be prepared when we open at <strong>${escHtml(openTime)}</strong>.`)
       : (orderType === 'delivery'
-          ? `Should be at your door in about <strong>${waitMins + 15}–${waitMins + 30} minutes</strong>.`
+          ? `Should be at your door in about <strong>${delivery.mins}–${delivery.mins + 15} minutes</strong>.`
           : `Should be ready in about <strong>${waitMins} minutes</strong>.`);
     const whatsNext = orderType === 'delivery'
-      ? `Sit tight — your food is being prepared.${payment ? ' It\'s already paid.' : ' Have cash or card ready for the driver.'}`
+      ? 'Sit tight, your food is being prepared. It\'s already paid. An Uber driver will bring it: follow them with the button below.'
       : `Come pick up at <strong style="color:#F5A800;">${loc.address}</strong>. Look for the Wing-O logo.`;
     const tipAmt = Number(req.body.tip || 0);
     const delFee = orderType === 'delivery' ? 5.50 : 0;
@@ -1471,7 +1482,7 @@ app.post('/api/orders', async (req, res) => {
     success: true, orderNum, cloverId, cloverSuccess, trackToken: savedForKitchen ? trackToken : null,
     message: cloverSuccess ? `Order sent to ${loc.name} kitchen!` : 'Order recorded!',
     customer: customer.firstName, total: finalTotal.toFixed(2),
-    phone: customer.phone, orderType, location: loc.name,
+    phone: customer.phone, orderType, location: loc.name, deliveryMins: delivery ? delivery.mins : null,
     stampAdded: !!stampResult, gotFreeWings: stampResult?.gotFree || false, loyaltyStamps: stampResult?.stamps,
     discountApplied, discountValidated,
     ghostHuntFries, ghostHuntDenied,
@@ -1506,7 +1517,7 @@ app.get('/api/kitchen/orders', async (req, res) => {
       phone: o.customer?.phone || '', address: o.customer?.address || '',
       orderType: o.orderType || 'pickup', items: o.items || [], notes: o.notes || '',
       paidOnline: !!o.paidOnline, total: o.total,
-      kitchenStatus: o.kitchenStatus || 'pending',
+      kitchenStatus: o.kitchenStatus || 'pending', courier: DELIVERY ? DELIVERY.kitchenView(o) : null,
       readyNotifiedAt: o.readyNotifiedAt ? o.readyNotifiedAt.toISOString() : null,
       timeAgo: formatTimeAgo(now - new Date(o.createdAt).getTime())
     }));
@@ -1858,21 +1869,26 @@ app.post('/api/donation', async (req, res) => {
 app.get('/api/locations/status', async (req, res) => {
   try {
     const database = await connectDB();
-    if (!database) return res.json({ status: effectiveStatus({}, 'startsOff'), delivery: effectiveStatus({}, 'startsOff') });
+    const noDelivery = Object.fromEntries(Object.keys(LOCATIONS).map(l => [l, false]));
+    if (!database) return res.json({ status: effectiveStatus({}, 'startsOff'), delivery: noDelivery });
     const doc = await database.collection('settings').findOne({ key: 'location_status' });
     const del = await database.collection('settings').findOne({ key: 'delivery_status' });
     const live = await getLiveSettings();
-    res.json({ status: effectiveStatus(doc?.status, 'startsOff'), delivery: effectiveStatus(del?.status, 'startsOff'), wait: live.wait, soldOut: live.soldOut, seasonClosed: SEASON_CLOSED });
+    // Delivery is on at a store only when it's switched on here AND drivers can really be booked there
+    const wanted = effectiveStatus(del?.status, 'startsOff');
+    res.json({ status: effectiveStatus(doc?.status, 'startsOff'), delivery: Object.fromEntries(Object.keys(wanted).map(l => [l, wanted[l] !== false && !!DELIVERY && DELIVERY.ready(l)])), deliverySwitch: wanted, wait: live.wait, soldOut: live.soldOut, seasonClosed: SEASON_CLOSED });
   } catch (e) {
-    res.json({ status: effectiveStatus({}, 'startsOff'), delivery: effectiveStatus({}, 'startsOff') });
+    res.json({ status: effectiveStatus({}, 'startsOff'), delivery: Object.fromEntries(Object.keys(LOCATIONS).map(l => [l, false])) });
   }
 });
 
-// Delivery ON/OFF per location (pickup stays available). Missing = ON.
+// Delivery ON/OFF per location (pickup stays available). Needs Uber drivers set up for the store (uber-direct.js).
 app.post('/api/locations/delivery', async (req, res) => {
   const { locationId, enabled, password } = req.body || {};
   if (!isAdmin(password)) return res.status(401).json({ error: 'Wrong password' });
   if (!locationId || !LOCATIONS[locationId]) return res.status(400).json({ error: 'Invalid location' });
+  const notYet = enabled ? (DELIVERY ? DELIVERY.notReady(locationId) : 'Delivery isn\'t set up yet.') : '';
+  if (notYet) return res.status(400).json({ error: notYet });
   try {
     const database = await connectDB();
     if (!database) return res.status(500).json({ error: 'Database unavailable' });
@@ -1965,6 +1981,7 @@ let AUTO = null;   // set up near the end of this file (require('./automations')
 let APPX = null;   // set up near the end of this file (require('./app-features'))
 const trackPush = (id, kind) => APPX ? APPX.trackPush(id, kind) : Promise.resolve(0);
 let GIFT = null;   // set up near the end of this file (require('./giftcards'))
+let DELIVERY = null; // set up near the end of this file (require('./uber-direct'))
 let TVLIVE = null; // set up near the end of this file (require('./tvlive'))
 async function waitMinsFor(locId) {
   const { wait } = await getLiveSettings();
@@ -2400,6 +2417,8 @@ app.post('/api/push/unsubscribe', async (req, res) => {
   } catch (e) { res.json({ success: false }); }
 });
 
+const PUSHRES = require('./push-results')({ app, connectDB, isAdmin, clientIp });
+
 app.get('/api/push/count', async (req, res) => {
   if (!isAdmin(req.query.password)) {
     return res.status(401).json({ error: 'Unauthorized' });
@@ -2434,10 +2453,14 @@ app.post('/api/push/send', async (req, res) => {
     const subs = await database.collection('push_subs').find(testEndpoint ? { endpoint: String(testEndpoint) } : location ? { location } : {}).toArray();
     if (!subs.length) return res.json({ success: true, sent: 0, message: 'No subscribers yet' });
     if (!webpush) return res.json({ success: false, error: 'web-push not installed' });
+    // Its own id, so taps and orders can be counted for this alert (push-results.js). Saved first: a tap can come
+    // back while the rest are still going out. Also shows /push-admin what went out last.
+    const pid = PUSHRES.newId();
+    if (!testEndpoint) await database.collection('push_log').insertOne({ pid, title: String(title).slice(0, 120), body: String(body).slice(0, 300), location: location || '', sent: 0, failed: 0, taps: 0, at: new Date() });
     const payload = JSON.stringify({
       title: title || 'Wing-O 🍗', body,
       icon: icon || '/images/logo.jpg', badge: '/images/logo.jpg',
-      url: url || '/', timestamp: Date.now(),
+      url: PUSHRES.tagUrl(url, testEndpoint ? 'push_test' : 'push_' + pid), timestamp: Date.now(),
       ...(/^\/images\/[\w./-]+$/.test(image || '') ? { image } : {})
     });
     let sent = 0, failed = 0, expired = [];
@@ -2461,8 +2484,7 @@ app.post('/api/push/send', async (req, res) => {
       await database.collection('push_subs').deleteMany({ endpoint: { $in: expired } });
       console.log(`🧹 Removed ${expired.length} expired push subscriptions`);
     }
-    // Kept so /push-admin can show what went out last and warn before a second one
-    if (!testEndpoint) await database.collection('push_log').insertOne({ title: String(title).slice(0, 120), body: String(body).slice(0, 300), location: location || '', sent, failed, at: new Date() }).catch(() => {});
+    if (!testEndpoint) await database.collection('push_log').updateOne({ pid }, { $set: { sent, failed } }).catch(() => {});
     console.log(`🔔 Push ${testEndpoint ? 'test' : 'sent'}: ${sent} success, ${failed} failed`);
     res.json({ success: true, sent, failed, total: subs.length, byDevice, problems, expired: expired.length });
   } catch (e) { console.error('Push send error:', e.message); res.json({ success: false, error: e.message }); }
@@ -3605,6 +3627,9 @@ require('./reservations')({
 // ── TV LIVE SLIDES (game day, cold weather, Clover stats, Instagram, pickup wait, phone alerts) ──
 // ── APP FEATURES (live order tracker, Sauce Pass, store push alerts) ──
 APPX = require('./app-features')({ app, connectDB, ObjectId, LOCATIONS, webpush, loyaltyPhone, publicCard, ensureCardToken, AUTO });
+
+// ── DELIVERY (Uber drivers for website orders) ──
+DELIVERY = require('./uber-direct')({ app, connectDB, ObjectId, LOCATIONS, isAdmin, checkKitchenAuth, payReady, alertOwner, escHtml, clientIp, fetch, trackPush, waitMinsFor });
 
 TVLIVE = require('./tvlive')({
   app, connectDB, LOCATIONS, SEASON_CLOSED, locTz, signageAuth, storeLocalNow, storeOpenNow, getLiveSettings, fetch, fs, path,
