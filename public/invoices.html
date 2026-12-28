@@ -95,7 +95,7 @@
         </div>
         <div class="row r2" style="align-items:end;">
           <div><label>Email this invoice to</label><input id="em-to" placeholder="franchise email"></div>
-          <div><button onclick="emailCurrent()">✉️ Email invoice</button></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;"><button onclick="emailCurrent()">✉️ Email invoice</button><button id="b-remind" class="ghost" onclick="remindCurrent()">🔔 Send reminder</button></div>
         </div>
         <div class="note" id="em-note"></div>
         <div class="err" id="v-err"></div><div class="ok" id="v-ok"></div>
@@ -235,6 +235,9 @@ function openInvoice(id){
     $('inv-view').innerHTML = d.html;
     $('em-to').value = (inv.emailedTo && inv.emailedTo.join(', ')) || inv.customer.email || '';
     $('em-note').textContent = inv.emailedAt ? 'Last emailed '+new Date(inv.emailedAt).toLocaleString('en-CA')+' to '+(inv.emailedTo||[]).join(', ') : 'Not emailed yet.';
+    var rm = inv.reminders || [], last = rm[rm.length-1];
+    if(last) $('em-note').textContent += ' · '+rm.length+(rm.length===1?' reminder':' reminders')+' sent, last '+new Date(last.at).toLocaleString('en-CA');
+    $('b-remind').classList.toggle('hidden', !inv.sentAt || inv.void || !(inv.balance > 0));
     $('b-sent').classList.toggle('hidden', !!inv.sentAt || inv.void);
     $('b-link').classList.toggle('hidden', !inv.sentAt || inv.void);
     $('b-void').textContent = inv.void ? 'Un-void' : 'Void';
@@ -263,6 +266,13 @@ function emailCurrent(){
   if(!confirm('Email invoice '+CUR.invoice.number+' ('+money(CUR.invoice.balance)+') to '+(to||'the franchise')+'?')) return;
   $('v-err').textContent=''; $('v-ok').textContent='Sending…';
   api('/api/invoices/email',{id:CUR.invoice._id,to:to}).then(function(d){ reopen('Emailed to '+d.to.join(', ')+'.'); }).catch(function(e){ $('v-ok').textContent=''; $('v-err').textContent=e.message; });
+}
+function remindCurrent(){
+  var to = $('em-to').value.trim(), i = CUR.invoice, rm = i.reminders || [], last = rm[rm.length-1];
+  var again = last && Date.now() - new Date(last.at) < 864e5 ? 'You already sent a reminder in the last 24 hours.\n\n' : '';
+  if(!confirm(again+'Remind '+(to||'the franchise')+' that '+money(i.balance)+' is owing on invoice '+i.number+'?')) return;
+  $('v-err').textContent=''; $('v-ok').textContent='Sending…'; $('b-remind').disabled = true;
+  api('/api/invoices/remind',{id:i._id,to:to}).then(function(d){ reopen('Reminder sent to '+d.to.join(', ')+'.'); }).catch(function(e){ $('v-ok').textContent=''; $('v-err').textContent=e.message; }).then(function(){ $('b-remind').disabled = false; });
 }
 function linkUrl(){ return location.origin + '/invoice/' + CUR.invoice.token; }
 function copyLink(){ var u = linkUrl();

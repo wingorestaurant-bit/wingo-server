@@ -276,13 +276,16 @@ module.exports = function setupInvoices({ app, connectDB, isAdmin, sendEmail }) 
     res.json({ ok: true });
   }));
 
+  const recipients = (b, inv) => String(b.to || inv.customer.email || '').split(/[,;\s]+/).map(x => x.trim()).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).slice(0, 5);
+  const NO_EMAIL = 'Add the franchise\'s email address (Settings → franchises), or type it here.';
+  const NOT_SENT = 'The email didn\'t go out. Please try again in a few minutes.';
   // Email the invoice to the franchise (only when the owner presses "Email")
   app.post('/api/invoices/email', wrap(async (b, res, req) => {
     const col = (await db()).collection('invoices'), inv = await col.findOne({ _id: oid(b.id) });
     if (!inv) return res.status(404).json({ error: 'Invoice not found' });
     if (inv.void) return res.status(400).json({ error: 'This invoice is void.' });
-    const to = String(b.to || inv.customer.email || '').split(/[,;\s]+/).map(x => x.trim()).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).slice(0, 5);
-    if (!to.length) return res.status(400).json({ error: 'Add the franchise\'s email address (Settings → franchises), or type it here.' });
+    const to = recipients(b, inv);
+    if (!to.length) return res.status(400).json({ error: NO_EMAIL });
     const s = await settings();
     const abs = 'https://' + (req.get('host') || 'wingorestaurants.com');
     const link = `${abs}/invoice/${inv.token}`;
@@ -291,8 +294,35 @@ module.exports = function setupInvoices({ app, connectDB, isAdmin, sendEmail }) 
 <p style="font-size:15px;">Here is invoice <b>${esc(inv.number)}</b> for <b>${money(bal)}</b>, due ${esc(nice(inv.due))}. You can also <a href="${link}">open it online</a> to print or save it as a PDF.</p>
 <p style="font-size:15px;">Please pay by Interac e-Transfer to <b>${esc(s.seller.etransfer)}</b> with <b>${esc(inv.number)}</b> in the message.</p></div>
 <style>${INV_CSS}</style>${invoiceHtml(inv, s, { abs })}`;
-    await sendEmail({ to, subject: `Invoice ${inv.number} from ${s.seller.name || 'Wing-O'} · ${money(bal)} due ${nice(inv.due)}`, html, replyTo: s.seller.email || undefined });
+    const ok = await sendEmail({ to, subject: `Invoice ${inv.number} from ${s.seller.name || 'Wing-O'} · ${money(bal)} due ${nice(inv.due)}`, html, replyTo: s.seller.email || undefined });
+    if (ok === false) return res.status(502).json({ error: NOT_SENT });
     await col.updateOne({ _id: inv._id }, { $set: { sentAt: inv.sentAt || new Date(), emailedTo: to, emailedAt: new Date() } });
+    res.json({ ok: true, to });
+  }));
+
+  // Payment reminder for a sent invoice with money still owing (only when the owner presses "Send reminder")
+  app.post('/api/invoices/remind', wrap(async (b, res, req) => {
+    const col = (await db()).collection('invoices'), inv = await col.findOne({ _id: oid(b.id) });
+    if (!inv) return res.status(404).json({ error: 'Invoice not found' });
+    if (inv.void) return res.status(400).json({ error: 'This invoice is void.' });
+    if (!inv.sentAt) return res.status(400).json({ error: 'This invoice hasn\'t been sent yet. Use "Email invoice" first.' });
+    const paid = (inv.payments || []).reduce((a, p) => a + p.amount, 0), bal = inv.total - paid;
+    if (bal <= 0) return res.status(400).json({ error: 'This invoice is already paid.' });
+    const to = recipients(b, inv);
+    if (!to.length) return res.status(400).json({ error: NO_EMAIL });
+    const s = await settings(), link = `https://${req.get('host') || 'wingorestaurants.com'}/invoice/${inv.token}`;
+    const late = inv.due ? Math.round((Date.parse(today()) - Date.parse(inv.due)) / 86400e3) : 0, days = n => `${n} day${n === 1 ? '' : 's'}`;
+    const when = !inv.due ? '' : late > 0 ? `It was due ${esc(nice(inv.due))}, which was <b>${days(late)} ago</b>.` : late === 0 ? 'It is due <b>today</b>.' : `It is due ${esc(nice(inv.due))}, in ${days(-late)}.`;
+    const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;font-size:15px;line-height:1.6;color:#1A1208;">
+<p>Hi ${esc(inv.customer.dba || inv.customer.name)},</p>
+<p>A friendly reminder that <b>${money(bal)}</b> is still owing on invoice <b>${esc(inv.number)}</b>${paid > 0 ? ` (${money(paid)} of ${money(inv.total)} is paid, thank you)` : ''}. ${when}</p>
+<p style="margin:22px 0;"><a href="${link}" style="background:#E8190A;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;display:inline-block;">See the invoice</a></p>
+<p>Please pay by Interac e-Transfer to <b>${esc(s.seller.etransfer)}</b> with <b>${esc(inv.number)}</b> in the message.</p>
+<p>Already paid? Thank you. Please reply with the date you sent it so we can mark it.</p>
+<p>${esc(s.seller.name || 'Wing-O')}${s.seller.phone ? `<br>${esc(s.seller.phone)}` : ''}</p></div>`;
+    const ok = await sendEmail({ to, subject: `Reminder: ${money(bal)} owing on invoice ${inv.number}${late > 0 ? ` (${days(late)} late)` : ''}`, html, replyTo: s.seller.email || s.seller.etransfer || undefined });
+    if (ok === false) return res.status(502).json({ error: NOT_SENT });
+    await col.updateOne({ _id: inv._id }, { $push: { reminders: { at: new Date(), to, balance: bal } } });
     res.json({ ok: true, to });
   }));
 

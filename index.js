@@ -210,9 +210,10 @@ async function bulkEmailBudget() {
   return Math.max(0, EMAIL_DAILY_LIMIT - EMAIL_RESERVE - await emailsSentLast24h());
 }
 let emailQuotaAlerted = 0;
+// Never throws. Returns true when Resend took the email, false when it didn't go out.
 async function sendEmail({ to, subject, html, replyTo }) {
   const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) { console.warn('No RESEND_API_KEY'); return; }
+  if (!apiKey) { console.warn('No RESEND_API_KEY'); return false; }
   try {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -230,7 +231,8 @@ async function sendEmail({ to, subject, html, replyTo }) {
         console.error('🚨 RESEND DAILY QUOTA REACHED: order and alert emails are not going out. Upgrade the Resend plan or wait for the limit to reset.');
       }
     }
-  } catch (e) { console.warn('Email failed:', e.message); }
+    return !!d.id;
+  } catch (e) { console.warn('Email failed:', e.message); return false; }
 }
 
 // ── AUTO STAMP ────────────────────────────────────────────────
