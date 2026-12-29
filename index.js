@@ -1578,8 +1578,15 @@ app.post('/api/catering', async (req, res) => {
     }
 
     const refNum = 'WC-' + Date.now().toString().slice(-6);
-    const loc = LOCATIONS[b.locationId] || { name: b.locationId || 'Albert Street', phone: '639-997-0553', address: '' } // TEMP phone;
     const isDelivery = b.fulfilment === 'delivery';
+    // A Manitoba delivery address always belongs to Winnipeg, whatever store the form sent (Regina has a Winnipeg St)
+    if (isDelivery && /winnipeg(?!\s*st(reet)?\b)|manitoba|\bMB\b|\bR\d[A-Z]\s?\d[A-Z]\d\b/i.test(String(b.address || ''))) b.locationId = 'winnipeg';
+    const loc = LOCATIONS[b.locationId] || { name: b.locationId || 'Albert Street', phone: '639-997-0553', address: '' }; // TEMP phone
+    // Tax by province: 5% GST + the store's PST (Saskatchewan 6%, Manitoba 7%)
+    const subCents = Math.round((Number(b.subtotal) || 0) * 100), pstRate = loc.pst || 0.06;
+    const taxCents = Math.round(subCents * 0.05) + Math.round(subCents * pstRate);
+    b.tax = taxCents / 100; b.total = (subCents + taxCents) / 100;
+    const deliveryFee = isDelivery ? Number(b.deliveryFee) || 0 : 0;
     const flavours = Array.isArray(b.flavours) ? b.flavours : [];
     const addons = Array.isArray(b.addons) ? b.addons : [];
 
@@ -1609,12 +1616,12 @@ app.post('/api/catering', async (req, res) => {
     }
 
     const addonRows = addons.length
-      ? addons.map(a => `<tr><td style="padding:4px 0;">${a.name} × ${a.qty}</td><td style="padding:4px 0;text-align:right;">$${Number(a.total).toFixed(2)}</td></tr>`).join('')
+      ? addons.map(a => `<tr><td style="padding:4px 0;">${a.name}</td><td style="padding:4px 0;text-align:right;">${Number(a.total) > 0 ? '$' + Number(a.total).toFixed(2) : 'Included'}</td></tr>`).join('')
       : '<tr><td style="padding:4px 0;color:#888;" colspan="2">None</td></tr>';
 
-    // ── Owner notification ──
+    // ── Owner notification (Winnipeg orders go to the Winnipeg store too) ──
     sendEmail({
-      to: 'besaucy@wingorestaurants.com',
+      to: b.locationId === 'winnipeg' ? ['besaucy@wingorestaurants.com', 'dakota@wingorestaurants.com'] : 'besaucy@wingorestaurants.com',
       subject: `🍽️ CATERING REQUEST ${refNum} — ${b.headcount} guests — ${whenStr}`,
       html: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;background:#F4EBD7;">
         <div style="background:#0D0D0D;padding:20px;text-align:center;border-bottom:3px double #F5A800;">
@@ -1625,7 +1632,7 @@ app.post('/api/catering', async (req, res) => {
           <div style="background:#E8190A;color:#fff;padding:14px;border-radius:6px;text-align:center;margin-bottom:16px;">
             <div style="font-size:11px;letter-spacing:2px;">NEEDED</div>
             <div style="font-size:19px;font-weight:bold;margin-top:3px;">${whenStr}</div>
-            <div style="font-size:13px;margin-top:5px;">${isDelivery ? '🛵 DELIVERY — ' + (b.address || '') : '🏃 PICKUP — ' + loc.name}</div>
+            <div style="font-size:13px;margin-top:5px;">${isDelivery ? '🛵 DELIVERY — ' + (b.address || '') + '<br>From: ' + loc.name : '🏃 PICKUP — ' + loc.name}</div>
           </div>
 
           <div style="background:#fff;border:1px solid #C8B89A;border-radius:6px;padding:16px;margin-bottom:14px;">
@@ -1650,8 +1657,8 @@ app.post('/api/catering', async (req, res) => {
 
           <div style="background:#fff;border:1px solid #C8B89A;border-radius:6px;padding:16px;margin-bottom:14px;">
             <table style="width:100%;font-size:14px;">
-              <tr><td style="padding:3px 0;color:#666;">Subtotal</td><td style="padding:3px 0;text-align:right;">$${Number(b.subtotal || 0).toFixed(2)}</td></tr>
-              <tr><td style="padding:3px 0;color:#666;">Tax</td><td style="padding:3px 0;text-align:right;">$${Number(b.tax || 0).toFixed(2)}</td></tr>
+              <tr><td style="padding:3px 0;color:#666;">Subtotal${deliveryFee ? ` (includes $${deliveryFee.toFixed(2)} delivery)` : ''}</td><td style="padding:3px 0;text-align:right;">$${Number(b.subtotal || 0).toFixed(2)}</td></tr>
+              <tr><td style="padding:3px 0;color:#666;">Tax (5% GST + ${Math.round(pstRate * 100)}% PST)</td><td style="padding:3px 0;text-align:right;">$${Number(b.tax || 0).toFixed(2)}</td></tr>
               <tr><td style="padding:8px 0 0;font-weight:bold;font-size:18px;border-top:2px solid #1A1208;">TOTAL</td><td style="padding:8px 0 0;text-align:right;font-weight:bold;font-size:18px;color:#E8190A;border-top:2px solid #1A1208;">$${Number(b.total || 0).toFixed(2)}</td></tr>
             </table>
             <div style="margin-top:10px;padding:8px;background:#FFF8EE;border:1px solid #F5D98A;border-radius:4px;font-size:13px;text-align:center;"><strong>Billing:</strong> ${billLabel}</div>
