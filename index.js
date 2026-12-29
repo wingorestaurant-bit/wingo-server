@@ -1506,14 +1506,10 @@ app.get('/api/kitchen/orders', async (req, res) => {
   try {
     const database = await connectDB();
     if (!database) return res.json({ pending: [], progress: [] });
-    const cutoff = new Date(Date.now() - 12 * 60 * 60 * 1000);
-    const orders = await database.collection('orders').find({
-      locationId: loc,
-      kitchenStatus: { $in: ['pending', 'progress'] },
-      createdAt: { $gte: cutoff }
-    }).sort({ createdAt: 1 }).toArray();
     const now = Date.now();
-    const formatted = orders.map(o => ({
+    const orders = await database.collection('orders').find(KITCHEN.query(loc, now)).sort({ createdAt: 1 }).toArray();
+    // Splits them into new, later (pre-orders that aren't due yet) and in progress, with due times: see kitchen-tools.js
+    const board = await KITCHEN.board(loc, orders, o => ({
       id: o._id.toString(), orderNum: o.orderNum,
       customer: [o.customer?.firstName, o.customer?.lastName].filter(Boolean).join(' ') || 'Customer',
       phone: o.customer?.phone || '', address: o.customer?.address || '',
@@ -1523,11 +1519,7 @@ app.get('/api/kitchen/orders', async (req, res) => {
       readyNotifiedAt: o.readyNotifiedAt ? o.readyNotifiedAt.toISOString() : null,
       timeAgo: formatTimeAgo(now - new Date(o.createdAt).getTime())
     }));
-    res.json({
-      build: BUILD_ID,
-      pending:  formatted.filter(o => o.kitchenStatus === 'pending'),
-      progress: formatted.filter(o => o.kitchenStatus === 'progress')
-    });
+    res.json({ build: BUILD_ID, ...board });
   } catch (e) {
     console.error('[kitchen] fetch error', e.message);
     res.status(500).json({ error: 'server error', pending: [], progress: [] });
@@ -1951,7 +1943,7 @@ const SEASON_CLOSED = String(process.env.SEASON_CLOSED ?? 'regina-beach')
 // business day: it clears by itself at 5 AM store time, so nothing stays hidden by mistake.
 const DEFAULT_WAIT_MINS = 20;
 const WAIT_CHOICES = [15, 20, 30, 45, 60, 90];
-let liveCache = { at: 0, wait: {}, soldOutRaw: {} };
+let liveCache = { at: 0, wait: {}, busyRaw: {}, soldOutRaw: {} };
 function businessDayStart(locId) {
   const tz = locTz(LOCATIONS[locId]);
   const now = new Date();
@@ -1979,12 +1971,15 @@ async function getLiveSettings(fresh) {
           database.collection('settings').findOne({ key: 'wait_times' }),
           database.collection('settings').findOne({ key: 'sold_out' }),
         ]);
-        liveCache = { at: Date.now(), wait: w?.wait || {}, soldOutRaw: s?.items || {} };
+        liveCache = { at: Date.now(), wait: w?.wait || {}, busyRaw: w?.busy || {}, soldOutRaw: s?.items || {} };
       }
     } catch (e) { console.warn('Live settings load failed:', e.message); }
   }
   // Stores on "auto wait" (see automations.js) use the time worked out from how busy the kitchen is
-  return { wait: { ...liveCache.wait, ...(AUTO ? AUTO.waits() : {}) }, soldOut: activeSoldOut(liveCache.soldOutRaw) };
+  // A time picked on the kitchen screen wins over both until "Normal" is tapped there or 5 AM (see kitchen-tools.js)
+  const busy = {};
+  for (const [loc, b] of Object.entries(liveCache.busyRaw)) if (LOCATIONS[loc] && b && Number(b.mins) > 0 && new Date(b.at).getTime() >= businessDayStart(loc)) busy[loc] = Number(b.mins);
+  return { wait: { ...liveCache.wait, ...(AUTO ? AUTO.waits() : {}), ...busy }, busy, soldOut: activeSoldOut(liveCache.soldOutRaw) };
 }
 let AUTO = null;   // set up near the end of this file (require('./automations'))
 let APPX = null;   // set up near the end of this file (require('./app-features'))
@@ -2006,7 +2001,7 @@ app.post('/api/locations/wait', async (req, res) => {
   try {
     const database = await connectDB();
     if (!database) return res.status(500).json({ error: 'Database unavailable' });
-    await database.collection('settings').updateOne({ key: 'wait_times' }, { $set: { [`wait.${locationId}`]: m, updatedAt: new Date() } }, { upsert: true });
+    await database.collection('settings').updateOne({ key: 'wait_times' }, { $set: { [`wait.${locationId}`]: m, updatedAt: new Date() }, $unset: { [`busy.${locationId}`]: '' } }, { upsert: true });
     await getLiveSettings(true);
     console.log(`⏱️ Wait time ${locationId} → ${m} min`);
     res.json({ success: true, locationId, mins: m });
@@ -2019,18 +2014,21 @@ app.post('/api/locations/soldout', async (req, res) => {
   if (!locationId || !LOCATIONS[locationId]) return res.status(400).json({ error: 'Invalid location' });
   if (!/^[a-z0-9-]{1,20}$/i.test(String(itemId || ''))) return res.status(400).json({ error: 'Invalid item' });
   try {
-    const database = await connectDB();
-    if (!database) return res.status(500).json({ error: 'Database unavailable' });
-    const field = `items.${locationId}.${itemId}`;
-    await database.collection('settings').updateOne({ key: 'sold_out' },
-      soldOut ? { $set: { [field]: new Date(), updatedAt: new Date() } } : { $unset: { [field]: '' }, $set: { updatedAt: new Date() } },
-      { upsert: true });
-    database.collection('sold_out_log').insertOne({ loc: locationId, itemId: String(itemId), soldOut: !!soldOut, at: new Date() }).catch(() => {});   // history for the Command Center
-    const live = await getLiveSettings(true);
-    console.log(`🚫 ${locationId} ${itemId} → ${soldOut ? 'SOLD OUT' : 'available'}`);
-    res.json({ success: true, soldOut: live.soldOut[locationId] || [] });
+    if (!await connectDB()) return res.status(500).json({ error: 'Database unavailable' });
+    res.json({ success: true, soldOut: await setSoldOut(locationId, [String(itemId)], !!soldOut) });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
+// Mark menu items sold out (or back on) at one store. Used by /admin and the kitchen screen. Returns what's sold out there now.
+async function setSoldOut(locationId, itemIds, soldOut) {
+  const database = await connectDB(); if (!database) throw new Error('Database unavailable');
+  const fields = Object.fromEntries(itemIds.map(id => [`items.${locationId}.${id}`, soldOut ? new Date() : '']));
+  await database.collection('settings').updateOne({ key: 'sold_out' },
+    soldOut ? { $set: { ...fields, updatedAt: new Date() } } : { $unset: fields, $set: { updatedAt: new Date() } }, { upsert: true });
+  database.collection('sold_out_log').insertMany(itemIds.map(id => ({ loc: locationId, itemId: id, soldOut, at: new Date() }))).catch(() => {});   // history for the Command Center
+  const live = await getLiveSettings(true);
+  console.log(`🚫 ${locationId} ${itemIds.join(', ')} → ${soldOut ? 'SOLD OUT' : 'available'}`);
+  return live.soldOut[locationId] || [];
+}
 
 // ── LOCATIONS ─────────────────────────────────────────────────
 app.get('/api/locations', (req, res) => {
@@ -3622,6 +3620,11 @@ require('./merch')({
 
 // ── LORD OF FLAMES CHALLENGE (sign-up with a signed waiver) ──
 require('./challenge')({ app, connectDB, sendEmail, escHtml, clientIp, ownerEmail: ALERT_TO });
+
+// ── KITCHEN SCREEN TOOLS: due times, Later list, wait time, sold out, undo, wing totals, catering ──
+const KITCHEN = require('./kitchen-tools')({
+  app, connectDB, ObjectId, LOCATIONS, checkKitchenAuth, storeLocalNow, getLiveSettings, waitMinsFor, setSoldOut, siteMenu, sectionNames: SIGNAGE_SECTION_NAMES,
+});
 
 // ── ALL YOU CAN EAT TABLES (Tuesday dine-in reservations; shown on the kitchen screen) ──
 require('./reservations')({

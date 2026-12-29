@@ -65,15 +65,15 @@ header{background:var(--ink);border-bottom:3px solid var(--yellow);padding:.85re
 .gift-ov iframe{flex:1;width:100%;border:0;background:#1A1208}
 
 /* ========== MAIN GRID ========== */
-main{flex:1;display:grid;grid-template-rows:1fr auto;overflow:hidden}
-main:has(#tables:not([hidden])){display:flex;flex-direction:column}main:has(#tables:not([hidden])) .lanes{flex:1;min-height:0}
+main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-height:0}
 #tables{background:#2a1f05;border-bottom:3px solid #F5A800;padding:.7rem 1.25rem;flex:none}#tables[hidden]{display:none}
 .tb-h{font-family:var(--font-head);font-weight:700;letter-spacing:1.5px;color:#F5A800}.tb-h small{color:#ddd;font-weight:400;letter-spacing:0;margin-left:.75rem;font-size:.85rem}
 .tb-l{display:flex;gap:.7rem;overflow-x:auto;padding-top:.6rem}
 .tb{flex:none;width:230px;background:#141414;border:1.5px solid #F5A800;border-radius:6px;padding:.6rem .75rem;display:flex;flex-direction:column;gap:.15rem;font-size:.88rem;color:#ccc}
 .tb b{font-size:1.35rem;color:#fff}.tb .tb-n{font-weight:700;color:#F5A800;font-size:1rem}.tb div{display:flex;gap:.4rem;margin-top:auto;padding-top:.4rem}
 .tb button{flex:1;padding:.55rem;border:0;border-radius:4px;background:#2D8A3E;color:#fff;font-weight:700;cursor:pointer}.tb button.x{background:#444}
-.lanes{display:grid;grid-template-columns:1.4fr 1fr;gap:0;height:100%;overflow:hidden}
+.lanes{flex:1;min-height:0;display:grid;grid-template-columns:1.4fr 1fr;grid-template-rows:minmax(0,1fr);gap:0;overflow:hidden}
+.lane.later{display:none}
 .lane{display:flex;flex-direction:column;overflow:hidden}
 .lane.pending{background:#1a0a08;border-right:2px solid var(--yellow)}
 .lane.progress{background:#0f0f0f}
@@ -138,10 +138,67 @@ main:has(#tables:not([hidden])){display:flex;flex-direction:column}main:has(#tab
 @keyframes btnPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
 
 /* ========== TABLET MODE ========== */
-@media (max-width:1024px){
-  .lanes{grid-template-columns:1fr}
+@media (max-width:1024px) and (orientation:portrait){
+  .lanes{grid-template-columns:1fr;grid-template-rows:minmax(0,1.3fr) minmax(0,1fr)}
   .lane.pending{border-right:none;border-bottom:2px solid var(--yellow)}
 }
+/* Room for a third column: pre-orders show beside the others. On smaller tablets they're behind the Later button. */
+@media (min-width:1260px){
+  .lanes.has-later{grid-template-columns:1.25fr 1fr .8fr}
+  .lanes.has-later .lane.later{display:flex;background:#0b1220;border-left:2px solid #7FB2E5}
+}
+.lane.later .lane-hd{color:#9CC7F2;background:rgba(127,178,229,.08)}
+
+/* ========== TOOL BUTTONS ========== */
+.tools{display:flex;gap:.5rem;padding:.55rem 1.25rem;background:#141414;border-bottom:1px solid #2c2c2c;overflow-x:auto;flex-shrink:0}
+.tool{flex:1 0 auto;min-height:52px;display:flex;align-items:center;justify-content:center;gap:.5rem;background:#232323;border:2px solid #444;color:#fff;border-radius:8px;padding:.45rem .9rem;font-family:var(--font-head);font-size:1rem;font-weight:600;letter-spacing:.5px;cursor:pointer;white-space:nowrap}
+.tool b{font-family:var(--font-display);font-size:1.35rem;font-weight:400;letter-spacing:1px;line-height:1}
+.tool.on{background:#F5A800;border-color:#F5A800;color:#0D0D0D}
+.tool.hot{background:#E8190A;border-color:#E8190A;color:#fff}
+.tool.blue{border-color:#7FB2E5;color:#BFDDF8}
+
+@media (max-width:1000px){.xw{display:none}.tools{padding:.55rem .75rem;gap:.4rem}.tool{padding:.45rem .6rem}}
+
+/* What to drop, added across orders */
+.drop{display:flex;flex-wrap:wrap;align-items:baseline;gap:.15rem 1.6rem;padding:.55rem 1.25rem;background:#F5A800;color:#0D0D0D;font-family:var(--font-head);font-weight:600;flex-shrink:0}
+.drop[hidden],.cat-bar[hidden]{display:none}
+.drop span{white-space:nowrap}.drop i{font-style:normal;letter-spacing:1.5px;font-size:.85rem;margin-right:.55rem}
+.drop b{font-family:var(--font-display);font-size:1.75rem;font-weight:400;letter-spacing:1px;line-height:1}
+.drop .ck{color:#4a3300}.drop .ck b{font-size:1.3rem}
+
+.cat-bar{display:flex;align-items:center;gap:1rem;padding:.7rem 1.25rem;background:#0D3B66;color:#fff;border-bottom:3px solid #7FB2E5;font-family:var(--font-head);flex-shrink:0}
+.cat-bar.today{background:#A80F00;border-color:#fff}
+.cat-bar div{flex:1;font-size:1.05rem;line-height:1.35}.cat-bar div b{font-size:1.2rem}
+.cat-bar button,.p-btn{border:0;border-radius:8px;min-height:50px;padding:.6rem 1.1rem;font-family:var(--font-head);font-size:1rem;font-weight:700;cursor:pointer;background:#F5A800;color:#0D0D0D;white-space:nowrap}
+
+/* Timer on each order: green, then yellow, then red when it's late */
+.o-due{display:flex;justify-content:space-between;align-items:center;gap:.6rem;margin:0 0 .6rem;padding:.45rem .75rem;border-radius:5px;font-family:var(--font-head);font-weight:700;font-size:1.05rem;color:#fff;background:#1F7A34}
+.o-due b{font-family:var(--font-display);font-size:1.45rem;font-weight:400;letter-spacing:1px;line-height:1}
+.o-due.soon{background:#F5A800;color:#0D0D0D}.o-due.late{background:#E8190A;color:#fff}.o-due.wait{background:#0D3B66}.o-due.old{background:#666}
+.order.t-ok{border-left-color:#1F7A34}.order.t-soon{border-left-color:#F5A800}.order.t-late{border-left-color:#E8190A;box-shadow:0 0 0 3px #E8190A,0 4px 12px rgba(0,0,0,.4)}
+.order.progress{opacity:1}
+.order.later{border-left:6px solid #0D3B66}
+.btn-start{background:#0D3B66;color:#fff}
+
+/* ========== TOOL PANEL ========== */
+.panel{position:fixed;inset:0;z-index:850;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:1rem}
+.panel[hidden]{display:none}
+.p-in{background:#1A1208;border:2px solid var(--yellow);border-radius:10px;width:100%;max-width:760px;max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+.p-hd{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem 1.1rem;border-bottom:2px solid var(--yellow);font-family:var(--font-display);font-size:1.7rem;letter-spacing:2px;color:var(--yellow);line-height:1}
+.p-hd button{background:#333;color:#fff;border:0;border-radius:8px;min-width:96px;min-height:48px;font-family:var(--font-head);font-size:1rem;font-weight:700;cursor:pointer}
+.p-body{overflow-y:auto;padding:1rem 1.1rem;display:flex;flex-direction:column;gap:.8rem;font-size:1.02rem;line-height:1.45;color:#ddd}
+.p-body p{margin:0}.p-body h3{font-family:var(--font-head);font-size:1rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--yellow);margin:.4rem 0 0;display:flex;justify-content:space-between;align-items:center;gap:1rem}
+.p-waits{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.7rem}
+.p-waits button{min-height:96px;border-radius:10px;border:3px solid #555;background:#262626;color:#fff;font-family:var(--font-display);font-size:2.4rem;letter-spacing:1px;line-height:1;cursor:pointer}
+.p-waits small{display:block;font-family:var(--font-head);font-size:.85rem;letter-spacing:1px;margin-top:.3rem}
+.p-waits button.on{background:#F5A800;border-color:#F5A800;color:#0D0D0D}
+.p-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;background:#262626;border-radius:8px;padding:.55rem .55rem .55rem .9rem;color:#fff}
+.p-row.gone{background:#4a0f08}.p-row span{flex:1}.p-row small{display:block;color:#bbb;font-size:.88rem}
+.p-row .p-btn{background:#E8190A;color:#fff}.p-row .p-btn.back{background:#2D8A3E}.p-row .p-btn.quiet{background:#444}
+.p-card{background:#fff;color:#0D0D0D;border-radius:8px;padding:.9rem 1rem;border-left:6px solid #0D3B66}
+.p-card.today{border-left-color:#E8190A}
+.p-card h4{font-family:var(--font-head);font-size:1.2rem;margin:0 0 .2rem}.p-card div{margin:.2rem 0}
+.p-card .p-acts{display:flex;gap:.6rem;margin-top:.7rem}.p-card .p-acts button{flex:1}
 </style>
 </head>
 <body>
@@ -201,8 +258,17 @@ main:has(#tables:not([hidden])){display:flex;flex-direction:column}main:has(#tab
 
 <!-- ========== MAIN ========== -->
 <main>
+  <nav class="tools" aria-label="Kitchen tools">
+    <button class="tool" id="t-wait" onclick="openPanel('wait')">⏱️ Wait <b>–</b></button>
+    <button class="tool" id="t-sold" onclick="openPanel('sold')">🚫 Sold out</button>
+    <button class="tool" id="t-later" onclick="openPanel('later')">⏰ Later <b>0</b></button>
+    <button class="tool" id="t-cat" onclick="openPanel('cat')">🍱 Catering <b>0</b></button>
+    <button class="tool" id="t-undo" onclick="openPanel('undo')">↩️ Undo</button>
+  </nav>
+  <div class="cat-bar" id="cat-bar" hidden></div>
+  <div class="drop" id="drop" hidden></div>
   <div id="tables" hidden></div>
-  <div class="lanes">
+  <div class="lanes" id="lanes">
     <section class="lane pending">
       <div class="lane-hd">
         <span>🔥 New Orders</span>
@@ -221,6 +287,10 @@ main:has(#tables:not([hidden])){display:flex;flex-direction:column}main:has(#tab
         <div class="empty">No orders in progress</div>
       </div>
     </section>
+    <section class="lane later">
+      <div class="lane-hd"><span>⏰ Later</span><span class="lane-count" id="later-count">0</span></div>
+      <div class="lane-body" id="later-body"></div>
+    </section>
   </div>
 
   <!-- Persistent flashing bar shown while alert is ringing -->
@@ -229,6 +299,14 @@ main:has(#tables:not([hidden])){display:flex;flex-direction:column}main:has(#tab
     <small>The bell will keep ringing until you do</small>
   </div>
 </main>
+
+<!-- ========== TOOL PANEL (wait, sold out, later, catering, undo) ========== -->
+<div class="panel" id="panel" hidden onclick="if(event.target===this)closePanel()">
+  <div class="p-in" role="dialog" aria-modal="true" aria-labelledby="p-title">
+    <div class="p-hd"><span id="p-title"></span><button onclick="closePanel()">✕ Close</button></div>
+    <div class="p-body" id="p-body"></div>
+  </div>
+</div>
 
 <script>
 // ============================================================
@@ -241,6 +319,10 @@ var PASSWORD = '';
 var soundEnabled = false;
 var pendingOrders = [];
 var progressOrders = [];
+var laterOrders = [];   // pre-orders that aren't due yet: they move to New (and ring) when it's time to start
+var totals = null;
+var tools = null;        // wait time, sold out, catering, recently completed (GET /api/kitchen/tools)
+var MENU_LIST = null;
 var seenIds = new Set(); // track order IDs we've already shown
 var bellInterval = null;
 
@@ -397,6 +479,8 @@ function startPolling(){
   fetchOrders();
   setInterval(fetchOrders, POLL_MS);
   fetchTables(); setInterval(fetchTables, 20000);
+  fetchTools(); setInterval(fetchTools, 15000);
+  setInterval(render, 10000);   // keeps the timers moving if the connection drops
 }
 
 async function fetchOrders(){
@@ -419,6 +503,12 @@ async function fetchOrders(){
     var prevPendingCount = pendingOrders.length;
     pendingOrders = (data.pending || []);
     progressOrders = (data.progress || []);
+    totals = data.totals || null;
+    if(data.now) clockGap = Date.parse(data.now) - Date.now();
+    var hadLater = laterOrders.map(function(o){return o.id;}), first = !window._ordersLoaded;
+    laterOrders = (data.later || []); window._ordersLoaded = true;
+    var added = laterOrders.filter(function(o){return hadLater.indexOf(o.id) < 0;});
+    if(!first && added.length){ playBell(); showToast('⏰ New pre-order for ' + dueText(added[0]) + '. It will ring when it\'s time to cook.'); }
     // Detect new orders
     var newCount = 0;
     pendingOrders.forEach(function(o){
@@ -430,6 +520,7 @@ async function fetchOrders(){
     if(newCount > 0 && pendingOrders.length > 0){
       startBellLoop();
     }
+    // Something put back in Later or cleared on another screen shouldn't keep ringing
     if(pendingOrders.length === 0){
       stopBellLoop();
     }
@@ -506,6 +597,29 @@ async function getDriver(id, b){
   }catch(e){ showToast('⚠️ No connection. Try again.'); }
   b.disabled = false; b.textContent = 'Get a driver';
 }
+// ── When each order is due ──
+var clockGap = 0;   // the server's clock minus this tablet's, so a wrong tablet clock doesn't upset the timers
+function nowMs(){ return Date.now() + clockGap; }
+function storeTz(){ return LOCATION === 'winnipeg' ? 'Etc/GMT+5' : 'America/Regina'; }
+function timeText(iso){ return new Date(iso).toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit', timeZone:storeTz()}); }
+function dayKey(ms){ return new Date(ms).toLocaleDateString('en-CA', {timeZone:storeTz()}); }
+function dueText(o){
+  var d = dayKey(Date.parse(o.dueAt)), t = timeText(o.dueAt);
+  return d === dayKey(nowMs()) ? t : (d === dayKey(nowMs() + 864e5) ? 'tomorrow ' : new Date(o.dueAt).toLocaleDateString('en-US', {weekday:'short', timeZone:storeTz()}) + ' ') + t;
+}
+function span(m){ return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : ''); }
+function dueInfo(o){
+  if(!o.dueAt) return {cls:'', html:''};
+  var due = Date.parse(o.dueAt), left = Math.ceil((due - nowMs()) / 60000), all = Math.max(1, (due - Date.parse(o.startAt)) / 60000);
+  var label = (o.orderType === 'delivery' ? 'Driver ' : 'Ready by ') + dueText(o) + (o.picked ? ' · pre-order' : '');
+  var cls, right;
+  if(o.readyNotifiedAt){ cls = 'wait'; right = 'Ready'; }
+  else if(left < -180){ cls = 'old'; right = 'From earlier'; }
+  else if(left < 0){ cls = 'late'; right = span(-left) + ' late'; }
+  else { cls = left <= Math.max(5, all / 3) ? 'soon' : 'ok'; right = left < 1 ? 'Due now' : span(left) + ' left'; }
+  return {cls:'t-' + cls, html:'<div class="o-due ' + cls + '"><span>' + escapeHtml(label) + '</span><b>' + right + '</b></div>'};
+}
+
 function renderOrder(o, lane){
   var typeBadge = o.orderType === 'delivery'
     ? '<span class="o-type delivery">🛵 Delivery</span>'
@@ -526,7 +640,12 @@ function renderOrder(o, lane){
     : '';
   var phone = o.phone ? ' · ' + escapeHtml(o.phone) : '';
   var btns;
-  if(lane === 'pending'){
+  var due = lane === 'later'
+    ? {cls:'', html:'<div class="o-due wait"><span>' + (o.orderType === 'delivery' ? 'Driver ' : 'Ready by ') + escapeHtml(dueText(o)) + '</span></div>'}
+    : dueInfo(o);
+  if(lane === 'later'){
+    btns = '<div class="o-meta" style="margin-bottom:.5rem">🔔 Rings at ' + escapeHtml(dueText({dueAt:o.startAt})) + '</div><div class="o-btns single"><button class="btn btn-start" onclick="moveToProgress(\''+o.id+'\')">Start it now</button></div>';
+  } else if(lane === 'pending'){
     btns = '<div class="o-btns single">'+
       '<button class="btn btn-ack" onclick="moveToProgress(\''+o.id+'\')">✓ Acknowledge · Start Cooking</button>'+
     '</div>';
@@ -543,11 +662,11 @@ function renderOrder(o, lane){
       '<button class="btn btn-done" onclick="completeOrder(\''+o.id+'\')">✓ Complete & Hand Off</button>'+
     '</div>';
   }
-  return '<div class="order ' + lane + '" data-id="' + o.id + '">'+
+  return '<div class="order ' + lane + ' ' + due.cls + '" data-id="' + o.id + '">'+
     '<div class="o-row1"><div class="o-num">' + escapeHtml(o.orderNum) + '</div>' + typeBadge + '</div>'+
     '<div class="o-cust">' + escapeHtml(o.customer || 'Customer') + '</div>'+
     '<div class="o-meta">' + (o.timeAgo || 'Just now') + phone + addr + '</div>'+
-    courierTag(o) + custNote +
+    due.html + courierTag(o) + custNote +
     '<div class="o-items">' + itemsHtml + '</div>' +
     btns +
   '</div>';
@@ -559,28 +678,173 @@ function render(){
   document.getElementById('pending-count').textContent = pendingOrders.length;
   if(window.__giftOpen){var nn=pendingOrders.length-window.__giftBase;document.getElementById('gift-new').textContent=nn>0?('🔔 '+nn+' new order'+(nn>1?'s':'')):'';}
   document.getElementById('progress-count').textContent = progressOrders.length;
-  if(pendingOrders.length === 0){
-    pendingBody.innerHTML = '<div class="empty">No new orders. Wait for the chime.</div>';
-  } else {
-    pendingBody.innerHTML = pendingOrders.map(function(o){return renderOrder(o, 'pending');}).join('');
-  }
-  if(progressOrders.length === 0){
-    progressBody.innerHTML = '<div class="empty">No orders in progress</div>';
-  } else {
-    progressBody.innerHTML = progressOrders.map(function(o){return renderOrder(o, 'progress');}).join('');
-  }
+  // Most urgent first. Only redrawn when something changed, so a tap never lands on a button that's being replaced.
+  var byDue = function(a, b){ return a.dueAt < b.dueAt ? -1 : a.dueAt > b.dueAt ? 1 : 0; };
+  pendingOrders.sort(byDue); progressOrders.sort(byDue);
+  setHtml(pendingBody, pendingOrders.map(function(o){return renderOrder(o, 'pending');}).join('') || '<div class="empty">No new orders. Wait for the chime.</div>');
+  setHtml(progressBody, progressOrders.map(function(o){return renderOrder(o, 'progress');}).join('') || '<div class="empty">No orders in progress</div>');
+  var later = laterOrders.map(function(o){return renderOrder(o, 'later');}).join('');
+  setHtml(document.getElementById('later-body'), later);
+  document.getElementById('later-count').textContent = laterOrders.length;
+  document.getElementById('lanes').classList.toggle('has-later', laterOrders.length > 0);
+  var tl = document.getElementById('t-later');
+  tl.className = 'tool' + (laterOrders.length ? ' blue' : '');
+  setHtml(tl, '⏰ Later <b>' + laterOrders.length + '</b>' + (laterOrders.length ? '<span class="xw">next ' + escapeHtml(dueText(laterOrders[0])) + '</span>' : ''));
+  if(panelKind === 'later') drawPanel();
+  renderTotals();
 }
+function setHtml(el, html){ if(el._html !== html){ el._html = html; el.innerHTML = html; } }
+
+// ── What to drop: wings, ribs and fingers added across every order ──
+function totalsText(t){
+  var p = [];
+  if(t.bone) p.push('<b>' + t.bone + '</b> bone-in');
+  if(t.boneless) p.push('<b>' + t.boneless + '</b> boneless');
+  if(t.fingers) p.push('<b>' + t.fingers + '</b> fingers');
+  if(t.ribs) p.push('<b>' + t.ribs + '</b> lb ribs');
+  if(t.check) p.push('<b>+ ' + t.check + '</b> combo or platter (read the order)');
+  return p.join(' &nbsp;·&nbsp; ');
+}
+function renderTotals(){
+  var box = document.getElementById('drop'), a = totals ? totalsText(totals.drop) : '', b = totals ? totalsText(totals.cooking) : '';
+  box.hidden = !a && !b;
+  setHtml(box, (a ? '<span><i>DROP NOW</i>' + a + '</span>' : '') + (b ? '<span class="ck"><i>COOKING</i>' + b + '</span>' : ''));
+}
+
+// ============================================================
+// TOOLS: wait time, sold out, later, catering, undo
+// ============================================================
+async function post(url, body){
+  var r = await fetch(API_BASE + url, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(Object.assign({loc:LOCATION, pw:PASSWORD}, body)) });
+  var d = await r.json().catch(function(){ return {}; });
+  if(!r.ok) throw new Error(d.error || 'That did not save. Try again.');
+  return d;
+}
+function failed(e){ showToast('⚠️ ' + (e && e.message && !/fetch|network/i.test(e.message) ? e.message : 'No connection. Try again.')); }
+
+async function fetchTools(){
+  try{
+    var r = await fetch(API_BASE + '/api/kitchen/tools?loc=' + LOCATION + '&pw=' + encodeURIComponent(PASSWORD) + (MENU_LIST ? '' : '&menu=1'));
+    if(!r.ok) return;
+    tools = await r.json();
+    if(tools.menu) MENU_LIST = tools.menu;
+    renderTools();
+  }catch(e){}
+}
+function renderTools(){
+  if(!tools) return;
+  var w = tools.wait, wb = document.getElementById('t-wait');
+  wb.className = 'tool' + (w.now >= 45 ? ' hot' : w.picked ? ' on' : '');
+  setHtml(wb, '⏱️ <span><span class="xw">Website </span>wait</span> <b>' + w.now + ' min</b>');
+  var n = tools.soldOut.length, sb = document.getElementById('t-sold');
+  sb.className = 'tool' + (n ? ' hot' : '');
+  setHtml(sb, '🚫 Sold out' + (n ? ' <b>' + n + '</b>' : ''));
+  var c = tools.catering, cb = document.getElementById('t-cat');
+  cb.className = 'tool' + (c.length ? ' blue' : '');
+  setHtml(cb, '🍱 Catering <b>' + c.length + '</b>');
+  renderCateringBar();
+  if(panelKind && panelKind !== 'later') drawPanel();
+}
+
+// The reminder: rings the day before and again on the day, every 10 minutes until someone taps it
+var catRang = {};
+function clock12(t){ var m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? (m[1] % 12 || 12) + ':' + m[2] + (m[1] < 12 ? ' AM' : ' PM') : (t || ''); }
+function cateringFood(c){ return (c.orders ? c.orders + ' orders of wings' + (c.style ? ' (' + c.style.toLowerCase() + ')' : '') : c.package || 'Catering'); }
+function renderCateringBar(){
+  var bar = document.getElementById('cat-bar'), due = tools.catering.filter(function(c){ return c.remind; }), c = due[0];
+  bar.hidden = !c;
+  if(!c) return;
+  bar.className = 'cat-bar' + (c.day === 'today' ? ' today' : '');
+  setHtml(bar, '<div><b>🍱 CATERING ' + c.day.toUpperCase() + ' at ' + escapeHtml(clock12(c.time)) + '</b><br>' + escapeHtml(cateringFood(c)) + (c.guests ? ' for ' + c.guests + ' guests' : '') + ' · ' + escapeHtml(c.name) + (due.length > 1 ? ' · and ' + (due.length - 1) + ' more' : '') + '</div>' +
+    '<button onclick="openPanel(\'cat\')" style="background:#fff">See it</button><button onclick="cateringDo(\'' + c.id + '\',\'seen\')">✓ Got it</button>');
+  var k = c.id + c.day;
+  if(!catRang[k] || Date.now() - catRang[k] > 10 * 60000){ catRang[k] = Date.now(); playBell(); }
+}
+async function cateringDo(id, action){
+  if(action === 'done' && !confirm('Is this catering order finished? It will leave the list.')) return;
+  if(action === 'cancelled' && !confirm('Take this catering order off the list? The customer is not told, so call them if needed.')) return;
+  try{ await post('/api/kitchen/catering/' + id, {action:action}); if(action !== 'seen') showToast('Catering list updated'); }catch(e){ failed(e); }
+  fetchTools();
+}
+
+var panelKind = null;
+function openPanel(kind){ panelKind = kind; document.getElementById('panel').hidden = false; document.getElementById('p-body').scrollTop = 0; drawPanel(); if(kind !== 'later') fetchTools(); }
+function closePanel(){ panelKind = null; document.getElementById('panel').hidden = true; }
+document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && panelKind) closePanel(); });
+function drawPanel(){
+  var t = {wait:'⏱️ How long is the wait?', sold:'🚫 Sold out', later:'⏰ Pre-orders for later', cat:'🍱 Catering, next 2 weeks', undo:'↩️ Bring an order back'};
+  document.getElementById('p-title').textContent = t[panelKind];
+  setHtml(document.getElementById('p-body'), panelKind === 'later' ? panels.later() : !tools ? '<p>Loading…</p>' : panels[panelKind]());
+}
+var panels = {
+  wait: function(){
+    var w = tools.wait;
+    return '<p>Customers on the website see this right away. It goes back to normal tomorrow morning by itself.</p><div class="p-waits">' + w.choices.map(function(m){
+      return '<button class="' + (w.picked === m ? 'on' : '') + '" onclick="setWait(' + m + ')">' + m + '<small>minutes</small></button>';
+    }).join('') + '<button class="' + (w.picked ? '' : 'on') + '" onclick="setWait(0)">Normal<small>' + (w.picked ? 'back to usual' : 'on now, ' + w.now + ' min') + '</small></button></div>';
+  },
+  sold: function(){
+    if(!MENU_LIST) return '<p>Loading the menu…</p>';
+    var gone = tools.soldOut, isGone = function(i){ return gone.indexOf(i.id) >= 0; };
+    var all = [].concat.apply([], MENU_LIST.map(function(s){ return s.items; })), out = all.filter(isGone);
+    var row = function(i){ var g = isGone(i); return '<div class="p-row' + (g ? ' gone' : '') + '"><span>' + escapeHtml(i.name) + (g ? '<small>Sold out on the website</small>' : '') + '</span><button class="p-btn' + (g ? ' back' : '') + '" onclick="setSold([\'' + i.id + '\'],' + !g + ')">' + (g ? 'Back on' : 'Sold out') + '</button></div>'; };
+    return '<p>Taps take effect on the website and the TVs right away. Everything comes back by itself at 5 AM.</p>' +
+      (out.length ? '<h3>Sold out now</h3>' + out.map(row).join('') : '') +
+      MENU_LIST.map(function(s){
+        var left = s.items.filter(function(i){ return !isGone(i); }); if(!left.length) return '';
+        return '<h3><span>' + escapeHtml(s.name) + '</span>' + (left.length > 1 ? '<button class="p-btn" style="background:#444;color:#fff" onclick="setSold([' + left.map(function(i){ return '\'' + i.id + '\''; }).join(',') + '],true,\'' + escapeHtml(s.name).replace(/&#39;/g, '') + '\')">All sold out</button>' : '') + '</h3>' + left.map(row).join('');
+      }).join('');
+  },
+  later: function(){ return laterOrders.map(function(o){ return renderOrder(o, 'later'); }).join('') || '<p>No pre-orders waiting.</p>'; },
+  cat: function(){
+    return tools.catering.map(function(c){
+      var d = new Date(c.date + 'T12:00:00Z').toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric', timeZone:'UTC'});
+      return '<div class="p-card ' + c.day + '"><h4>' + (c.day ? c.day.toUpperCase() + ' · ' : '') + d + ', ' + escapeHtml(clock12(c.time)) + '</h4>' +
+        '<div><b>' + escapeHtml(cateringFood(c)) + '</b>' + (c.guests ? ' · ' + c.guests + ' guests' : '') + '</div>' +
+        (c.flavours.length ? '<div>Flavours: ' + escapeHtml(c.flavours.join(', ')) + '</div>' : '') +
+        (c.addons.length ? '<div>Also: ' + escapeHtml(c.addons.join(', ')) + '</div>' : '') +
+        '<div>' + (c.delivery ? '🛵 Deliver to ' + escapeHtml(c.address) : '🏃 Pickup') + '</div>' +
+        '<div>' + escapeHtml(c.name) + (c.company ? ', ' + escapeHtml(c.company) : '') + ' · ' + escapeHtml(c.phone) + ' · ' + escapeHtml(c.ref) + '</div>' +
+        (c.notes ? '<div class="o-customer-note">📝 ' + escapeHtml(c.notes) + '</div>' : '') +
+        '<div class="p-acts"><button class="p-btn" style="background:#2D8A3E;color:#fff" onclick="cateringDo(\'' + c.id + '\',\'done\')">✓ Finished</button><button class="p-btn" style="background:#ddd" onclick="cateringDo(\'' + c.id + '\',\'cancelled\')">Not happening</button></div></div>';
+    }).join('') || '<p>No catering in the next 2 weeks.</p>';
+  },
+  undo: function(){
+    return tools.done.length ? '<p>Orders completed in the last 3 hours. The newest is on top.</p>' + tools.done.map(function(o){
+      return '<div class="p-row"><span><b>' + escapeHtml(o.orderNum) + ' · ' + escapeHtml(o.customer) + '</b><small>Completed ' + timeText(o.at) + ' · ' + escapeHtml(o.items) + '</small></span><button class="p-btn back" onclick="bringBack(\'' + o.id + '\')">Bring back</button></div>';
+    }).join('') : '<p>Nothing was completed in the last 3 hours.</p>';
+  }
+};
+async function setWait(m){
+  try{ var d = await post('/api/kitchen/wait', {mins:m}); showToast('⏱️ The website now says ' + d.now + ' minutes'); closePanel(); }catch(e){ failed(e); }
+  fetchTools();
+}
+async function setSold(ids, out, section){
+  if(section && !confirm('Mark everything under ' + section + ' as sold out?')) return;
+  try{ var d = await post('/api/kitchen/soldout', {ids:ids, soldOut:out}); tools.soldOut = d.soldOut; renderTools(); showToast(out ? '🚫 Off the website' : '✅ Back on the website'); }catch(e){ failed(e); }
+}
+async function bringBack(id){
+  try{ await post('/api/kitchen/order/' + id + '/undo'); hideUndo(); closePanel(); showToast('↩️ The order is back in progress'); }catch(e){ failed(e); }
+  fetchOrders(); fetchTools();
+}
+// Right after "Complete", a big Undo button stays up for 10 seconds
+function showUndo(o){
+  hideUndo();
+  var b = document.createElement('button'); b.id = 'k-undo';
+  b.style.cssText = 'position:fixed;bottom:104px;left:50%;transform:translateX(-50%);z-index:840;background:#F5A800;color:#0D0D0D;border:3px solid #0D0D0D;border-radius:12px;padding:16px 28px;font:700 20px Oswald,Arial,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.6);cursor:pointer;max-width:92vw;';
+  b.textContent = '✓ ' + o.orderNum + ' completed.  ↩️ UNDO';
+  b.onclick = function(){ bringBack(o.id); };
+  document.body.appendChild(b);
+  b._t = setTimeout(hideUndo, 10000);
+}
+function hideUndo(){ var b = document.getElementById('k-undo'); if(b){ clearTimeout(b._t); b.remove(); } }
 
 // ============================================================
 // ORDER ACTIONS
 // ============================================================
 async function moveToProgress(id){
   stopBellLoop();
-  await fetch(API_BASE + '/api/kitchen/order/' + id + '/status', {
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({status:'progress', loc:LOCATION, pw:PASSWORD})
-  });
+  try{ await post('/api/kitchen/order/' + id + '/status', {status:'progress'}); }catch(e){ failed(e); }
   fetchOrders();
 }
 
@@ -635,12 +899,9 @@ function showToast(msg){
 }
 
 async function completeOrder(id){
-  await fetch(API_BASE + '/api/kitchen/order/' + id + '/status', {
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({status:'complete', loc:LOCATION, pw:PASSWORD})
-  });
-  fetchOrders();
+  var o = progressOrders.filter(function(x){ return x.id === id; })[0];
+  try{ await post('/api/kitchen/order/' + id + '/status', {status:'complete'}); if(o) showUndo(o); }catch(e){ failed(e); }
+  fetchOrders(); fetchTools();
 }
 
 function acknowledgeFirst(){
