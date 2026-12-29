@@ -309,13 +309,14 @@ a{color:inherit;}
         <div class="opts two" id="fulfil-opts" style="margin-bottom:1.1rem;"></div>
         <div class="fg" id="q-addr-wrap" style="display:none;">
           <label>Delivery address</label>
-          <input type="text" id="q-addr" placeholder="123 Main St, Regina, SK">
+          <input type="text" id="q-addr" placeholder="123 Main St, Regina, SK" oninput="addrCity()">
         </div>
         <div class="fg" id="q-loc-wrap">
-          <label>Pickup location</label>
+          <label id="q-loc-lbl">Pickup location</label>
           <select id="q-loc">
             <option value="albert-st">Albert Street — #3 155 Albert St N</option>
             <option value="east-regina">East Regina — 534 University Park Drive</option>
+            <option value="winnipeg">Winnipeg — 1530 Dakota St, Unit 4001</option>
           </select>
         </div>
         <div class="frow">
@@ -504,12 +505,12 @@ var OCCASIONS = [
 
 var FULFIL = [
   {id:'pickup',   emoji:'🏃', name:'Pickup',   sub:'Free · curbside loading available'},
-  {id:'delivery', emoji:'🛵', name:'Delivery', sub:'Flat rate anywhere in Regina'}
+  {id:'delivery', emoji:'🛵', name:'Delivery', sub:'Flat $25 in town'}
 ];
 
 var DELIVERY_FEE = 25.00;
 var BUNDLE_DISCOUNT = 0.12;  /* honest saving vs à la carte */
-var GST = 0.05, PST = 0.06;
+var GST = 0.05, PST = 0.06, PST_BY_STORE = {winnipeg: 0.07};   /* the server works the tax out again the same way */
 
 var q = { head:25, occasion:'office', wingStyle:'bonein', wants:['apps'], fulfil:'pickup', step:1 };
 
@@ -598,10 +599,16 @@ function renderFulfil(){
       '</div>';
   }).join('');
 }
+/* A Manitoba delivery address goes to the Winnipeg store (and Manitoba tax) by itself. Regina has a Winnipeg St. */
+function isManitoba(a){ return /winnipeg(?!\s*st(reet)?\b)|manitoba|\bMB\b|\bR\d[A-Z]\s?\d[A-Z]\d\b/i.test(a || ''); }
+function addrCity(){
+  if(q.fulfil === 'delivery' && isManitoba(document.getElementById('q-addr').value)) document.getElementById('q-loc').value = 'winnipeg';
+}
 function setFulfil(id){
   q.fulfil = id;
   document.getElementById('q-addr-wrap').style.display = id === 'delivery' ? 'block' : 'none';
-  document.getElementById('q-loc-wrap').style.display  = id === 'delivery' ? 'none' : 'block';
+  document.getElementById('q-loc-lbl').textContent = id === 'delivery' ? 'Which store is closest to you?' : 'Pickup location';
+  addrCity();
   renderFulfil();
 }
 
@@ -628,7 +635,8 @@ function calcQuote(){
 
   var deliv = q.fulfil === 'delivery' ? DELIVERY_FEE : 0;
   var sub = bundle + deliv;
-  var gst = sub * GST, pst = sub * PST;
+  addrCity();
+  var gst = sub * GST, pst = sub * (PST_BY_STORE[document.getElementById('q-loc').value] || PST);
 
   /* Work out how many trays / bowls / drinks each selection actually means */
   var qtys = [];
@@ -713,6 +721,7 @@ async function submitAndReveal(){
     billing: bill,
     notes: notes,
     customer: {firstName:fn, lastName:ln, phone:ph, email:em, company:co},
+    deliveryFee: quote.deliv,
     subtotal: parseFloat(quote.sub.toFixed(2)),
     tax: parseFloat((quote.gst + quote.pst).toFixed(2)),
     total: parseFloat(quote.total.toFixed(2))
@@ -751,7 +760,7 @@ function showReveal(quote, refNum, wantNames){
   });
 
   lines.push('Plates, napkins &amp; serving tongs');
-  if(q.fulfil === 'delivery') lines.push('Delivery anywhere in Regina');
+  if(q.fulfil === 'delivery') lines.push('Delivery');
 
   document.getElementById('reveal').innerHTML =
     '<div class="rv-top" style="margin:-1.8rem -1.5rem 0;">'+
