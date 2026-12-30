@@ -370,13 +370,14 @@ module.exports = function setupCloverSales(ctx) {
     const web = await database.collection('orders').find({ locationId: loc, createdAt: { $gte: from, $lt: to } },
       { projection: { orderNum: 1, cloverId: 1, total: 1, subtotal: 1, tax: 1, items: 1, createdAt: 1, paidOnline: 1, payment: 1, kitchenStatus: 1, customer: 1, orderType: 1 } }).toArray();
     const inClover = new Set((list || []).map(t => t.id));
+    const nameOf = o => [o.customer && o.customer.firstName, o.customer && o.customer.lastName].filter(Boolean).join(' ') || null;
     const webOnly = web.filter(o => !o.cloverId || !inClover.has(o.cloverId)).map(o => ({ id: 'web-' + o.orderNum, num: o.orderNum, at: new Date(o.createdAt).getTime(), channel: 'website',
       gross: Number(o.total) || 0, net: Number(o.subtotal) || 0, tax: Number(o.tax) || 0, tip: 0, refunded: 0,
       tenders: { [o.paidOnline || (o.payment && o.payment.status === 'paid') ? 'online' : 'unpaid']: Number(o.total) || 0 }, staff: null,
-      items: (o.items || []).map(i => ((Number(i.qty) || 1) > 1 ? `${i.qty} × ${i.name}` : i.name)), notInClover: source === 'clover', status: o.kitchenStatus || null }));
+      items: (o.items || []).map(i => ((Number(i.qty) || 1) > 1 ? `${i.qty} × ${i.name}` : i.name)), notInClover: source === 'clover' && !o.cloverId, waiting: source === 'clover' && !!o.cloverId && !!list, who: nameOf(o), status: o.kitchenStatus || null }));
     // label website tickets that did reach Clover with their WO number
-    const byClover = new Map(web.filter(o => o.cloverId).map(o => [o.cloverId, o.orderNum]));
-    const all = [...(list || []).map(t => (byClover.has(t.id) ? { ...t, num: byClover.get(t.id), channel: 'website' } : t)), ...webOnly].sort((a, b) => (b.at || 0) - (a.at || 0));
+    const byClover = new Map(web.filter(o => o.cloverId).map(o => [o.cloverId, o]));
+    const all = [...(list || []).map(t => (byClover.has(t.id) ? { ...t, num: byClover.get(t.id).orderNum, who: nameOf(byClover.get(t.id)), channel: 'website' } : t)), ...webOnly].sort((a, b) => (b.at || 0) - (a.at || 0));
     return { store: loc, day, source, status: status[loc] || null, tickets: all, cloverMissing: source === 'clover' && !list };
   }
   app.post('/api/clover-sales/tickets', async (req, res) => {
