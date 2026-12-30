@@ -125,6 +125,9 @@ svg text{font-family:var(--fb);}
 .ofilters{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;}
 .ofilters input{background:var(--surface2);border:1px solid var(--border2);border-radius:5px;color:var(--text);padding:.4rem .7rem;font-size:.84rem;min-width:200px;outline:none;}
 .orow{display:grid;grid-template-columns:96px 1fr auto;gap:.9rem;padding:.8rem 1.05rem;border-bottom:1px solid var(--border);cursor:pointer;border-left:3px solid transparent;}
+.ochip{background:none;border:1px solid var(--border2);border-radius:20px;color:var(--text);padding:.45rem .8rem;font-size:.8rem;cursor:pointer;}
+.ochip.on{background:var(--border2);font-weight:700;}
+.ochip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:.4rem;}
 .orow:hover{background:var(--surface2);}
 .orow.paid{border-left-color:var(--green);}
 .orow.unpaid{border-left-color:var(--yellow);}
@@ -276,7 +279,7 @@ body.report #alerts{display:none;}
           <div class="pb" id="hourly"></div>
         </div>
         <div class="panel">
-          <div class="ph"><div class="pt">STORES TODAY</div><div class="ps">vs same time last week</div></div>
+          <div class="ph"><div class="pt">STORES TODAY</div><div class="ps" id="storemini-s">vs same time last week</div></div>
           <div class="pb" id="storemini"></div>
         </div>
       </div>
@@ -335,7 +338,7 @@ body.report #alerts{display:none;}
         <div class="seg" data-k="pf"><button class="on" data-p="today">Today</button><button data-p="d7">7 days</button><button data-p="mtd">Month</button><button data-p="d28">28 days</button></div></div>
         <div class="scroll" id="x-profit"></div><div class="pb" id="x-profitchart" style="padding-top:.2rem;"></div></div>
       <div class="panel" style="margin-bottom:1rem;">
-        <div class="ph"><div class="pt">STORE SCOREBOARD</div><div class="ps">Today so far · business day 5 AM to 5 AM</div></div>
+        <div class="ph"><div class="pt">STORE SCOREBOARD</div><div class="ps" id="storetbl-s">Today so far · business day 5 AM to 5 AM</div></div>
         <div class="scroll"><table class="tbl" id="storetbl"></table></div>
       </div>
       <div class="row r2e">
@@ -478,8 +481,9 @@ body.report #alerts{display:none;}
     <!-- ORDERS -->
     <section class="view" id="v-orders">
       <div class="panel">
-        <div class="ph"><div><div class="pt">LIVE ORDERS</div><div class="ps" id="osub">—</div></div>
-          <div class="ofilters"><div class="seg" id="ostore"></div><input id="osearch" placeholder="Search name, phone, order #, item"></div></div>
+        <div class="ph"><div><div class="pt">ALL ORDERS</div><div class="ps" id="osub">—</div></div>
+          <div class="ofilters"><input type="date" id="oday" aria-label="Day" style="min-width:0;"><div class="seg" id="ostore" style="flex-wrap:wrap;"></div><input id="osearch" placeholder="Search name, order #, item"></div></div>
+        <div class="pb ofilters" id="ochan" style="padding-bottom:.6rem;"></div><div id="onote"></div>
         <div id="olist"><div class="empty">Loading…</div></div>
       </div>
     </section>
@@ -509,7 +513,7 @@ body.report #alerts{display:none;}
       <div class="panel"><div class="ph"><div class="pt">TOP CUSTOMERS</div><div class="ps" id="r-cust-s">Website</div></div><div class="pb" id="r-cust"></div></div>
     </section>
 
-    <div class="foot">All Sales = everything rung through Clover (plus delivery apps you type in) · other tabs = website orders · refreshes every 30 s · <span id="upd">—</span></div>
+    <div class="foot">All Sales = everything rung through Clover (plus delivery apps you type in) · Stores and Orders = every order where Clover is connected · customer names, kitchen speed = website orders · refreshes every 30 s · <span id="upd">—</span></div>
   </div>
 </div>
 
@@ -577,6 +581,7 @@ function renderAll(){
   renderStoreTable();renderKitchen();renderOps();renderDow();
   renderItems();renderDeals();renderFlavours();renderMoney();
   renderCustomers();renderOrders();renderAllSales();
+  if(ordersOpen())loadTickets();
   if(X)renderExtras();
   frInit();
 }
@@ -730,7 +735,7 @@ function frRenderTickets(){
   if(T.cloverMissing)$('fr-hours').insertAdjacentHTML('afterbegin','<div class="alert warn" style="margin-bottom:.6rem;"><span>⚠️</span><span>Clover didn\'t answer for this day, so only website orders show. Try again in a minute.</span></div>');
   const tm=t=>t.at?new Date(t.at).toLocaleTimeString('en-CA',{timeZone:'America/'+(T.store==='winnipeg'?'Winnipeg':'Regina'),hour:'numeric',minute:'2-digit'}):'—';
   $('fr-tix').innerHTML=list.length?list.map(t=>`<div class="tk"><div><div class="tm">${esc(tm(t))}</div><div class="ps">${esc(t.num||'')}</div></div>
-    <div><span class="chip" style="background:${CH_COLOR[t.channel]||'#777'}">${esc(CH_NAME[t.channel]||t.channel)}</span>${Object.keys(t.tenders||{}).map(k=>`<span class="chip" style="background:${tkColor(k)}">${esc(tkName(k))}</span>`).join('')}${t.notInClover?'<span class="chip" style="background:#b45309">Not in Clover</span>':''}
+    <div><span class="chip" style="background:${CH_COLOR[t.channel]||'#777'}">${esc(CH_NAME[t.channel]||t.channel)}</span>${Object.keys(t.tenders||{}).map(k=>`<span class="chip" style="background:${tkColor(k)}">${esc(tkName(k))}</span>`).join('')}${t.notInClover?'<span class="chip" style="background:#b45309">Not in Clover</span>':t.waiting?'<span class="chip" style="background:#555">Not rung up yet</span>':''}
       <div class="its">${esc((t.items||[]).join(', ')||'—')}</div>${t.staff?`<div class="ps">by ${esc(t.staff)}</div>`:''}</div>
     <div class="amt">${money2(t.gross)}<small>${money2(t.net)} before tax${t.tip?' · tip '+money2(t.tip):''}${t.refunded?' · <span class="down">refund '+money2(t.refunded)+'</span>':''}</small></div></div>`).join(''):'<div class="empty">No orders match.</div>';
 }
@@ -890,14 +895,21 @@ function renderHourly(){
   $('hourly').innerHTML=s;
 }
 
+// Every order at a store today: Clover (counter, phone, website, delivery apps) when it is connected, else website only.
+const CHS=['instore','website','uber','skip','doordash'];
+const chCount=a=>CHS.reduce((n,k)=>n+(a.channelOrders[k]||0),0);
+const chLine=a=>CHS.filter(k=>a.channelOrders[k]).map(k=>`<span style="white-space:nowrap;"><span class="sw" style="background:${CH_COLOR[k]}"></span>${esc(CH_NAME[k])} ${num(a.channelOrders[k])}</span>`).join(' &nbsp; ');
+function storeAll(id){const A=D.allSales,a=A&&A.enabled&&A.stores[id];return a&&a.clover&&A.status&&A.status[id]&&(A.status[id].ok||a.today.orders)?a:null;}
 function renderStoreMini(){
-  const rows=D.stores;
-  const max=Math.max(1,...rows.map(r=>Math.max(r.today.sales,r.lastWeekSoFar.sales)));
-  $('storemini').innerHTML='<div class="rank">'+rows.map(r=>`
+  const rows=D.stores.map(r=>{const a=storeAll(r.id);return a?{r,a,sales:a.today.net,last:a.lastWeekSoFar.net,orders:chCount(a.today),vs:a.vsLastWeek,proj:a.projected}:{r,a:null,sales:r.today.sales,last:r.lastWeekSoFar.sales,orders:r.today.orders,vs:r.vsLastWeek,proj:r.projected};});
+  const max=Math.max(1,...rows.map(x=>Math.max(x.sales,x.last)));
+  $('storemini-s').textContent=rows.some(x=>x.a)?'Every order · vs same time last week':'Website orders · vs same time last week';
+  $('storemini').innerHTML='<div class="rank">'+rows.map(({r,a,sales,orders,vs,proj})=>`
     <div style="margin-bottom:.35rem;">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:.86rem;"><span><span class="sw" style="background:${STORE_COLOR[r.id]||'#999'}"></span><b>${esc(r.name)}</b> <span class="pill ${r.open?'open':'closed'}">${r.open?'Open':'Closed'}</span></span><span class="y" style="font-family:var(--fd);font-size:1.3rem;">${money(r.today.sales)}</span></div>
-      <div class="bar" style="height:8px;margin-top:.35rem;"><span style="width:${r.today.sales/max*100}%;background:${STORE_COLOR[r.id]||'#999'}"></span></div>
-      <div style="display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);margin-top:.25rem;"><span>${r.today.orders} orders · avg ${money2(r.today.aov)}</span><span>${chg(r.vsLastWeek,'')} · heading for ${money(r.projected)}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:.86rem;"><span><span class="sw" style="background:${STORE_COLOR[r.id]||'#999'}"></span><b>${esc(r.name)}</b> <span class="pill ${r.open?'open':'closed'}">${r.open?'Open':'Closed'}</span></span><span class="y" style="font-family:var(--fd);font-size:1.3rem;">${money(sales)}</span></div>
+      <div class="bar" style="height:8px;margin-top:.35rem;"><span style="width:${Math.max(0,sales)/max*100}%;background:${STORE_COLOR[r.id]||'#999'}"></span></div>
+      <div style="display:flex;justify-content:space-between;gap:.7rem;flex-wrap:wrap;font-size:.72rem;color:var(--muted);margin-top:.25rem;"><span>${num(orders)} orders · avg ${money2(orders?sales/orders:0)}${a?'':' · website only'}</span><span>${chg(vs,'')} · heading for ${money(proj)}</span></div>
+      ${a&&orders?`<div style="font-size:.74rem;color:#bbb;margin-top:.3rem;line-height:1.6;">${chLine(a.today)}</div>`:''}
     </div>`).join('')+'</div>';
 }
 
@@ -928,17 +940,19 @@ function renderDaily(){
 }
 
 function renderStoreTable(){
-  const rows=D.stores;
-  $('storetbl').innerHTML=`<tr><th>Store</th><th>Status</th><th>Sales</th><th>vs last wk</th><th>Heading for</th><th>Orders</th><th>Avg order</th><th>Wings</th><th>Pay at pickup</th><th>Last order</th><th>Kitchen</th></tr>`+
-    rows.map(r=>{const k=r.kitchen;return `<tr>
-      <td class="nm"><span class="sw" style="background:${STORE_COLOR[r.id]||'#999'}"></span>${esc(r.name)}</td>
+  const any=D.stores.some(r=>storeAll(r.id)),sum={sales:0,orders:0,proj:0,last:0,ch:Object.fromEntries(CHS.map(k=>[k,0]))};
+  $('storetbl-s').textContent=(any?'Every order today':'Website orders today')+' · before tax · business day 5 AM to 5 AM';
+  const body=D.stores.map(r=>{const k=r.kitchen,a=storeAll(r.id),sales=a?a.today.net:r.today.sales,orders=a?chCount(a.today):r.today.orders,ch=a?a.today.channelOrders:{website:r.today.orders};
+    sum.sales+=sales;sum.orders+=orders;sum.proj+=a?a.projected:r.projected;sum.last+=a?a.lastWeekSoFar.net:r.lastWeekSoFar.sales;CHS.forEach(c=>sum.ch[c]+=ch[c]||0);
+    return `<tr>
+      <td class="nm"><span class="sw" style="background:${STORE_COLOR[r.id]||'#999'}"></span>${esc(r.name)}${any&&!a?' <span class="flat">(website only)</span>':''}</td>
       <td><span class="pill ${r.open?'open':'closed'}">${r.open?'Open':'Closed'}</span></td>
-      <td class="y"><b>${money2(r.today.sales)}</b></td><td>${chg(r.vsLastWeek,'')}</td><td>${money(r.projected)}</td>
-      <td>${r.today.orders}</td><td>${money2(r.today.aov)}</td><td>${num(r.today.wings)}</td>
+      <td class="y"><b>${money2(sales)}</b></td><td>${chg(a?a.vsLastWeek:r.vsLastWeek,'')}</td><td>${money(a?a.projected:r.projected)}</td>
+      <td><b>${num(orders)}</b></td>${CHS.map(c=>`<td>${ch[c]?num(ch[c]):'—'}</td>`).join('')}<td>${money2(orders?sales/orders:0)}</td>
       <td>${r.today.unpaidCount?`<span class="y">${money2(r.today.payAtPickup)}</span> <span class="flat">(${r.today.unpaidCount})</span>`:'—'}</td>
-      <td>${k.lastOrderMins===null?'—':k.lastOrderMins<60?k.lastOrderMins+' min ago':Math.floor(k.lastOrderMins/60)+'h '+k.lastOrderMins%60+'m ago'}</td>
-      <td>${k.medianToday!==null?k.medianToday+' min':'—'}</td></tr>`;}).join('')+
-    `<tr><td class="nm">All stores</td><td></td><td class="y"><b>${money2(D.today.sales)}</b></td><td>${chg(D.vsLastWeek,'')}</td><td>${money(D.projected)}</td><td>${D.today.orders}</td><td>${money2(D.today.aov)}</td><td>${num(D.today.wings)}</td><td>${D.today.unpaidCount?money2(D.today.payAtPickup):'—'}</td><td></td><td></td></tr>`;
+      <td>${k.medianToday!==null?k.medianToday+' min':'—'}</td></tr>`;}).join('');
+  $('storetbl').innerHTML=`<tr><th>Store</th><th>Status</th><th>Sales</th><th>vs last wk</th><th>Heading for</th><th>All orders</th><th>In store</th><th>Website</th><th>Uber</th><th>Skip</th><th>DoorDash</th><th>Avg order</th><th>Web: pay at pickup</th><th>Kitchen (web)</th></tr>`+body+
+    `<tr><td class="nm">All stores</td><td></td><td class="y"><b>${money2(sum.sales)}</b></td><td>${chg(pctOf(sum.sales,sum.last),'')}</td><td>${money(sum.proj)}</td><td><b>${num(sum.orders)}</b></td>${CHS.map(c=>`<td>${sum.ch[c]?num(sum.ch[c]):'—'}</td>`).join('')}<td>${money2(sum.orders?sum.sales/sum.orders:0)}</td><td>${D.today.unpaidCount?money2(D.today.payAtPickup):'—'}</td><td></td></tr>`;
 }
 function renderKitchen(){
   const rows=D.stores;
@@ -1162,25 +1176,67 @@ function downloadReport(){
   const el=document.createElement('a');el.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));el.download=`wingo-${R.store}-${R.from}-to-${R.to}.csv`;el.click();
 }
 function orderPaid(o){return !!o.paidOnline||(o.payment&&o.payment.status==='paid');}
-function renderOrders(){
-  const stores=['all',...D.stores.map(s=>s.id)];
-  $('ostore').innerHTML=stores.map(s=>`<button class="${s===oStore?'on':''}" data-s="${s}">${s==='all'?'All':esc(STORE_NAME[s]||s)} (${s==='all'?ORDERS.length:ORDERS.filter(o=>o.locationId===s).length})</button>`).join('');
-  const q=$('osearch').value.trim().toLowerCase();
-  const list=ORDERS.filter(o=>(oStore==='all'||o.locationId===oStore)&&(!q||JSON.stringify([o.orderNum,o.customer,(o.items||[]).map(i=>i.name+' '+(i.flavor||''))]).toLowerCase().includes(q)));
-  $('n-orders').textContent=D.today.orders;
-  $('osub').textContent=`${list.length} of the latest ${ORDERS.length} orders`;
-  $('olist').innerHTML=list.length?list.map(o=>{
-    const mins=Math.floor((Date.now()-new Date(o.createdAt))/60000);
-    const age=mins<1?'Just now':mins<60?mins+'m ago':mins<1440?Math.floor(mins/60)+'h '+mins%60+'m ago':new Date(o.createdAt).toLocaleDateString('en-CA',{month:'short',day:'numeric',timeZone:'America/Regina'});
-    const paid=orderPaid(o),items=(o.items||[]).slice(0,3).map(i=>`${i.qty||1}× ${esc(i.name)}`).join(', ')+((o.items||[]).length>3?` +${o.items.length-3}`:'');
-    const k=o.kitchenStatus==='complete'?'Done':o.kitchenStatus==='progress'?'Cooking':o.kitchenStatus==='pending'?'New':'';
-    return `<div class="orow ${paid?'paid':'unpaid'}" data-i="${ORDERS.indexOf(o)}">
-      <div><div class="onum">${esc(o.orderNum||'WO-?')}</div><div class="oage">${age}</div></div>
-      <div><div class="oname">${esc((o.customer&&o.customer.firstName)||'')} ${esc((o.customer&&o.customer.lastName)||'')}</div><div class="oitems">${items||'—'}</div>
-        <div class="oloc">📍 ${esc(STORE_NAME[o.locationId]||o.locationId||'')}</div>${o.notes?`<div class="onote">📝 ${esc(o.notes)}</div>`:''}</div>
-      <div><div class="otot">${money2(o.total)}</div><div class="tags"><span class="tag t-${o.orderType==='delivery'?'delivery':'pickup'}">${o.orderType==='delivery'?'Delivery':'Pickup'}</span>
-        <span class="tag ${paid?'t-paid':'t-unpaid'}">${paid?'Paid online':o.giftCard?'Gift card + pay at pickup':'Pay at pickup'}</span>${o.preOrder?'<span class="tag t-pre">Pre-order</span>':''}${k?`<span class="tag t-k">${k}</span>`:''}</div></div></div>`;}).join(''):'<div class="empty">No orders match.</div>';
+// ── ORDERS TAB: every order of a day at every store (Clover tickets + website orders not rung up yet) ──
+let OT={},oChan='all',oMax=150,oBusy=false,oDayKey='',oLast='';
+const oTz=l=>'America/'+(l==='winnipeg'?'Winnipeg':'Regina');
+const ordersOpen=()=>$('v-orders').classList.contains('on');
+async function loadTickets(){
+  if(!D||oBusy)return;
+  const el=$('oday');if(!el.value||(el.value===oLast&&oLast!==D.businessDay))el.value=D.businessDay;   // follow the live day past 5 AM
+  oLast=D.businessDay;el.max=D.businessDay;
+  const day=el.value;if(day!==oDayKey){OT={};oDayKey=day;oMax=150;renderOrders();}
+  oBusy=true;
+  const got=await Promise.all(D.stores.map(async s=>{try{return[s.id,await api('/api/clover-sales/tickets',{store:s.id,day})];}catch(e){return[s.id,{error:e.message,tickets:null}];}}));
+  oBusy=false;
+  if(day!==$('oday').value)return loadTickets();
+  got.forEach(([id,r])=>{if(r.tickets||!OT[id]||!OT[id].tickets)OT[id]=r;});
+  renderOrders();
 }
+const oList=()=>D.stores.flatMap(s=>((OT[s.id]&&OT[s.id].tickets)||[]).map(t=>({...t,store:s.id}))).sort((a,b)=>(b.at||0)-(a.at||0));
+let OSHOWN=[];
+function renderOrders(){
+  const A=D.allSales,badge=D.stores.reduce((n,r)=>{const a=storeAll(r.id);return n+(a?chCount(a.today):r.today.orders);},0);
+  $('n-orders').textContent=num(badge);
+  if(!Object.keys(OT).length){$('olist').innerHTML='<div class="empty">Loading every order…</div>';return;}
+  const all=oList(),q=$('osearch').value.trim().toLowerCase(),live=oDayKey===D.businessDay;
+  const inStore=all.filter(t=>oStore==='all'||t.store===oStore);
+  $('ostore').innerHTML=['all',...D.stores.map(s=>s.id)].map(s=>`<button class="${s===oStore?'on':''}" data-s="${s}">${s==='all'?'All':esc(STORE_NAME[s]||s)} (${s==='all'?all.length:all.filter(t=>t.store===s).length})</button>`).join('');
+  $('ochan').innerHTML=['all',...CHS].map(c=>{const n=c==='all'?inStore.length:inStore.filter(t=>t.channel===c).length;return n||c===oChan||c==='all'?`<button class="ochip ${c===oChan?'on':''}" data-c="${c}">${c==='all'?'Everything':`<i style="background:${CH_COLOR[c]}"></i>${esc(CH_NAME[c])}`} ${n}</button>`:'';}).join('');
+  const list=inStore.filter(t=>(oChan==='all'||t.channel===oChan)&&(!q||JSON.stringify([t.num,t.who,t.staff,t.items]).toLowerCase().includes(q)));
+  OSHOWN=list;
+  $('osub').textContent=`${live?'Today so far':oDayKey} · ${num(list.length)} order${list.length===1?'':'s'} · ${money2(list.reduce((s,t)=>s+(t.net||0),0))} before tax`+(live?' · Clover updates every 5 min':'');
+  const notes=[];
+  D.stores.forEach(s=>{const r=OT[s.id]||{},n=esc(STORE_NAME[s.id]||s.name);
+    if(r.error&&!r.tickets)notes.push(`${n}: couldn't load (${esc(r.error)}). Trying again shortly.`);
+    else if(r.source==='website')notes.push(`${n}: Clover isn't connected, so only website orders show.`);
+    else if(r.cloverMissing)notes.push(`${n}: Clover hasn't answered yet, so only website orders show for now.`);
+    const ty=live&&A&&A.enabled&&A.stores[s.id]&&A.stores[s.id].typed;if(ty)notes.push(`${n}: ${Object.keys(ty).map(k=>esc(CH_NAME[k]||k)).join(', ')} was typed in as a day total, so those orders aren't listed one by one.`);});
+  $('onote').innerHTML=notes.map(x=>`<div class="alert warn" style="margin:0 1.05rem .6rem;"><span>⚠️</span><span>${x}</span></div>`).join('');
+  $('olist').innerHTML=list.length?list.slice(0,oMax).map((t,i)=>{
+    const its=t.items||[],tm=t.at?new Date(t.at).toLocaleTimeString('en-CA',{timeZone:oTz(t.store),hour:'numeric',minute:'2-digit'}):'—',un=!!(t.tenders||{}).unpaid;
+    return `<div class="orow ${un?'unpaid':'paid'}" data-i="${i}">
+      <div><div class="onum">${esc(tm)}</div><div class="oage">${esc(t.num||'')}</div></div>
+      <div><div><span class="chip" style="background:${CH_COLOR[t.channel]||'#777'}${t.channel==='website'?';color:#111':''}">${esc(CH_NAME[t.channel]||t.channel)}</span><span class="oloc">📍 ${esc(STORE_NAME[t.store]||t.store)}</span></div>
+        ${t.who?`<div class="oname">${esc(t.who)}</div>`:''}<div class="oitems">${esc(its.slice(0,4).join(', ')||'No item list on this ticket')}${its.length>4?` +${its.length-4}`:''}</div></div>
+      <div><div class="otot">${money2(t.gross)}</div><div class="tags">${Object.keys(t.tenders||{}).map(k=>`<span class="tag ${k==='unpaid'?'t-unpaid':'t-paid'}">${esc(tkName(k))}</span>`).join('')}${t.notInClover?'<span class="tag t-unpaid">Not in Clover</span>':''}${t.refunded?`<span class="tag t-unpaid">Refund ${money2(t.refunded)}</span>`:''}</div></div></div>`;}).join('')+
+    (list.length>oMax?`<div style="padding:1rem;text-align:center;"><button class="ghost" id="omore">Show more (${num(list.length-oMax)} left)</button></div>`:''):`<div class="empty">${oBusy&&!all.length?'Loading every order…':'No orders match.'}</div>`;
+}
+// A website order opens its full details (name, phone, notes); any other ticket shows what Clover has.
+function showTicket(i){
+  const t=OSHOWN[Number(i)];if(!t)return;
+  if(t.channel==='website'&&t.num){const w=ORDERS.findIndex(o=>o.orderNum===t.num&&o.locationId===t.store&&Math.abs(new Date(o.createdAt)-t.at)<DAY_MS);if(w>=0)return showDetail(w);}
+  $('mt').textContent=t.num||CH_NAME[t.channel]||'ORDER';
+  $('mbody').innerHTML=`<div class="ds"><div class="dst">Order</div>
+      <div class="dr"><span>Store</span><b>${esc(STORE_NAME[t.store]||t.store)}</b></div><div class="dr"><span>Came from</span><b>${esc(CH_NAME[t.channel]||t.channel)}</b></div>
+      <div class="dr"><span>Time</span><b>${t.at?esc(new Date(t.at).toLocaleString('en-CA',{timeZone:oTz(t.store),dateStyle:'medium',timeStyle:'short'})):'—'}</b></div>
+      ${t.who?`<div class="dr"><span>Name</span><b>${esc(t.who)}</b></div>`:''}${t.staff?`<div class="dr"><span>Rung in by</span><b>${esc(t.staff)}</b></div>`:''}</div>
+    <div class="ds"><div class="dst">Items</div>${(t.items||[]).map(x=>`<div class="dit">${esc(x)}</div>`).join('')||'<div class="ps">No item list on this ticket.</div>'}</div>
+    <div class="ds"><div class="dst">Payment</div>${Object.entries(t.tenders||{}).map(([k,v])=>`<div class="dr"><span>${esc(tkName(k))}</span><b>${money2(v)}</b></div>`).join('')}
+      <div class="dr"><span>Before tax</span><span>${money2(t.net)}</span></div><div class="dr"><span>Tax</span><span>${money2(t.tax)}</span></div>${t.tip?`<div class="dr"><span>Tip</span><span>${money2(t.tip)}</span></div>`:''}${t.refunded?`<div class="dr"><span>Refunded</span><span class="down">${money2(t.refunded)}</span></div>`:''}
+      <div class="dr" style="font-size:1rem;border-top:1px solid var(--border);margin-top:.3rem;padding-top:.5rem;"><b>Total</b><b class="g">${money2(t.gross)}</b></div></div>`;
+  $('ov').classList.add('open');
+}
+const DAY_MS=86400000;
 function showDetail(i){
   const o=ORDERS[Number(i)];if(!o)return;
   const paid=orderPaid(o),c=o.customer||{};
@@ -1217,14 +1273,17 @@ async function downloadAtRisk(){
 }
 
 // tabs, segments, search, order clicks
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;if(b.dataset.v==='franchise'&&FR.tix&&$('fr-day').value===D.businessDay)frTickets();document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));try{localStorage.setItem('wingo_dash_tab',b.dataset.v);}catch(_){} });
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;if(b.dataset.v==='franchise'&&FR.tix&&$('fr-day').value===D.businessDay)frTickets();document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));try{localStorage.setItem('wingo_dash_tab',b.dataset.v);}catch(_){} if(b.dataset.v==='orders')loadTickets(); });
 document.addEventListener('click',e=>{
   const sb=e.target.closest('.seg[data-k] button');
   if(sb){const k=sb.parentElement.dataset.k;seg[k]=sb.dataset.p;sb.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===sb));({items:renderItems,deals:renderDeals,flavours:renderFlavours,asTender:renderAsTender,asChannel:renderAsChannel,mm:renderMenuMargins,pf:renderProfit})[k]();return;}
-  const st=e.target.closest('#ostore button');if(st){oStore=st.dataset.s;renderOrders();return;}
-  const row=e.target.closest('.orow');if(row)showDetail(row.dataset.i);
+  const st=e.target.closest('#ostore button');if(st){oStore=st.dataset.s;oMax=150;renderOrders();return;}
+  const ch=e.target.closest('.ochip');if(ch){oChan=ch.dataset.c;oMax=150;renderOrders();return;}
+  if(e.target.id==='omore'){oMax+=150;renderOrders();return;}
+  const row=e.target.closest('.orow');if(row)showTicket(row.dataset.i);
 });
 $('osearch').addEventListener('input',()=>D&&renderOrders());
+$('oday').addEventListener('change',loadTickets);
 $('f-store').addEventListener('change',onFilter);$('f-period').addEventListener('change',onFilter);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDetail();});
 $('pw').addEventListener('keydown',e=>{if(e.key==='Enter')login();});
